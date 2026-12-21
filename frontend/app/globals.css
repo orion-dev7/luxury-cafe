@@ -1,0 +1,325 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Surface palette (warm neutrals) */
+  --color-surface: #fcf9f8;
+  --color-surface-dim: #dcd9d9;
+  --color-surface-bright: #fcf9f8;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f6f3f2;
+  --color-surface-container: #f1eeed;
+  --color-surface-container-high: #ebe8e7;
+  --color-surface-container-highest: #e5e2e1;
+
+  /* Primary (deep blue — Ethiopian flag inspired) */
+  --color-primary: #1e3a8a;
+  --color-on-primary: #ffffff;
+  --color-primary-light: #3b5db6;
+  --color-primary-container: #dbeafe;
+  --color-on-primary-container: #1e3a8a;
+
+  /* Accent (warm gold/amber — CTA color) */
+  --color-accent: #d97706;
+  --color-on-accent: #ffffff;
+  --color-accent-light: #f59e0b;
+  --color-accent-container: #fef3c7;
+  --color-on-accent-container: #92400e;
+
+  /* Semantic: Success */
+  --color-success: #16a34a;
+  --color-on-success: #ffffff;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #166534;
+
+  /* Semantic: Warning */
+  --color-warning: #ea580c;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fff7ed;
+  --color-on-warning-container: #9a3412;
+
+  /* Semantic: Danger */
+  --color-danger: #dc2626;
+  --color-on-danger: #ffffff;
+  --color-danger-container: #fef2f2;
+  --color-on-danger-container: #991b1b;
+
+  /* Semantic: Info */
+  --color-info: #2563eb;
+  --color-on-info: #ffffff;
+  --color-info-container: #eff6ff;
+  --color-on-info-container: #1e40af;
+
+  /* Text colors */
+  --color-on-surface: #1c1b1b;
+  --color-on-surface-muted: #6b7280;
+  --color-on-surface-faint: #9ca3af;
+
+  /* Outline */
+  --color-outline: #85736d;
+  --color-outline-variant: #d7c2b9;
+
+  /* Breakpoints */
+  --breakpoint-xs: 400px;
+
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+
+  /* Border radius */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
+
+  /* Animation */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ─── Base ─── */
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Focus rings (accessibility) ─── */
+*:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ─── Amharic text ─── */
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("/fonts/noto-sans-ethiopic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E;
+}
+
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("/fonts/noto-sans-ethiopic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E;
+}
+
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("/fonts/noto-sans-ethiopic-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153;
+}
+
+.font-amharic {
+  font-family: "Noto Sans Ethiopic", "Nyala", "Ethiopic", sans-serif;
+  letter-spacing: 0;
+}
+
+/* ─── Skip-to-content link (accessibility) ─── */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 700;
+  transition: top 0.15s var(--ease-smooth);
+  box-shadow: var(--shadow-md);
+}
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* ─── Full-screen modals on mobile ─── */
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 0 !important;
+  }
+  .modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 100dvh !important;
+    height: 100dvh;
+    border-radius: 0 !important;
+  }
+}
+
+/* ─── Tables collapse into cards on small screens ─── */
+@media (max-width: 767px) {
+  table.mobile-cards,
+  table.mobile-cards tbody,
+  table.mobile-cards tr,
+  table.mobile-cards td {
+    display: block;
+    width: 100%;
+  }
+  table.mobile-cards thead {
+    display: none;
+  }
+  table.mobile-cards tr {
+    border: 1px solid var(--color-outline-variant);
+    border-radius: var(--radius-xl);
+    background: #fff;
+    margin-bottom: 12px;
+    overflow: hidden;
+    box-shadow: var(--shadow-xs);
+  }
+  table.mobile-cards td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    text-align: right;
+    border-bottom: 1px dashed var(--color-outline-variant);
+  }
+  table.mobile-cards td:last-child {
+    border-bottom: none;
+  }
+  table.mobile-cards td::before {
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-on-surface-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+  table.mobile-cards td:empty::before {
+    content: none;
+  }
+  table.mobile-cards .mobile-card-actions::before {
+    content: none;
+  }
+}
+
+/* ─── 44px touch targets on small screens ─── */
+@media (max-width: 767px) {
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* ─── Respect reduced-motion preferences ─── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Smooth page transitions ─── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-enter {
+  animation: fadeIn 0.2s var(--ease-smooth) forwards;
+}
+
+/* ─── Scrollbar styling ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-outline);
+}
+
+/* ─── Selection ─── */
+::selection {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+/* ─── Print styles ─── */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white;
+    color: black;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Print only a targeted element (Print buttons) */
+  body * {
+    visibility: hidden;
+  }
+  body .print-isolated,
+  body .print-isolated * {
+    visibility: visible;
+  }
+  .print-isolated {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Thermal 80mm receipts */
+  @page thermal {
+    size: 80mm 297mm;
+    margin: 0;
+  }
+  .thermal-receipt {
+    page: thermal;
+  }
+  .thermal-receipt * {
+    visibility: visible;
+  }
+}

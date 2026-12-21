@@ -1,0 +1,24 @@
+import dotenv from 'dotenv';
+// Load env vars
+dotenv.config();
+
+import app from './app';
+import connectDB from './config/db';
+import { env } from './config/env';
+
+const PORT = env.PORT;
+
+const startServer = async () => {
+  if (env.NODE_ENV === 'production' && env.JWT_SECRET === 'dev-secret-do-not-use-in-prod') {
+    console.warn('[server] WARNING: using the default JWT_SECRET in production');
+  }
+
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT} (${env.NODE_ENV})`);
+  });
+};
+
+startServer();
+
