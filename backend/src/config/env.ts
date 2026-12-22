@@ -5,6 +5,12 @@ import dotenv from 'dotenv';
 // in tests without a .env present.
 dotenv.config();
 
+const booleanString = (defaultValue: 'true' | 'false') =>
+  z
+    .string()
+    .default(defaultValue)
+    .transform((value) => value.toLowerCase() === 'true' || value === '1');
+
 /**
  * Central, validated environment configuration.
  *
@@ -21,9 +27,40 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().default(''),
   CLOUDINARY_API_KEY: z.string().default(''),
   CLOUDINARY_API_SECRET: z.string().default(''),
+  ERROR_WEBHOOK_URL: z.string().default(''),
+
+  // Legacy (removed in Phase 1 with the SSE/menu-cache rewrite)
   SSE_MAX_CLIENTS: z.coerce.number().int().positive().default(50),
   MENU_CACHE_TTL_MS: z.coerce.number().int().nonnegative().default(30000),
-  ERROR_WEBHOOK_URL: z.string().default(''),
+
+  // Public URLs
+  PUBLIC_BASE_URL: z.string().url().default('http://localhost:4000'),
+  ADMIN_BASE_URL: z.string().url().default('http://localhost:4000'),
+
+  // Verify.ET — receipt verification
+  VERIFY_ET_BASE_URL: z.string().url().default('https://verify.et'),
+  VERIFY_ET_API_KEY: z.string().default(''),
+  VERIFY_ET_WEBHOOK_SECRET: z.string().default(''),
+  VERIFY_ET_IMAGE_PROCESSING: booleanString('false'),
+
+  // Telegram bot
+  TELEGRAM_BOT_TOKEN: z.string().default(''),
+  TELEGRAM_WEBHOOK_SECRET: z.string().default(''),
+  TELEGRAM_OWNER_CHAT_ID: z.string().default(''),
+
+  // SMS
+  SMS_PROVIDER: z.enum(['afromessage', 'ethiotelecom', 'none']).default('afromessage'),
+  AFROMESSAGE_API_KEY: z.string().default(''),
+  AFROMESSAGE_SENDER_ID: z.string().default(''),
+
+  // Web Push (VAPID)
+  VAPID_PUBLIC_KEY: z.string().default(''),
+  VAPID_PRIVATE_KEY: z.string().default(''),
+  VAPID_SUBJECT: z.string().default('mailto:owner@example.com'),
+
+  // Orders
+  ORDER_EXPIRY_MINUTES: z.coerce.number().int().positive().default(30),
+  ORDER_TIMEZONE: z.string().default('Africa/Addis_Ababa'),
 });
 
 const parsed = envSchema.safeParse(process.env);
