@@ -1,51 +1,339 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
   ChevronRight,
   Clock,
   Info,
   Minus,
+  Phone,
   Plus,
   ShieldCheck,
   ShoppingBag,
   Trash2,
+  Truck,
+  User,
   Utensils,
 } from "lucide-react";
 
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { publicApi, type CreateOrderInput } from "@/lib/api/public";
+import type { OrderType } from "@/types";
 import { formatCurrency } from "@/lib/format";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+
+function generateRequestId(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 12)}`;
+}
+
+function phoneDigits(value: string): string {
+  return value.replace(/\D/g, "");
+}
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const { t } = useLanguage();
   const {
     cart,
-    totalAmount,
     totalItems,
     updateQuantity,
     removeFromCart,
+    updateItemNotes,
+    clearCart,
     tableNumber,
     setTableNumber,
+    tableToken,
+    setTableToken,
     branchId,
   } = useCart();
 
-  const [editingTable, setEditingTable] = useState(false);
-  const [tableInput, setTableInput] = useState(tableNumber);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [orderType, setOrderType] = useState<OrderType>("PICKUP");
+  const [orderTypeTouched, setOrderTypeTouched] = useState(false);
+  const [deliveryZoneName, setDeliveryZoneName] = useState("");
+  const [deliveryLine1, setDeliveryLine1] = useState("");
+  const [deliveryLandmark, setDeliveryLandmark] = useState("");
+  const [orderNote, setOrderNote] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const menuHref = branchId ? `/?branchId=${branchId}` : "/";
+  const requestIdRef = useRef<string | null>(null);
+  const submittingRef = useRef(false);
+
+  const branchQuery = useQuery({
+    queryKey: ["checkoutBranch", branchId],
+    queryFn: () => publicApi.getRestaurant(branchId),
+    enabled: Boolean(branchId),
+    staleTime: 60_000,
+  });
+  const branch = branchQuery.data;
+  const menuHref = branch?.slug
+    ? `/b/${branch.slug}`
+    : branchId
+      ? `/?branchId=${branchId}`
+      : "/";
+
+  // Default to dine-in when the customer arrived from a table QR.
+  useEffect(() => {
+    if (!orderTypeTouched && tableNumber) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOrderType("DINE_IN");
+    }
+  }, [tableNumber, orderTypeTouched]);
+
+  const activeZones = useMemo(
+    () =>
+      (branch?.deliveryZones ?? []).filter((zone) => zone.isActive !== false),
+    [branch?.deliveryZones],
+  );
+  const selectedZone = activeZones.find(
+    (zone) => zone.name === deliveryZoneName,
+  );
 
   const tableNumberValid = useMemo(() => {
     const parsed = Number(tableNumber.trim());
     return Number.isInteger(parsed) && parsed >= 1;
   }, [tableNumber]);
 
-  const handleSaveTable = () => {
-    setTableNumber(tableInput.trim());
-    setEditingTable(false);
+  const phoneValid =
+    phoneDigits(customerPhone).length >= 9 &&
+    phoneDigits(customerPhone).length <= 13;
+  const nameValid = customerName.trim().length >= 2;
+  const branchClosed =
+    Boolean(branch) &&
+    (branch?.isOpen === false || branch?.isAcceptingOrders === false);
+
+  const quoteItems = useMemo(
+    () =>
+      cart.map((item) => ({
+        foodId: item.food.id,
+        quantity: item.quantity,
+        notes: item.notes?.trim() ? item.notes.trim() : undefined,
+      })),
+    [cart],
+  );
+  const quoteKey = quoteItems
+    .map((item) => `${item.foodId}:${item.quantity}`)
+    .join("|");
+
+  const quoteEnabled =
+    Boolean(branchId) &&
+    cart.length > 0 &&
+    (orderType !== "DELIVERY" || Boolean(deliveryZoneName));
+
+  const quoteQuery = useQuery({
+    queryKey: [
+      "orderQuote",
+      branchId,
+      orderType,
+      orderType === "DELIVERY" ? deliveryZoneName : "",
+      quoteKey,
+    ],
+    queryFn: () =>
+      publicApi.quoteOrder({
+        branchId,
+        orderType,
+        deliveryZoneName:
+          orderType === "DELIVERY" ? deliveryZoneName : undefined,
+        items: quoteItems,
+      }),
+    enabled: quoteEnabled,
+    retry: false,
+    staleTime: 10_000,
+  });
+
+  const quote = quoteQuery.data;
+  const quoteError =
+    quoteQuery.error instanceof Error
+      ? quoteQuery.error.message
+      : quoteQuery.isError
+        ? t("Could not calculate the total. Please try again.")
+        : null;
+
+  // Any change to the order payload starts a fresh idempotency key, while a
+  // retry of the exact same checkout reuses the key (double-click safe).
+  const payloadSignature = useMemo(
+    () =>
+      JSON.stringify({
+        branchId,
+        orderType,
+        tableToken: orderType === "DINE_IN" ? tableToken : "",
+        tableNumber: orderType === "DINE_IN" ? tableNumber.trim() : "",
+        deliveryZoneName:
+          orderType === "DELIVERY" ? deliveryZoneName : "",
+        deliveryLine1: orderType === "DELIVERY" ? deliveryLine1.trim() : "",
+        deliveryLandmark:
+          orderType === "DELIVERY" ? deliveryLandmark.trim() : "",
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        orderNote: orderNote.trim(),
+        items: cart.map((item) => [
+          item.food.id,
+          item.quantity,
+          (item.notes ?? "").trim(),
+        ]),
+      }),
+    [
+      branchId,
+      orderType,
+      tableToken,
+      tableNumber,
+      deliveryZoneName,
+      deliveryLine1,
+      deliveryLandmark,
+      customerName,
+      customerPhone,
+      orderNote,
+      cart,
+    ],
+  );
+
+  useEffect(() => {
+    requestIdRef.current = null;
+  }, [payloadSignature]);
+
+  const createOrderMutation = useMutation({
+    mutationFn: (input: CreateOrderInput) => publicApi.createOrder(input),
+    onSuccess: (order) => {
+      clearCart();
+      requestIdRef.current = null;
+      router.push(`/order/${order.publicToken}`);
+    },
+    onError: (error: Error) => {
+      setFormError(
+        error.message || t("Could not place the order. Please try again."),
+      );
+    },
+  });
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (submittingRef.current || createOrderMutation.isPending) return;
+    setFormError(null);
+
+    if (!branchId) {
+      setFormError(
+        t(
+          "Choose a branch from the menu before checking out.",
+          "እባክዎ ከመክፈልዎ በፊት ከምናሌው ቅርንጫፍ ይምረጡ።",
+        ),
+      );
+      return;
+    }
+    if (!nameValid) {
+      setFormError(t("Please enter your name.", "እባክዎ ስምዎን ያስገቡ።"));
+      return;
+    }
+    if (!phoneValid) {
+      setFormError(
+        t(
+          "Please enter a valid phone number (e.g. +251 911 234 567).",
+          "እባክዎ ትክክለኛ የስልክ ቁጥር ያስገቡ (ለምሳሌ +251 911 234 567)።",
+        ),
+      );
+      return;
+    }
+    if (orderType === "DINE_IN" && !tableToken && !tableNumberValid) {
+      setFormError(
+        t(
+          "Enter your table number or scan the table QR code.",
+          "የጠረጴዛ ቁጥርዎን ያስገቡ ወይም የጠረጴዛ QR ኮድ ይቃኙ።",
+        ),
+      );
+      return;
+    }
+    if (orderType === "DELIVERY") {
+      if (!branch?.deliveryEnabled) {
+        setFormError(
+          t(
+            "Delivery is not available at this branch.",
+            "በዚህ ቅርንጫፍ ማድረስ አይገኝም።",
+          ),
+        );
+        return;
+      }
+      if (!deliveryZoneName) {
+        setFormError(
+          t("Choose a delivery zone.", "የማድረሻ ዞን ይምረጡ።"),
+        );
+        return;
+      }
+      if (deliveryLine1.trim().length < 5) {
+        setFormError(
+          t(
+            "Enter your delivery address.",
+            "የማድረሻ አድራሻዎን ያስገቡ።",
+          ),
+        );
+        return;
+      }
+    }
+    if (!quote || quoteQuery.isError || quoteQuery.isFetching) {
+      setFormError(
+        quoteError ||
+          t(
+            "Wait for the total to be calculated before continuing.",
+            "ከመቀጠልዎ በፊት ጠቅላላው እስኪሰላ ይጠብቁ።",
+          ),
+      );
+      return;
+    }
+
+    if (!requestIdRef.current) {
+      requestIdRef.current = generateRequestId();
+    }
+
+    const payload: CreateOrderInput = {
+      branchId,
+      orderType,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      items: quoteItems,
+      notes: orderNote.trim() || undefined,
+      clientRequestId: requestIdRef.current,
+    };
+
+    if (orderType === "DINE_IN") {
+      if (tableToken) payload.tableToken = tableToken;
+      if (tableNumberValid) payload.tableNumber = Number(tableNumber.trim());
+    }
+
+    if (orderType === "DELIVERY") {
+      payload.deliveryZoneName = deliveryZoneName;
+      payload.deliveryAddress = {
+        line1: deliveryLine1.trim(),
+        landmark: deliveryLandmark.trim() || undefined,
+        phone: customerPhone.trim(),
+      };
+    }
+
+    submittingRef.current = true;
+    createOrderMutation.mutate(payload, {
+      onSettled: () => {
+        submittingRef.current = false;
+      },
+    });
+  };
+
+  const selectOrderType = (value: OrderType) => {
+    setOrderTypeTouched(true);
+    setOrderType(value);
+    setFormError(null);
   };
 
   return (
@@ -71,83 +359,6 @@ export default function CheckoutPage() {
       </header>
 
       <main className="max-w-xl mx-auto px-4 py-6 space-y-5">
-        {/* Table number */}
-        {editingTable ? (
-          <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-4 space-y-3">
-            <p className="text-xs font-bold">
-              {t("Your Table Number", "የጠረጴዛዎ ቁጥር")}
-            </p>
-
-            <div className="flex items-center gap-2">
-              <input
-                autoFocus
-                type="number"
-                min="1"
-                value={tableInput}
-                onChange={(event) => setTableInput(event.target.value)}
-                placeholder={t("e.g. 7", "ለምሳሌ 7")}
-                className="w-full px-3 py-2.5 bg-surface border border-outline-variant rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-
-              <button
-                type="button"
-                onClick={handleSaveTable}
-                disabled={
-                  !Number.isInteger(Number(tableInput.trim())) ||
-                  Number(tableInput.trim()) < 1
-                }
-                className="shrink-0 px-4 py-2.5 bg-primary text-on-primary rounded-xl text-xs font-bold disabled:opacity-50 transition-all"
-              >
-                {t("Save", "አስቀምጥ")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setTableInput(tableNumber);
-              setEditingTable(true);
-            }}
-            className="w-full bg-surface-container-low border border-outline-variant rounded-2xl px-4 py-3 flex items-center justify-between text-left"
-          >
-            <div>
-              <p className="text-[10px] uppercase tracking-wider font-bold text-outline">
-                {t("Table", "ጠረጴዛ")}
-              </p>
-
-              <p className="text-lg font-extrabold text-primary mt-0.5">
-                {tableNumberValid ? `#${tableNumber.trim()}` : "—"}
-              </p>
-            </div>
-
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
-              {t("Change", "ቀይር")}
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </button>
-        )}
-
-        {/* Coming next phase notice */}
-        <div className="rounded-2xl border border-primary/20 bg-primary-container/40 p-4 flex gap-3">
-          <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-on-surface">
-              {t(
-                "Online ordering & payment verification are coming next.",
-                "የመስመር ላይ ማዘዝና የክፍያ ማረጋገጫ በሚቀጥለው ደረጃ ይጨመራሉ።",
-              )}
-            </p>
-            <p className="text-[11px] text-on-surface-muted leading-relaxed">
-              {t(
-                "You will place your order, transfer payment directly to the branch's Telebirr or CBE account, and submit the transaction reference. The kitchen only starts once payment is verified.",
-                "ትዕዛዝዎን ያስቀምጣሉ፣ ክፍያውን በቀጥታ ወደ ቅርንጫፉ ቴሌብር ወይም ሲቢኢ አካውንት ያስተላልፋሉ፣ የግብይት ማጣቀሻውንም ያስገባሉ። ክፍያው ከተረጋገጠ በኋላ ብቻ ወደ ኩሽና ይሄዳል።",
-              )}
-            </p>
-          </div>
-        </div>
-
-        {/* Cart items */}
         {cart.length === 0 ? (
           <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-10 text-center space-y-4">
             <div className="w-16 h-16 mx-auto rounded-full bg-surface-container-high flex items-center justify-center">
@@ -175,133 +386,559 @@ export default function CheckoutPage() {
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
+        ) : !branchId ? (
+          <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-8 text-center space-y-3">
+            <h1 className="text-base font-bold">
+              {t("Choose a branch first", "መጀመሪያ ቅርንጫፍ ይምረጡ")}
+            </h1>
+            <p className="text-xs text-outline leading-relaxed">
+              {t(
+                "Open a branch menu so we know which kitchen prepares your order.",
+                "ትዕዛዝዎን የሚያዘጋጀውን ኩሽና እንድናውቅ የቅርንጫፍ ምናሌ ይክፈቱ።",
+              )}
+            </p>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
+            >
+              {t("Choose a Branch", "ቅርንጫፍ ይምረጡ")}
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
         ) : (
-          <>
-            {/* Line items */}
-            <div className="bg-surface-container-low border border-outline-variant rounded-3xl divide-y divide-outline-variant">
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            {branchClosed && (
+              <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 flex gap-3">
+                <Clock className="w-5 h-5 text-warning shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-on-surface">
+                    {t(
+                      "This branch is not accepting orders right now.",
+                      "ይህ ቅርንጫፍ አሁን ትዕዛዝ አይቀበልም።",
+                    )}
+                  </p>
+                  <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                    {t(
+                      "You can still build your cart, but orders can only be placed once the branch reopens.",
+                      "ቅርጫትዎን መሙላት ይችላሉ፣ ነገር ግን ቅርንጫፉ እስኪከፈት ድረስ ትዕዛዝ ማስቀመጥ አይቻልም።",
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Order type */}
+            <section className="bg-surface-container-low border border-outline-variant rounded-3xl p-4 space-y-3">
+              <p className="text-[10px] uppercase tracking-wider font-bold text-outline">
+                {t("How would you like your order?", "ትዕዛዝዎን እንዴት ይፈልጋሉ?")}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => selectOrderType("DINE_IN")}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-[11px] font-bold transition-all ${
+                    orderType === "DINE_IN"
+                      ? "border-primary bg-primary-container/50 text-primary"
+                      : "border-outline-variant text-on-surface-muted hover:border-primary/40"
+                  }`}
+                >
+                  <Utensils className="w-4 h-4" />
+                  {t("Dine-in", "በቦታው")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectOrderType("PICKUP")}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-[11px] font-bold transition-all ${
+                    orderType === "PICKUP"
+                      ? "border-primary bg-primary-container/50 text-primary"
+                      : "border-outline-variant text-on-surface-muted hover:border-primary/40"
+                  }`}
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  {t("Pickup", "መውሰድ")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!branch?.deliveryEnabled}
+                  onClick={() => selectOrderType("DELIVERY")}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-[11px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                    orderType === "DELIVERY"
+                      ? "border-primary bg-primary-container/50 text-primary"
+                      : "border-outline-variant text-on-surface-muted hover:border-primary/40"
+                  }`}
+                >
+                  <Truck className="w-4 h-4" />
+                  {t("Delivery", "ማድረስ")}
+                </button>
+              </div>
+
+              {orderType === "DINE_IN" && (
+                <div className="space-y-2 pt-1">
+                  <label
+                    htmlFor="checkout-table"
+                    className="block text-xs font-semibold text-on-surface"
+                  >
+                    {t("Table number", "የጠረጴዛ ቁጥር")}
+                  </label>
+                  <input
+                    id="checkout-table"
+                    type="number"
+                    min="1"
+                    inputMode="numeric"
+                    value={tableNumber}
+                    onChange={(event) => {
+                      setTableNumber(event.target.value);
+                      if (tableToken) setTableToken("");
+                    }}
+                    placeholder={t("e.g. 7", "ለምሳሌ 7")}
+                    className="w-full px-3 py-2.5 bg-surface border border-outline-variant rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  {tableToken && tableNumberValid ? (
+                    <p className="text-[11px] text-success font-semibold">
+                      {t(
+                        "Table confirmed from the QR code you scanned.",
+                        "ጠረጴዛው ከቃኙት QR ኮድ ተረጋግጧል።",
+                      )}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-on-surface-faint">
+                      {t(
+                        "Scan your table's QR code to fill this automatically, or enter the number printed on your table.",
+                        "ይህን በራስ-ሰር ለመሙላት የጠረጴዛዎን QR ኮድ ይቃኙ፣ ወይም በጠረጴዛዎ ላይ የተጻፈውን ቁጥር ያስገቡ።",
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {orderType === "DELIVERY" && (
+                <div className="space-y-3 pt-1">
+                  {branch && !branch.deliveryEnabled ? (
+                    <div className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-[11px] text-on-surface-muted">
+                      {t(
+                        "This branch does not offer delivery. Choose pickup or dine-in instead.",
+                        "ይህ ቅርንጫፍ ማድረስ አይሰጥም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።",
+                      )}
+                    </div>
+                  ) : activeZones.length === 0 ? (
+                    <div className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-[11px] text-on-surface-muted">
+                      {t(
+                        "Delivery zones are not configured for this branch yet. Choose pickup or dine-in instead.",
+                        "ለዚህ ቅርንጫፍ የማድረሻ ዞኖች ገና አልተዋቀሩም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።",
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="delivery-zone"
+                          className="block text-xs font-semibold text-on-surface mb-1"
+                        >
+                          {t("Delivery zone", "የማድረሻ ዞን")}
+                        </label>
+                        <select
+                          id="delivery-zone"
+                          value={deliveryZoneName}
+                          onChange={(event) => {
+                            setDeliveryZoneName(event.target.value);
+                            setFormError(null);
+                          }}
+                          className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm font-semibold text-on-surface focus:border-primary focus:outline-none"
+                        >
+                          <option value="">
+                            {t("Choose your zone", "ዞንዎን ይምረጡ")}
+                          </option>
+                          {activeZones.map((zone) => (
+                            <option key={zone.name} value={zone.name}>
+                              {zone.name} — {formatCurrency(zone.fee)}
+                              {zone.minOrder > 0
+                                ? ` · ${t("min", "ዝቅተኛ")} ${formatCurrency(zone.minOrder)}`
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {selectedZone && (
+                        <p className="text-[11px] text-on-surface-muted flex items-start gap-1.5">
+                          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          {t(
+                            `Delivery fee ${formatCurrency(selectedZone.fee)}. Minimum items subtotal ${formatCurrency(selectedZone.minOrder || 0)}.`,
+                            `የማድረሻ ክፍያ ${formatCurrency(selectedZone.fee)}። ዝቅተኛ የእቃ ድምር ${formatCurrency(selectedZone.minOrder || 0)}።`,
+                          )}
+                        </p>
+                      )}
+
+                      {branch?.deliveryHours && (
+                        <p className="text-[11px] text-on-surface-muted flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5" />
+                          {t("Delivery hours", "የማድረሻ ሰዓታት")}:{" "}
+                          {branch.deliveryHours}
+                        </p>
+                      )}
+
+                      <div>
+                        <label
+                          htmlFor="delivery-line1"
+                          className="block text-xs font-semibold text-on-surface mb-1"
+                        >
+                          {t("Delivery address", "የማድረሻ አድራሻ")}
+                        </label>
+                        <textarea
+                          id="delivery-line1"
+                          rows={2}
+                          maxLength={300}
+                          value={deliveryLine1}
+                          onChange={(event) => {
+                            setDeliveryLine1(event.target.value);
+                            setFormError(null);
+                          }}
+                          placeholder={t(
+                            "House number, street, area…",
+                            "የቤት ቁጥር፣ መንገድ፣ አካባቢ…",
+                          )}
+                          className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="delivery-landmark"
+                          className="block text-xs font-semibold text-on-surface mb-1"
+                        >
+                          {t("Landmark (optional)", "መለያ ምልክት (አማራጭ)")}
+                        </label>
+                        <input
+                          id="delivery-landmark"
+                          maxLength={200}
+                          value={deliveryLandmark}
+                          onChange={(event) =>
+                            setDeliveryLandmark(event.target.value)
+                          }
+                          placeholder={t(
+                            "Near a known place or building",
+                            "በሚታወቅ ቦታ ወይም ህንፃ አጠገብ",
+                          )}
+                          className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Contact */}
+            <section className="bg-surface-container-low border border-outline-variant rounded-3xl p-4 space-y-3">
+              <p className="text-[10px] uppercase tracking-wider font-bold text-outline">
+                {t("Your details", "የእርስዎ መረጃ")}
+              </p>
+
+              <div>
+                <label
+                  htmlFor="customer-name"
+                  className="block text-xs font-semibold text-on-surface mb-1"
+                >
+                  {t("Full name", "ሙሉ ስም")}
+                </label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
+                  <input
+                    id="customer-name"
+                    type="text"
+                    autoComplete="name"
+                    maxLength={120}
+                    value={customerName}
+                    onChange={(event) => {
+                      setCustomerName(event.target.value);
+                      setFormError(null);
+                    }}
+                    placeholder={t("Your name", "ስምዎ")}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="customer-phone"
+                  className="block text-xs font-semibold text-on-surface mb-1"
+                >
+                  {t("Phone number", "የስልክ ቁጥር")}
+                </label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
+                  <input
+                    id="customer-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={20}
+                    value={customerPhone}
+                    onChange={(event) => {
+                      setCustomerPhone(
+                        event.target.value
+                          .replace(/[^\d+\s-]/g, "")
+                          .slice(0, 20),
+                      );
+                      setFormError(null);
+                    }}
+                    placeholder="+251 9XX XXX XXX"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <p className="text-[11px] text-on-surface-faint mt-1">
+                  {t(
+                    "We only use this to contact you about this order.",
+                    "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
+                  )}
+                </p>
+              </div>
+            </section>
+
+            {/* Cart items */}
+            <section className="bg-surface-container-low border border-outline-variant rounded-3xl divide-y divide-outline-variant">
               {cart.map((item) => {
                 const image =
                   item.food.imageUrls?.[0] ||
                   item.food.thumbnailUrl ||
                   undefined;
                 return (
-                  <div key={item.food.id} className="p-4 flex items-center gap-3">
-                    {image ? (
-                      <Image
-                        src={image}
-                        alt={item.food.name}
-                        width={56}
-                        height={56}
-                        unoptimized
-                        className="w-14 h-14 rounded-2xl object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center shrink-0">
-                        <Utensils className="w-5 h-5 text-outline" />
+                  <div key={item.food.id} className="p-4 space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      {image ? (
+                        <Image
+                          src={image}
+                          alt={item.food.name}
+                          width={56}
+                          height={56}
+                          unoptimized
+                          className="w-14 h-14 rounded-2xl object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center shrink-0">
+                          <Utensils className="w-5 h-5 text-outline" />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold truncate">
+                          {item.food.name}
+                        </p>
+                        <p className="text-[11px] text-outline mt-0.5">
+                          {formatCurrency(item.food.price)} × {item.quantity}
+                        </p>
                       </div>
-                    )}
 
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold truncate">
-                        {item.food.name}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="Decrease quantity"
+                          onClick={() => updateQuantity(item.food.id, -1)}
+                          className="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
 
-                      <p className="text-[11px] text-outline mt-0.5">
-                        {formatCurrency(item.food.price)} × {item.quantity}
-                      </p>
+                        <span className="w-7 text-center text-sm font-bold">
+                          {item.quantity}
+                        </span>
+
+                        <button
+                          type="button"
+                          aria-label="Increase quantity"
+                          onClick={() => updateQuantity(item.food.id, 1)}
+                          className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1.5">
+                        <span className="text-sm font-extrabold text-primary">
+                          {formatCurrency(item.food.price * item.quantity)}
+                        </span>
+
+                        <button
+                          type="button"
+                          aria-label="Remove item"
+                          onClick={() => removeFromCart(item.food.id)}
+                          className="text-outline hover:text-red-500 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        aria-label="Decrease quantity"
-                        onClick={() => updateQuantity(item.food.id, -1)}
-                        className="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-
-                      <span className="w-7 text-center text-sm font-bold">
-                        {item.quantity}
-                      </span>
-
-                      <button
-                        type="button"
-                        aria-label="Increase quantity"
-                        onClick={() => updateQuantity(item.food.id, 1)}
-                        className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5">
-                      <span className="text-sm font-extrabold text-primary">
-                        {formatCurrency(item.food.price * item.quantity)}
-                      </span>
-
-                      <button
-                        type="button"
-                        aria-label="Remove item"
-                        onClick={() => removeFromCart(item.food.id)}
-                        className="text-outline hover:text-red-500 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={item.notes ?? ""}
+                      onChange={(event) =>
+                        updateItemNotes(item.food.id, event.target.value)
+                      }
+                      placeholder={t(
+                        "Add a note for this item (optional) — e.g. no onions",
+                        "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር",
+                      )}
+                      className="w-full rounded-xl border border-outline-variant/70 bg-surface px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+                    />
                   </div>
                 );
               })}
-            </div>
+            </section>
+
+            {/* Order note */}
+            <section className="bg-surface-container-low border border-outline-variant rounded-3xl p-4">
+              <label
+                htmlFor="order-note"
+                className="block text-[10px] uppercase tracking-wider font-bold text-outline mb-1.5"
+              >
+                {t("Order note (optional)", "የትዕዛዝ ማስታወሻ (አማራጭ)")}
+              </label>
+              <textarea
+                id="order-note"
+                rows={2}
+                maxLength={500}
+                value={orderNote}
+                onChange={(event) => setOrderNote(event.target.value)}
+                placeholder={t(
+                  "Anything else the branch should know?",
+                  "ቅርንጫፉ ማወቅ ያለበት ሌላ ነገር አለ?",
+                )}
+                className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </section>
 
             {/* Summary */}
-            <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-4 space-y-2 text-sm">
-              <div className="flex items-center justify-between text-on-surface-muted">
-                <span>
-                  {t("Subtotal", "ድምር")} · {totalItems}{" "}
-                  {t(totalItems === 1 ? "item" : "items", "እቃዎች")}
-                </span>
-                <span className="font-semibold text-on-surface">
-                  {formatCurrency(totalAmount)}
-                </span>
-              </div>
+            <section className="bg-surface-container-low border border-outline-variant rounded-2xl p-4 space-y-2 text-sm">
+              {quote ? (
+                <>
+                  <div className="flex items-center justify-between text-on-surface-muted">
+                    <span>
+                      {t("Subtotal", "ድምር")} · {totalItems}{" "}
+                      {t(totalItems === 1 ? "item" : "items", "እቃዎች")}
+                    </span>
+                    <span className="font-semibold text-on-surface">
+                      {formatCurrency(quote.subtotal)}
+                    </span>
+                  </div>
+                  {quote.deliveryFee > 0 && (
+                    <div className="flex items-center justify-between text-on-surface-muted">
+                      <span>
+                        {t("Delivery fee", "የማድረሻ ክፍያ")}
+                        {quote.zoneName ? ` · ${quote.zoneName}` : ""}
+                      </span>
+                      <span className="font-semibold text-on-surface">
+                        {formatCurrency(quote.deliveryFee)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-on-surface-muted">
+                    <span>
+                      {t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)")}
+                    </span>
+                    <span className="font-semibold text-on-surface">
+                      {formatCurrency(quote.vat)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-outline-variant/40 pt-2">
+                    <span className="font-black text-on-surface">
+                      {t("Total", "ጠቅላላ")}
+                    </span>
+                    <span className="font-black text-xl text-primary">
+                      {formatCurrency(quote.total)}
+                    </span>
+                  </div>
+                </>
+              ) : quoteError ? null : (
+                <div className="flex items-center justify-center gap-2 py-2 text-xs text-on-surface-muted">
+                  <LoadingSpinner
+                    size="sm"
+                    label={t("Calculating total…", "ጠቅላላውን በማስላት ላይ…")}
+                  />
+                  {t("Calculating total…", "ጠቅላላውን በማስላት ላይ…")}
+                </div>
+              )}
+
+              {quoteError && (
+                <div className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-[11px] font-semibold text-danger flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{quoteError}</span>
+                </div>
+              )}
+
               <div className="flex items-start gap-2 border-t border-outline-variant/40 pt-2 text-[11px] text-on-surface-faint leading-relaxed">
                 <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>
                   {t(
-                    "Prices include 15% VAT. Delivery fee, if any, is shown at the payment step.",
-                    "ዋጋዎች 15% ተጨማሪ እሴት ታክስን ያካትታሉ። የማድረሻ ክፍያ ካለ በክፍያ ደረጃ ይታያል።",
+                    "Prices include VAT. Totals are calculated by the branch and confirmed when you place the order.",
+                    "ዋጋዎች ተጨማሪ እሴት ታክስን ያካትታሉ። ጠቅላላው በቅርንጫፉ ይሰላል እና ትዕዛዝ ሲያስቀምጡ ይረጋገጣል።",
                   )}
                 </span>
               </div>
-              <div className="flex items-center justify-between border-t border-outline-variant/40 pt-2">
-                <span className="font-black text-on-surface">
-                  {t("Total", "ጠቅላላ")}
-                </span>
-                <span className="font-black text-xl text-primary">
-                  {formatCurrency(totalAmount)}
-                </span>
+            </section>
+
+            <div className="rounded-2xl border border-primary/20 bg-primary-container/40 p-4 flex gap-3">
+              <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-on-surface">
+                  {t(
+                    "Pay first — the kitchen starts only after payment is verified.",
+                    "መጀመሪያ ይክፈሉ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
+                  )}
+                </p>
+                <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                  {t(
+                    "Placing this order reserves it for 30 minutes while you complete payment. The branch confirms your payment before the kitchen starts.",
+                    "ይህን ትዕዛዝ ማስቀመጥ ክፍያውን እስኪፈጽሙ ለ30 ደቂቃ ይይዘዋል። ቅርንጫፉ ክፍያውን ካረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
+                  )}
+                </p>
               </div>
             </div>
 
-            {/* Disabled checkout CTA */}
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-xs font-semibold text-danger flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div className="space-y-2">
               <button
-                type="button"
-                disabled
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-primary text-on-primary rounded-full text-sm font-bold opacity-50 cursor-not-allowed"
+                type="submit"
+                disabled={
+                  createOrderMutation.isPending ||
+                  !quote ||
+                  quoteQuery.isFetching ||
+                  quoteQuery.isError ||
+                  branchClosed
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-primary text-on-primary rounded-full text-sm font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                <Clock className="w-4 h-4" />
-                {t("Checkout opens in the next phase", "ክፍያ በሚቀጥለው ደረጃ ይከፈታል")}
+                {createOrderMutation.isPending ? (
+                  <LoadingSpinner
+                    size="sm"
+                    label={t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…")}
+                  />
+                ) : (
+                  <ShieldCheck className="w-4 h-4" />
+                )}
+                {createOrderMutation.isPending
+                  ? t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…")
+                  : t("Continue to Payment", "ወደ ክፍያ ቀጥል")}
               </button>
               <p className="text-[11px] text-center text-on-surface-faint">
                 {t(
-                  "Your cart is saved on this device.",
-                  "ቅርጫትዎ በዚህ መሣሪያ ላይ ተቀምጧል።",
+                  "No payment is taken yet. Your order stays unpaid until you complete payment.",
+                  "እስካሁን ምንም ክፍያ አልተወሰደም። ክፍያውን እስኪፈጽሙ ድረስ ትዕዛዝዎ ያልተከፈለ ሆኖ ይቆያል።",
                 )}
               </p>
             </div>
-          </>
+          </form>
         )}
       </main>
     </div>

@@ -5,6 +5,7 @@ dotenv.config();
 import app from './app';
 import connectDB from './config/db';
 import { env } from './config/env';
+import { expireStaleOrders, startOrderExpiryJob } from './jobs/orderExpiry';
 
 const PORT = env.PORT;
 
@@ -14,6 +15,13 @@ const startServer = async () => {
   }
 
   await connectDB();
+
+  // Expire unpaid orders whose payment window has elapsed (also runs lazily on
+  // public order reads and before any payment is approved).
+  expireStaleOrders().catch((error) => {
+    console.error('[jobs/orderExpiry] Initial sweep failed:', error);
+  });
+  startOrderExpiryJob();
 
   app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT} (${env.NODE_ENV})`);

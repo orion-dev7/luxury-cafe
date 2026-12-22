@@ -493,6 +493,12 @@ export const adminApi = {
       body: JSON.stringify({ reason }),
     }),
 
+  /** Dev-only: mark an unpaid order as paid to test the kitchen flow. */
+  devMarkOrderPaid: (id: string) =>
+    fetcher<AdminOrder>(`/api/admin/orders/${id}/mark-paid`, {
+      method: "POST",
+    }),
+
   /* Payments — manual review queue */
   getPayments: () => fetcher<PaymentsResponse>("/api/admin/payments"),
 

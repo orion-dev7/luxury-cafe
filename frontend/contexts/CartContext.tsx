@@ -13,6 +13,8 @@ import { Food } from "@/types";
 export interface CartItem {
   food: Food;
   quantity: number;
+  /** Per-item kitchen note (e.g. no onions). */
+  notes?: string;
 }
 
 export interface LastAddedItem {
@@ -26,11 +28,15 @@ interface CartContextType {
   addToCart: (food: Food, quantity?: number) => void;
   removeFromCart: (foodId: string) => void;
   updateQuantity: (foodId: string, delta: number) => void;
+  updateItemNotes: (foodId: string, notes: string) => void;
   clearCart: () => void;
   totalAmount: number;
   totalItems: number;
   tableNumber: string;
   setTableNumber: (table: string) => void;
+  /** Raw QR token for the scanned table (empty when entered manually). */
+  tableToken: string;
+  setTableToken: (token: string) => void;
   branchId: string;
   setBranchId: (branch: string) => void;
   lastAddedItem: LastAddedItem | null;
@@ -59,6 +65,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     return localStorage.getItem("digital_menu_table") || "";
+  });
+
+  const [tableToken, setTableTokenState] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("digital_menu_table_token") || "";
   });
 
   const [branchId, setBranchIdState] = useState<string>(() => {
@@ -110,6 +121,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("digital_menu_branch", branchId);
   }, [branchId]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (tableToken) {
+      localStorage.setItem("digital_menu_table_token", tableToken);
+    } else {
+      localStorage.removeItem("digital_menu_table_token");
+    }
+  }, [tableToken]);
+
   const setTableNumber = (table: string) => {
     setTableNumberState(table);
     if (typeof window !== "undefined") {
@@ -121,7 +141,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const setTableToken = (token: string) => {
+    setTableTokenState(token);
+    if (typeof window !== "undefined") {
+      if (token) {
+        localStorage.setItem("digital_menu_table_token", token);
+      } else {
+        localStorage.removeItem("digital_menu_table_token");
+      }
+    }
+  };
+
   const setBranchId = (branch: string) => {
+    // A table QR token belongs to one branch's tables; drop it when switching.
+    if (branch && branchId && branch !== branchId) {
+      setTableTokenState("");
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("digital_menu_table_token");
+      }
+    }
     setBranchIdState(branch);
     if (typeof window !== "undefined") {
       if (branch) {
@@ -176,6 +214,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const updateItemNotes = (foodId: string, notes: string) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.food.id === foodId
+          ? { ...item, notes: notes.slice(0, 300) }
+          : item,
+      ),
+    );
+  };
+
   const clearCart = () => {
     setCart([]);
     if (typeof window !== "undefined") {
@@ -196,11 +244,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        updateItemNotes,
         clearCart,
         totalAmount,
         totalItems,
         tableNumber,
         setTableNumber,
+        tableToken,
+        setTableToken,
         branchId,
         setBranchId,
         lastAddedItem,

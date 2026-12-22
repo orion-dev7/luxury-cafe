@@ -60,6 +60,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 app.use('/api/auth/login', authLimiter);
 app.use('/api/orders', publicPostLimiter);
+app.use('/api/public/orders', publicPostLimiter);
 
 app.get('/api/health', (_req: Request, res: Response) => {
   const dbStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];
@@ -76,6 +77,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/menu', publicMenuRoutes);
 app.use('/api/orders', publicOrderRoutes);
+app.use('/api/public/orders', publicOrderRoutes);
 
 // Admin routes
 app.use('/api/admin/branches', adminBranchRoutes);

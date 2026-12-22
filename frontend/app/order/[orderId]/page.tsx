@@ -136,9 +136,11 @@ export default function OrderTrackingPage({
     };
   }, [token, refreshTick]);
 
-  const menuHref = order?.branch?.id
-    ? `/?branchId=${order.branch.id}`
-    : "/";
+  const menuHref = order?.branch?.slug
+    ? `/b/${order.branch.slug}`
+    : order?.branch?.id
+      ? `/?branchId=${order.branch.id}`
+      : "/";
 
   if (loading && !order) {
     return (
@@ -355,8 +357,8 @@ export default function OrderTrackingPage({
             </p>
             <p className="text-xs text-amber-800/80 leading-relaxed">
               {t(
-                "Your order has not been sent to the kitchen yet. Payment instructions and verification will appear here in the next update.",
-                "ትዕዛዝዎ ወደ ኩሽና አልተላከም። የክፍያ መመሪያዎችና ማረጋገጫ በሚቀጥለው ማሻሻያ እዚህ ይታያሉ።",
+                "Your order is reserved but has not been sent to the kitchen yet. Complete the payment and submit the transaction reference to confirm it — the kitchen only starts after payment is verified.",
+                "ትዕዛዝዎ ተይዟል ግን ወደ ኩሽና አልተላከም። ክፍያውን ፈጽመው የግብይት ማጣቀሻውን ያስገቡ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
               )}
             </p>
             {order.expiresAt && (

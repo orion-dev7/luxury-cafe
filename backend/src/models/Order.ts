@@ -38,6 +38,8 @@ export interface IOrder extends Document {
   branchId: mongoose.Types.ObjectId;
   orderNumber: string;
   publicToken: string;
+  /** Client-generated idempotency key; retries with the same key return the same order. */
+  clientRequestId?: string;
   orderType: OrderType;
   tableId?: mongoose.Types.ObjectId;
   tableNumber?: number;
@@ -81,6 +83,7 @@ const orderSchema: Schema = new Schema(
     },
     orderNumber: { type: String, required: true },
     publicToken: { type: String, required: true, unique: true },
+    clientRequestId: { type: String, trim: true, maxlength: 100 },
     orderType: {
       type: String,
       enum: Object.values(OrderType),
@@ -144,6 +147,15 @@ orderSchema.index({ branchId: 1, status: 1, createdAt: -1 });
 orderSchema.index({ branchId: 1, orderNumber: 1 }, { unique: true });
 orderSchema.index({ branchId: 1, paymentStatus: 1, createdAt: -1 });
 orderSchema.index({ expiresAt: 1 }, { sparse: true });
+// Idempotency: one order per clientRequestId within a branch (legacy/seed orders
+// without the key are excluded via the partial filter).
+orderSchema.index(
+  { branchId: 1, clientRequestId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientRequestId: { $type: 'string' } },
+  }
+);
 
 orderSchema.virtual('items', {
   ref: 'OrderItem',

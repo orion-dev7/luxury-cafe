@@ -10,6 +10,7 @@ import {
   Eye,
   RotateCcw,
   XCircle,
+  Zap,
 } from "lucide-react";
 
 import { useBranch } from "@/contexts/BranchContext";
@@ -179,6 +180,25 @@ export default function AdminPaymentsPage() {
     },
   });
 
+  const devMarkPaidMutation = useMutation({
+    mutationFn: (orderId: string) => adminApi.devMarkOrderPaid(orderId),
+    onSuccess: () => {
+      invalidate();
+      toast({
+        title: t("Order marked paid (dev)"),
+        description: t("The order is now visible to the kitchen."),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not mark order paid"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
   const refundMutation = useMutation({
     mutationFn: (orderId: string) => adminApi.refundPayment(orderId, note.trim()),
     onSuccess: () => {
@@ -202,10 +222,15 @@ export default function AdminPaymentsPage() {
   const isBusy =
     approveMutation.isPending ||
     rejectMutation.isPending ||
-    refundMutation.isPending;
+    refundMutation.isPending ||
+    devMarkPaidMutation.isPending;
 
+  const showDevActions = process.env.NODE_ENV !== "production";
   const isPaidSelected = selectedOrder?.paymentStatus === "PAID";
-  const canDecide = selectedOrder && !isPaidSelected;
+  const canDecide =
+    selectedOrder &&
+    !isPaidSelected &&
+    selectedOrder.status !== "EXPIRED";
 
   const handleConfirm = () => {
     if (!selectedOrder || !mode) return;
@@ -357,7 +382,37 @@ export default function AdminPaymentsPage() {
               />
             ) : (
               <div className="divide-y divide-outline-variant/40">
-                {awaiting.map((order) => renderOrderRow(order))}
+                {awaiting.map((order) =>
+                  renderOrderRow(order, {
+                    rightAction: (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {showDevActions && order.status === "AWAITING_PAYMENT" && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={<Zap className="w-3.5 h-3.5" />}
+                            loading={
+                              devMarkPaidMutation.isPending &&
+                              devMarkPaidMutation.variables === order.id
+                            }
+                            disabled={isBusy}
+                            onClick={() => devMarkPaidMutation.mutate(order.id)}
+                          >
+                            {t("Mark paid (dev)")}
+                          </Button>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Eye className="w-3.5 h-3.5" />}
+                          onClick={() => openOrder(order.id)}
+                        >
+                          {t("Review")}
+                        </Button>
+                      </div>
+                    ),
+                  }),
+                )}
               </div>
             )}
           </section>

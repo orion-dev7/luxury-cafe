@@ -298,6 +298,7 @@ export interface PublicOrderBranch {
   id: string;
   name: string;
   nameAm?: string;
+  slug?: string;
   phone?: string;
   address?: string;
   paymentAccounts: Array<{
@@ -330,6 +331,17 @@ export interface PublicOrder {
   createdAt: string;
   branch: PublicOrderBranch;
   items: PublicOrderItem[];
+}
+
+export interface OrderQuote {
+  subtotal: number;
+  vat: number;
+  net: number;
+  deliveryFee: number;
+  total: number;
+  zoneName?: string;
+  taxRate: number;
+  itemCount: number;
 }
 
 /* ─── Staff, tables, notifications ─────────────────────────────────── */

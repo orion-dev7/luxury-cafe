@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BellRing,
+  CheckCircle2,
+  ChefHat,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock,
   Eye,
+  LayoutGrid,
+  List,
   MapPin,
   Phone,
   Search,
@@ -33,6 +38,42 @@ import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
 
 const PAGE_SIZE = 20;
+
+type ViewMode = "board" | "list";
+
+interface BoardColumn {
+  key: string;
+  label: string;
+  statuses: OrderStatus[];
+  emptyLabel: string;
+}
+
+const BOARD_COLUMNS: BoardColumn[] = [
+  {
+    key: "new",
+    label: "New",
+    statuses: ["PAID"],
+    emptyLabel: "No new paid orders",
+  },
+  {
+    key: "preparing",
+    label: "Preparing",
+    statuses: ["PREPARING"],
+    emptyLabel: "Nothing is being prepared",
+  },
+  {
+    key: "ready",
+    label: "Ready",
+    statuses: ["READY", "OUT_FOR_DELIVERY"],
+    emptyLabel: "No orders ready yet",
+  },
+  {
+    key: "done",
+    label: "Done",
+    statuses: ["COMPLETED"],
+    emptyLabel: "Completed orders will appear here",
+  },
+];
 
 const STATUS_TABS: Array<{ value: OrderStatus | "ALL"; label: string }> = [
   { value: "ALL", label: "All" },
@@ -119,6 +160,7 @@ export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const [viewMode, setViewMode] = useState<ViewMode>("board");
   const [page, setPage] = useState(1);
   const [statusTab, setStatusTab] = useState<OrderStatus | "ALL">("ALL");
   const [orderType, setOrderType] = useState<OrderType | "ALL">("ALL");
@@ -137,7 +179,7 @@ export default function AdminOrdersPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading, isError, refetch, isFetching } = useQuery({
+  const listQuery = useQuery({
     queryKey: [
       "adminOrders",
       selectedBranch?.id ?? "all",
@@ -154,7 +196,28 @@ export default function AdminOrdersPage() {
         orderType: orderType === "ALL" ? undefined : orderType,
         search: search || undefined,
       }),
+    enabled: viewMode === "list",
     placeholderData: (prev) => prev,
+  });
+
+  const boardQuery = useQuery({
+    queryKey: [
+      "adminOrders",
+      "board",
+      selectedBranch?.id ?? "all",
+      orderType,
+      search,
+    ],
+    queryFn: () =>
+      adminApi.getOrders({
+        page: 1,
+        limit: 100,
+        orderType: orderType === "ALL" ? undefined : orderType,
+        search: search || undefined,
+      }),
+    enabled: viewMode === "board",
+    placeholderData: (prev) => prev,
+    refetchInterval: 15_000,
   });
 
   const { data: detail, isLoading: detailLoading } = useQuery({
@@ -163,9 +226,49 @@ export default function AdminOrdersPage() {
     enabled: Boolean(selectedOrderId),
   });
 
-  const orders = data?.orders ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / (data?.pageSize ?? PAGE_SIZE)));
+  const listOrders = listQuery.data?.orders ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(total / (listQuery.data?.pageSize ?? PAGE_SIZE)),
+  );
+
+  const boardOrders = useMemo(
+    () =>
+      (boardQuery.data?.orders ?? []).filter(
+        (item) => item.status !== "CANCELLED",
+      ),
+    [boardQuery.data],
+  );
+
+  const boardColumns = useMemo(
+    () =>
+      BOARD_COLUMNS.map((column) => ({
+        ...column,
+        orders: boardOrders.filter((item) =>
+          column.statuses.includes(item.status),
+        ),
+      })),
+    [boardOrders],
+  );
+
+  const boardIcons: Record<string, ReactNode> = {
+    new: <ClipboardList className="w-3.5 h-3.5 text-sky-600" />,
+    preparing: <ChefHat className="w-3.5 h-3.5 text-amber-600" />,
+    ready: <BellRing className="w-3.5 h-3.5 text-violet-600" />,
+    done: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />,
+  };
+
+  const isLoading =
+    viewMode === "list" ? listQuery.isLoading : boardQuery.isLoading;
+  const isError = viewMode === "list" ? listQuery.isError : boardQuery.isError;
+  const isFetching =
+    viewMode === "list" ? listQuery.isFetching : boardQuery.isFetching;
+  const refetch = () =>
+    viewMode === "list" ? listQuery.refetch() : boardQuery.refetch();
+
+  const orders = viewMode === "list" ? listOrders : boardOrders;
+  const shownTotal = viewMode === "list" ? total : boardOrders.length;
 
   const branchName = useMemo(() => {
     const map = new Map(branches.map((b) => [b.id, b.name]));
@@ -265,21 +368,52 @@ export default function AdminOrdersPage() {
 
       {/* Filters */}
       <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 space-y-3 shadow-xs">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-xl bg-surface-container p-0.5">
             <button
-              key={tab.value}
               type="button"
-              onClick={() => selectTab(tab.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                statusTab === tab.value
-                  ? "bg-primary text-on-primary"
-                  : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+              onClick={() => setViewMode("board")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === "board"
+                  ? "bg-surface-container-lowest text-primary shadow-xs"
+                  : "text-on-surface-muted hover:text-on-surface"
               }`}
             >
-              {t(tab.label)}
+              <LayoutGrid className="w-3.5 h-3.5" />
+              {t("Board")}
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === "list"
+                  ? "bg-surface-container-lowest text-primary shadow-xs"
+                  : "text-on-surface-muted hover:text-on-surface"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              {t("List")}
+            </button>
+          </div>
+
+          {viewMode === "list" && (
+            <div className="flex flex-wrap gap-1.5">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => selectTab(tab.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    statusTab === tab.value
+                      ? "bg-primary text-on-primary"
+                      : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+                  }`}
+                >
+                  {t(tab.label)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2">
@@ -310,12 +444,172 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
+      {/* Board */}
+      {viewMode === "board" && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <p className="text-[11px] font-medium text-on-surface-muted">
+              {t(
+                "Paid orders only. Move each order forward with its action button.",
+              )}
+            </p>
+            {isFetching && !isLoading && (
+              <LoadingSpinner size="sm" label={t("Refreshing…")} />
+            )}
+          </div>
+
+          {isLoading && (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest py-16 text-sm text-on-surface-faint">
+              <LoadingSpinner size="sm" label={t("Loading orders…")} />
+              {t("Loading orders…")}
+            </div>
+          )}
+
+          {isError && !isLoading && (
+            <ErrorState
+              title={t("Failed to load orders")}
+              onRetry={() => refetch()}
+              className="py-8"
+            />
+          )}
+
+          {!isLoading && !isError && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {boardColumns.map((column) => (
+                <section
+                  key={column.key}
+                  className="flex min-h-40 flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 px-4 py-3">
+                    <div className="flex items-center gap-2 text-xs font-bold text-on-surface">
+                      {boardIcons[column.key]}
+                      {t(column.label)}
+                    </div>
+                    <span className="rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-muted">
+                      {column.orders.length}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 divide-y divide-outline-variant/40">
+                    {column.orders.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-[11px] text-on-surface-faint">
+                        {t(column.emptyLabel)}
+                      </div>
+                    ) : (
+                      column.orders.map((item) => {
+                        const actions = nextActions(item);
+                        return (
+                          <article
+                            key={item.id}
+                            className="space-y-2.5 p-3.5 transition-colors hover:bg-surface-container/40"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-on-surface">
+                                  #{item.orderNumber}
+                                </p>
+                                <p className="mt-0.5 truncate text-[11px] text-on-surface-muted">
+                                  {item.customerName}
+                                  {item.tableNumber
+                                    ? ` · ${t("Table")} ${item.tableNumber}`
+                                    : item.orderType === "DELIVERY" &&
+                                        item.deliveryZoneName
+                                      ? ` · ${item.deliveryZoneName}`
+                                      : ""}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-sm font-black text-on-surface">
+                                {formatCurrency(item.total)}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-outline-variant/50 bg-surface-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
+                                {t(TYPE_LABELS[item.orderType] ?? item.orderType)}
+                              </span>
+                              {item.status === "OUT_FOR_DELIVERY" && (
+                                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                                  {t("Out for delivery")}
+                                </span>
+                              )}
+                              {!selectedBranch && branchName(item.branchId) && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
+                                  <Store className="w-3 h-3" />
+                                  {branchName(item.branchId)}
+                                </span>
+                              )}
+                            </div>
+
+                            <ul className="space-y-0.5 text-[11px] text-on-surface-muted">
+                              {item.items.slice(0, 3).map((line) => (
+                                <li key={line.id} className="truncate">
+                                  {line.quantity}× {line.name}
+                                  {line.notes ? ` · ${line.notes}` : ""}
+                                </li>
+                              ))}
+                              {item.items.length > 3 && (
+                                <li className="text-on-surface-faint">
+                                  +{item.items.length - 3} {t("more")}
+                                </li>
+                              )}
+                            </ul>
+
+                            <p className="flex items-center gap-1 text-[10px] text-on-surface-faint">
+                              <Clock className="w-3 h-3" />
+                              {formatDateTime(item.createdAt)}
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              {actions.map((action) => (
+                                <Button
+                                  key={action.status}
+                                  variant={action.primary ? "primary" : "secondary"}
+                                  size="sm"
+                                  className="flex-1"
+                                  loading={
+                                    statusMutation.isPending &&
+                                    statusMutation.variables?.id === item.id &&
+                                    statusMutation.variables?.status === action.status
+                                  }
+                                  disabled={statusMutation.isPending}
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      id: item.id,
+                                      status: action.status,
+                                    })
+                                  }
+                                >
+                                  {t(action.label)}
+                                </Button>
+                              ))}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openOrder(item.id)}
+                                icon={<Eye className="w-3.5 h-3.5" />}
+                              >
+                                {t("View")}
+                              </Button>
+                            </div>
+                          </article>
+                        );
+                      })
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* List */}
+      {viewMode === "list" && (
       <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <ClipboardList className="w-4 h-4 text-on-surface-faint" />
-            {total} {t(total === 1 ? "order" : "orders")}
+            {shownTotal} {t(shownTotal === 1 ? "order" : "orders")}
           </div>
           {isFetching && !isLoading && (
             <LoadingSpinner size="sm" label={t("Refreshing…")} />
@@ -438,6 +732,8 @@ export default function AdminOrdersPage() {
           </div>
         )}
       </div>
+
+      )}
 
       {/* Detail modal */}
       <Modal

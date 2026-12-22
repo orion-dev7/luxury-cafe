@@ -3,6 +3,7 @@ import type {
   Category,
   CompleteMenuResponse,
   Food,
+  OrderQuote,
   OrderType,
   PublicBranch,
   PublicOrder,
@@ -22,22 +23,35 @@ function toQuery(params: Record<string, QueryValue>): string {
   return qs ? `?${qs}` : "";
 }
 
-export interface CreateOrderInput {
+export interface CreateOrderItemInput {
+  foodId: string;
+  quantity: number;
+  notes?: string;
+}
+
+export interface QuoteOrderInput {
   branchId?: string;
   branchSlug?: string;
   orderType: OrderType;
+  deliveryZoneName?: string;
+  items: CreateOrderItemInput[];
+}
+
+export interface CreateOrderInput extends QuoteOrderInput {
   customerName: string;
   customerPhone?: string;
   tableId?: string;
   tableNumber?: number;
+  /** Raw table QR token resolved server-side (preferred over tableNumber). */
+  tableToken?: string;
   deliveryAddress?: {
     line1: string;
     landmark?: string;
     phone?: string;
   };
-  deliveryZoneName?: string;
-  items: Array<{ foodId: string; quantity: number; notes?: string }>;
   notes?: string;
+  /** Client-generated idempotency key: retries return the same order. */
+  clientRequestId?: string;
 }
 
 export interface MenuFetchResult {
@@ -135,14 +149,21 @@ export const publicApi = {
       `/api/menu/foods/${foodId}${toQuery({ branchId })}`,
     ),
 
+  /** Server-quoted totals (VAT-inclusive, delivery fee and zone minimum). */
+  quoteOrder: (input: QuoteOrderInput) =>
+    fetcher<OrderQuote>("/api/public/orders/quote", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
   /** Creates an AWAITING_PAYMENT order — never sent to the kitchen until paid. */
   createOrder: (input: CreateOrderInput) =>
-    fetcher<PublicOrder>("/api/orders", {
+    fetcher<PublicOrder>("/api/public/orders", {
       method: "POST",
       body: JSON.stringify(input),
     }),
 
   /** Customer order tracking by unguessable public token. */
   getOrder: (token: string) =>
-    fetcher<PublicOrder>(`/api/orders/${encodeURIComponent(token)}`),
+    fetcher<PublicOrder>(`/api/public/orders/${encodeURIComponent(token)}`),
 };

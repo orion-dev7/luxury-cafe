@@ -6,6 +6,7 @@ import Notification, { NotificationType } from '../models/Notification';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { createNotification } from '../utils/notification';
 import { broadcastToAdmin } from './sseController';
+import { markOrderExpired } from '../services/orderLifecycle';
 
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
@@ -85,6 +86,23 @@ export const approvePayment = async (req: Request, res: Response) => {
     }
     if (order.status === OrderStatus.CANCELLED) {
       return res.status(409).json({ success: false, message: 'This order was cancelled' });
+    }
+    if (order.status === OrderStatus.EXPIRED) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order has expired and can no longer be paid',
+        code: 'ORDER_EXPIRED',
+      });
+    }
+    // Expired unpaid orders must never be marked paid. Persist the transition
+    // so the customer sees EXPIRED on their tracking page immediately.
+    if (markOrderExpired(order)) {
+      await order.save();
+      return res.status(409).json({
+        success: false,
+        message: 'This order has expired and can no longer be paid',
+        code: 'ORDER_EXPIRED',
+      });
     }
 
     const note = typeof req.body.note === 'string' ? req.body.note.slice(0, 300) : undefined;

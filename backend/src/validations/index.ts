@@ -2,6 +2,7 @@ export { mongoId, loginSchema, changePasswordSchema } from './auth.schema';
 export {
   createOrderSchema,
   createPublicOrderSchema,
+  quotePublicOrderSchema,
   updateOrderStatusSchema,
   cancelOrderSchema,
 } from './order.schema';

@@ -81,6 +81,8 @@ interface CustomerMenuProps {
   initialTableNumber?: number;
   /** A QR token was supplied but is invalid or has been rotated. */
   tableTokenInvalid?: boolean;
+  /** Raw table QR token used to place dine-in orders from this table. */
+  initialTableToken?: string;
 }
 
 interface FlightItem {
@@ -98,6 +100,7 @@ export default function CustomerMenu({
   updatedAt,
   initialTableNumber,
   tableTokenInvalid = false,
+  initialTableToken,
 }: CustomerMenuProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -108,6 +111,7 @@ export default function CustomerMenu({
     setBranchId,
     tableNumber,
     setTableNumber,
+    setTableToken,
   } = useCart();
   const online = useOnline();
 
@@ -135,6 +139,14 @@ export default function CustomerMenu({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTableNumber]);
+
+  // Keep the raw QR token so checkout can send the authoritative table token.
+  useEffect(() => {
+    if (initialTableToken) {
+      setTableToken(initialTableToken);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTableToken]);
 
   // Persist the last good menu payload for offline fallback, versioned by
   // branch + updatedAt.

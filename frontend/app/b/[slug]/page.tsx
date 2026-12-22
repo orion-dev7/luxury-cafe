@@ -63,6 +63,7 @@ export default async function BranchMenuPage({
       branchId={branchId}
       updatedAt={menu.updatedAt}
       initialTableNumber={tableResult?.tableNumber}
+      initialTableToken={token && tableResult ? token : undefined}
       tableTokenInvalid={Boolean(token) && !tableResult}
     />
   );
