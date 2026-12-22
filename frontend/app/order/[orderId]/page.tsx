@@ -1,286 +1,522 @@
 "use client";
 
-import { useEffect, useRef, useState, use } from "react";
+import { Fragment, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { Fragment } from "react";
-import { Clock, CheckCircle2, ChefHat, BellRing, Star, ArrowLeft, Download } from "lucide-react";
-import DigitalReceipt from "@/components/customer/DigitalReceipt";
+import {
+  ArrowLeft,
+  BellRing,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Store,
+  Truck,
+  XCircle,
+} from "lucide-react";
+
 import { useLanguage } from "@/contexts/LanguageContext";
 import { publicApi } from "@/lib/api/public";
-import { normalizePublicOrder, NormalizedOrder } from "@/lib/order";
+import { ApiError } from "@/lib/api/client";
+import type {
+  OrderStatus,
+  PaymentStatus,
+  PublicOrder,
+} from "@/types";
+import { formatCurrency, formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
-import { formatCurrency } from "@/lib/format";
+
+const PAYMENT_LABELS: Record<PaymentStatus, string> = {
+  UNPAID: "Unpaid",
+  SUBMITTED: "Submitted",
+  VERIFYING: "Verifying",
+  NEEDS_REVIEW: "Needs review",
+  PAID: "Paid",
+  FAILED: "Failed",
+  REFUNDED: "Refunded",
+};
+
+const PAYMENT_STYLES: Record<string, string> = {
+  UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/60",
+  SUBMITTED: "bg-sky-50 text-sky-700 border-sky-200",
+  VERIFYING: "bg-sky-50 text-sky-700 border-sky-200",
+  NEEDS_REVIEW: "bg-amber-50 text-amber-700 border-amber-200",
+  PAID: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  FAILED: "bg-rose-50 text-rose-700 border-rose-200",
+  REFUNDED: "bg-slate-50 text-slate-700 border-slate-200",
+};
+
+const STANDARD_STEPS: OrderStatus[] = [
+  "PAID",
+  "PREPARING",
+  "READY",
+  "COMPLETED",
+];
+
+const DELIVERY_STEPS: OrderStatus[] = [
+  "PAID",
+  "PREPARING",
+  "READY",
+  "OUT_FOR_DELIVERY",
+  "COMPLETED",
+];
+
+const STEP_LABELS: Record<string, string> = {
+  PAID: "Paid",
+  PREPARING: "Preparing",
+  READY: "Ready",
+  OUT_FOR_DELIVERY: "Out for Delivery",
+  COMPLETED: "Completed",
+};
+
+function StepIcon({ status }: { status: OrderStatus }) {
+  switch (status) {
+    case "PAID":
+      return <CheckCircle2 className="w-4 h-4" />;
+    case "PREPARING":
+      return <ChefHat className="w-4 h-4" />;
+    case "READY":
+      return <BellRing className="w-4 h-4" />;
+    case "OUT_FOR_DELIVERY":
+      return <Truck className="w-4 h-4" />;
+    case "COMPLETED":
+      return <CheckCircle2 className="w-4 h-4" />;
+    default:
+      return <Clock className="w-4 h-4" />;
+  }
+}
 
 export default function OrderTrackingPage({
   params,
 }: {
   params: Promise<{ orderId: string }>;
 }) {
-  const { orderId } = use(params);
+  const { orderId: token } = use(params);
   const { t } = useLanguage();
 
-  const [order, setOrder] = useState<NormalizedOrder | null>(null);
-  const [brandName, setBrandName] = useState<string | null>(null);
-  const brandFetchedRef = useRef(false);
-  const [rating, setRating] = useState<number>(5);
-  const [feedback, setFeedback] = useState("");
-  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
-  const [submittingFeedback, setSubmittingFeedback] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
-
-  const handleDownloadReceipt = async () => {
-    if (!order) return;
-    setIsDownloading(true);
-    try {
-      const { toPng } = await import("html-to-image");
-      const { default: jsPDF } = await import("jspdf");
-
-      const receiptElement = document.getElementById(`digital-receipt-${order.id}`);
-      if (!receiptElement) return;
-
-      const imgData = await toPng(receiptElement, { pixelRatio: 3 });
-      
-      const width = receiptElement.offsetWidth;
-      const height = receiptElement.offsetHeight;
-
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: [105, (height * 105) / width], // Receipt format width
-      });
-
-      pdf.addImage(imgData, "PNG", 0, 0, 105, (height * 105) / width);
-      pdf.save(`digital-menu-receipt-${order.orderNumber}.pdf`);
-    } catch (err) {
-      console.error("Failed to generate PDF", err);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
+  const [order, setOrder] = useState<PublicOrder | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchOrder = async () => {
       try {
-        const data = await publicApi.getOrderById(orderId);
-        if (data) {
-          setOrder(normalizePublicOrder(data));
-          if (data.branchId && !brandFetchedRef.current) {
-            brandFetchedRef.current = true;
-            publicApi
-              .getRestaurant(data.branchId)
-              .then((settings) => {
-                if (settings?.name) setBrandName(settings.name.toUpperCase());
-              })
-              .catch(() => {});
-          }
-        }
+        const data = await publicApi.getOrder(token);
+        if (cancelled) return;
+        setOrder(data);
+        setLastUpdated(new Date());
+        setNotFound(false);
+        setError(null);
       } catch (err) {
-        console.error("Error polling order:", err);
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setNotFound(true);
+          setOrder(null);
+        } else {
+          setError(
+            err instanceof Error ? err.message : "Could not load your order.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchOrder();
-    const interval = setInterval(fetchOrder, 10000); // 10s auto-polling
-    return () => clearInterval(interval);
-  }, [orderId]);
+    const interval = setInterval(fetchOrder, 10_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [token, refreshTick]);
 
-  const handleFeedbackSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmittingFeedback(true);
-    try {
-      await publicApi.submitFeedback(orderId, { rating, comment: feedback });
-      setFeedbackSubmitted(true);
-    } catch (err) {
-      console.error("Feedback error:", err);
-    } finally {
-      setSubmittingFeedback(false);
-    }
-  };
+  const menuHref = order?.branch?.id
+    ? `/?branchId=${order.branch.id}`
+    : "/";
 
-  if (!order) {
+  if (loading && !order) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
-        <LoadingSpinner size="md" label={t("Loading order details...", "የትዕዛዝ መረጃ በመጫን ላይ...")} />
+        <LoadingSpinner
+          size="md"
+          label={t("Loading order details...", "የትዕዛዝ መረጃ በመጫን ላይ...")}
+        />
       </div>
     );
   }
 
-  // Map backend statuses to frontend stepper
-  const backendStatusMap: Record<string, number> = {
-    DRAFT: 0,
-    OPEN: 0,
-    SUBMITTED: 1,
-    IN_PROGRESS: 1,
-    SERVED: 2,
-    COMPLETED: 3,
-  };
-  const statuses = ["Pending", "Preparing", "Ready", "Completed"];
-  const currentStep = backendStatusMap[order.status] ?? -1;
+  if (notFound) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center p-6 font-sans">
+        <div className="max-w-sm w-full rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-8 text-center space-y-3 shadow-sm">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-surface-container text-on-surface-muted flex items-center justify-center">
+            <XCircle className="w-6 h-6" />
+          </div>
+          <h1 className="text-base font-bold text-on-surface">
+            {t("Order not found", "ትዕዛዝ አልተገኘም")}
+          </h1>
+          <p className="text-xs text-on-surface-muted leading-relaxed">
+            {t(
+              "This tracking link is invalid or the order no longer exists. Check that you opened the full link.",
+              "ይህ የመከታተያ አገናኝ ልክ አይደለም ወይም ትዕዛዙ አሁን የለም። ሙሉውን አገናኝ ከከፈቱ ያረጋግጡ።",
+            )}
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center p-6 font-sans">
+        <div className="max-w-sm w-full rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-8 text-center space-y-3 shadow-sm">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <XCircle className="w-6 h-6" />
+          </div>
+          <h1 className="text-base font-bold text-on-surface">
+            {t("Could not load your order", "ትዕዛዝዎን መጫን አልተቻለም")}
+          </h1>
+          <p className="text-xs text-on-surface-muted leading-relaxed">
+            {error ||
+              t(
+                "Please check your connection and try again.",
+                "እባክዎ ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
+              )}
+          </p>
+          <div className="flex justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                setRefreshTick((v) => v + 1);
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
+            >
+              <RefreshCw className="w-4 h-4" />
+              {t("Try again", "እንደገና ሞክር")}
+            </button>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-full border border-outline-variant/60 px-5 py-2.5 text-xs font-bold text-on-surface"
+            >
+              {t("Menu", "ምናሌ")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isDelivery = order.orderType === "DELIVERY";
+  const steps = isDelivery ? DELIVERY_STEPS : STANDARD_STEPS;
+  const currentStep = steps.indexOf(order.status);
+  const showStepper = currentStep >= 0;
+
+  const isAwaitingPayment = order.status === "AWAITING_PAYMENT";
+  const isCancelled = order.status === "CANCELLED";
+  const isExpired = order.status === "EXPIRED";
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface py-8 px-4 max-w-xl mx-auto font-sans space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-surface text-on-surface py-8 px-4 max-w-xl mx-auto font-sans space-y-5">
+      <div className="flex items-center justify-between gap-3">
         <Link
-          href="/"
+          href={menuHref}
           className="inline-flex items-center gap-2 text-xs font-semibold text-outline hover:text-on-surface"
         >
           <ArrowLeft className="w-4 h-4" />
           {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
         </Link>
         <button
-          onClick={handleDownloadReceipt}
-          disabled={isDownloading}
-          className="inline-flex items-center gap-2 text-xs font-bold text-primary hover:text-primary/80 bg-primary/10 px-3 py-1.5 rounded-full transition-all"
+          type="button"
+          onClick={() => setRefreshTick((v) => v + 1)}
+          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface rounded-full border border-outline-variant/50 px-3 py-1.5"
         >
-          <Download className="w-4 h-4" />
-          {isDownloading ? t("Downloading...", "በማውረድ ላይ...") : t("Download Receipt", "ደረሰኝ አውርድ")}
+          <RefreshCw className="w-3.5 h-3.5" />
+          {t("Refresh", "አድስ")}
         </button>
       </div>
 
-      <div className="bg-surface-container-low border border-outline-variant p-6 rounded-3xl space-y-4 shadow-sm">
-        <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+      {/* Order header */}
+      <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant/60 pb-4">
           <div>
-            <span className="text-xs text-outline uppercase tracking-wider font-bold">
-              {t("Order Ref", "የትዕዛዝ ቁጥር")}
+            <span className="text-[10px] text-outline uppercase tracking-wider font-bold">
+              {t("Order", "ትዕዛዝ")}
             </span>
-            <h1 className="text-xl font-extrabold text-primary">#{order.orderNumber}</h1>
+            <h1 className="text-2xl font-black text-primary">
+              #{order.orderNumber}
+            </h1>
+            <p className="text-[11px] text-on-surface-faint mt-1">
+              {formatDateTime(order.createdAt)}
+            </p>
           </div>
-          <div className="text-right">
-            <span className="text-xs text-outline">{t("Table", "ጠረጴዛ")}</span>
-            <p className="font-bold text-sm">{order.tableNumber}</p>
+
+          <div className="text-right space-y-1">
+            <span className="block text-[10px] text-outline uppercase tracking-wider font-bold">
+              {t("Payment", "ክፍያ")}
+            </span>
+            <span
+              className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                PAYMENT_STYLES[order.paymentStatus] ??
+                "bg-surface-container text-on-surface-muted border-outline-variant/60"
+              }`}
+            >
+              {t(
+                PAYMENT_LABELS[order.paymentStatus] ?? order.paymentStatus,
+              )}
+            </span>
           </div>
         </div>
 
-        {/* Order Status Progress Stepper */}
-        <div className="py-4">
-          <div className="flex items-start">
-            {statuses.map((st, idx) => {
-              const isPassed = idx <= currentStep;
-              return (
-                <Fragment key={st}>
-                  {idx > 0 && (
-                    <div className="flex-1 mx-1.5 pt-[17px]">
-                      <div
-                        className={`h-[3px] rounded-full transition-colors duration-500 ${
-                          idx <= currentStep ? "bg-primary" : "bg-surface-container-high"
-                        }`}
-                      />
-                    </div>
+        {/* Branch + fulfilment */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5 space-y-1.5">
+            <p className="font-bold text-on-surface flex items-center gap-1.5">
+              <Store className="w-3.5 h-3.5 text-primary" />
+              {order.branch?.name || t("Branch", "ቅርንጫፍ")}
+            </p>
+            {order.branch?.address && (
+              <p className="text-on-surface-muted flex items-start gap-1.5">
+                <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                {order.branch.address}
+              </p>
+            )}
+            {order.branch?.phone && (
+              <p className="text-on-surface-muted flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 shrink-0" />
+                <a href={`tel:${order.branch.phone}`} className="hover:underline">
+                  {order.branch.phone}
+                </a>
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5 space-y-1.5">
+            <p className="font-bold text-on-surface">
+              {order.orderType === "DINE_IN"
+                ? t("Dine-in", "በቦታው")
+                : order.orderType === "PICKUP"
+                  ? t("Pickup", "መውሰድ")
+                  : t("Delivery", "ማድረስ")}
+            </p>
+            {order.orderType === "DINE_IN" && order.tableNumber && (
+              <p className="text-on-surface-muted">
+                {t("Table", "ጠረጴዛ")} #{order.tableNumber}
+              </p>
+            )}
+            {order.orderType === "PICKUP" && (
+              <p className="text-on-surface-muted">
+                {t(
+                  "Collect your order at the counter when it is ready.",
+                  "ትዕዛዝዎ ዝግጁ ሲሆን ከቆጣሪው ይውሰዱ።",
+                )}
+              </p>
+            )}
+            {order.orderType === "DELIVERY" && (
+              <>
+                {order.deliveryZoneName && (
+                  <p className="text-on-surface-muted font-semibold">
+                    {order.deliveryZoneName}
+                  </p>
+                )}
+                {order.deliveryAddress?.line1 && (
+                  <p className="text-on-surface-muted leading-relaxed">
+                    {order.deliveryAddress.line1}
+                    {order.deliveryAddress.landmark
+                      ? ` — ${order.deliveryAddress.landmark}`
+                      : ""}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Status banners */}
+        {isAwaitingPayment && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
+            <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              {t("Awaiting payment", "ክፍያ በመጠበቅ ላይ")}
+            </p>
+            <p className="text-xs text-amber-800/80 leading-relaxed">
+              {t(
+                "Your order has not been sent to the kitchen yet. Payment instructions and verification will appear here in the next update.",
+                "ትዕዛዝዎ ወደ ኩሽና አልተላከም። የክፍያ መመሪያዎችና ማረጋገጫ በሚቀጥለው ማሻሻያ እዚህ ይታያሉ።",
+              )}
+            </p>
+            {order.expiresAt && (
+              <p className="text-[11px] font-semibold text-amber-700">
+                {t("Expires", "የሚያበቃው")}: {formatDateTime(order.expiresAt)}
+              </p>
+            )}
+          </div>
+        )}
+
+        {isCancelled && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-1">
+            <p className="text-sm font-bold text-rose-800 flex items-center gap-2">
+              <XCircle className="w-4 h-4" />
+              {t("This order was cancelled", "ይህ ትዕዛዝ ተሰርዟል")}
+            </p>
+            <p className="text-xs text-rose-800/80 leading-relaxed">
+              {order.paymentStatus === "REFUNDED"
+                ? t(
+                    "Your payment was marked as refunded. Contact the branch if you have questions.",
+                    "ክፍያዎ ተመላሽ ሆኖ ተመዝግቧል። ጥያቄ ካለዎት ቅርንጫፉን ያገናኙ።",
+                  )
+                : t(
+                    "No payment was collected for this order.",
+                    "ለዚህ ትዕዛዝ ክፍያ አልተቀበልንም።",
                   )}
-                  <div className="flex flex-col items-center relative z-10">
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                        isPassed
-                          ? "bg-primary text-on-primary shadow-md"
-                          : "bg-surface-container-high text-outline"
-                      }`}
-                    >
-                      {st === "Pending" && <Clock className="w-4 h-4" />}
-                      {st === "Preparing" && <ChefHat className="w-4 h-4" />}
-                      {st === "Ready" && <BellRing className="w-4 h-4" />}
-                      {st === "Completed" && <CheckCircle2 className="w-4 h-4" />}
-                    </div>
-                    <span
-                      className={`text-[10px] font-semibold mt-1.5 ${
-                        isPassed ? "text-primary" : "text-outline"
-                      }`}
-                    >
-                      {st}
-                    </span>
-                  </div>
-                </Fragment>
-              );
-            })}
+            </p>
           </div>
+        )}
+
+        {isExpired && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
+            <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              {t("This order expired", "ይህ ትዕዛዝ ጊዜው አልፏል")}
+            </p>
+            <p className="text-xs text-amber-800/80 leading-relaxed">
+              {t(
+                "The payment window closed before a transfer was confirmed. Please place a new order from the menu.",
+                "ዝውውሩ ከመረጋገጡ በፊት የክፍያ ጊዜው አልፏል። እባክዎ ከምናሌው አዲስ ትዕዛዝ ያስቀምጡ።",
+              )}
+            </p>
+          </div>
+        )}
+
+        {/* Progress stepper */}
+        {showStepper && (
+          <div className="pt-2">
+            <div className="flex items-start">
+              {steps.map((step, idx) => {
+                const isPassed = idx <= currentStep;
+                return (
+                  <Fragment key={step}>
+                    {idx > 0 && (
+                      <div className="flex-1 mx-1.5 pt-[17px]">
+                        <div
+                          className={`h-[3px] rounded-full transition-colors duration-500 ${
+                            idx <= currentStep
+                              ? "bg-primary"
+                              : "bg-surface-container-high"
+                          }`}
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-col items-center relative z-10">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                          isPassed
+                            ? "bg-primary text-on-primary shadow-md"
+                            : "bg-surface-container-high text-outline"
+                        }`}
+                      >
+                        <StepIcon status={step} />
+                      </div>
+                      <span
+                        className={`text-[10px] font-semibold mt-1.5 text-center max-w-16 leading-tight ${
+                          isPassed ? "text-primary" : "text-outline"
+                        }`}
+                      >
+                        {t(
+                          STEP_LABELS[step],
+                          step === "PAID"
+                            ? "ተከፍሏል"
+                            : step === "PREPARING"
+                              ? "በዝግጅት ላይ"
+                              : step === "READY"
+                                ? "ዝግጁ"
+                                : step === "OUT_FOR_DELIVERY"
+                                  ? "በማድረስ ላይ"
+                                  : "ተጠናቅቋል",
+                        )}
+                      </span>
+                    </div>
+                  </Fragment>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Items & totals */}
+      <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-5 sm:p-6 space-y-3 text-xs">
+        <div className="space-y-2">
+          {order.items.map((item) => (
+            <div key={item.id} className="flex justify-between gap-3">
+              <span className="text-on-surface-muted">
+                {item.quantity} × {item.name}
+                {item.notes ? (
+                  <span className="block text-[10px] text-on-surface-faint mt-0.5">
+                    {item.notes}
+                  </span>
+                ) : null}
+              </span>
+              <span className="font-bold text-on-surface shrink-0">
+                {formatCurrency(item.subtotal)}
+              </span>
+            </div>
+          ))}
         </div>
 
-        {/* Items Summary */}
-        <div className="space-y-2 pt-3 border-t border-outline-variant text-xs">
-          {order.items.map((item) => (
-          <div key={item.key} className="flex justify-between">
-            <span>
-              {item.quantity}x {item.name}
-            </span>
-            <span className="font-bold">
-              {formatCurrency(item.total)}
-            </span>
+        {order.notes && (
+          <div className="rounded-xl border border-outline-variant/50 bg-surface-container/40 p-3 text-on-surface-muted">
+            <p className="text-[10px] uppercase tracking-wider font-bold text-outline mb-1">
+              {t("Order notes", "የትዕዛዝ ማስታወሻ")}
+            </p>
+            {order.notes}
           </div>
-        ))}
+        )}
 
-          <div className="pt-3 border-t border-outline-variant space-y-1">
+        <div className="pt-3 border-t border-outline-variant/60 space-y-1.5">
+          <div className="flex justify-between text-outline">
+            <span>{t("Subtotal", "ድምር")}</span>
+            <span className="font-semibold">{formatCurrency(order.subtotal)}</span>
+          </div>
+          <div className="flex justify-between text-outline">
+            <span>{t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)")}</span>
+            <span className="font-semibold">{formatCurrency(order.vat)}</span>
+          </div>
+          {order.deliveryFee > 0 && (
             <div className="flex justify-between text-outline">
-              <span>
-                {order.taxRate != null && order.taxRate > 0
-                  ? t(
-                      `VAT (${Math.round(order.taxRate * 100)}%)`,
-                      `ታክስ (${Math.round(order.taxRate * 100)}%)`,
-                    )
-                  : t("VAT", "ታክስ")}
+              <span>{t("Delivery fee", "የማድረሻ ክፍያ")}</span>
+              <span className="font-semibold">
+                {formatCurrency(order.deliveryFee)}
               </span>
-              <span>{formatCurrency(order.tax)}</span>
             </div>
-            <div className="flex justify-between text-sm font-bold text-on-surface">
-              <span>{t("Total", "ጠቅላላ")}</span>
-              <span className="text-primary">{formatCurrency(order.total)}</span>
-            </div>
+          )}
+          <div className="flex justify-between text-sm font-black text-on-surface pt-2 border-t border-outline-variant/40">
+            <span>{t("Total", "ጠቅላላ")}</span>
+            <span className="text-primary">{formatCurrency(order.total)}</span>
           </div>
         </div>
       </div>
 
-      {/* Post-Meal Feedback Rating (Revealed on Completed status) */}
-      {(order.status === "Completed" || order.status === "COMPLETED") && (
-        <div className="bg-surface-container-low border border-outline-variant p-6 rounded-3xl space-y-4">
-          <h2 className="text-base font-bold text-center">
-            {t("How was your meal?", "ምግብዎ እንዴት ነበር?")}
-          </h2>
-
-          {feedbackSubmitted ? (
-            <p className="text-center text-xs font-semibold text-emerald-500 py-4">
-              {t("Thank you for your feedback!", "ለሰጡን አስተያየት እናመሰግናለን!")}
-            </p>
-          ) : (
-            <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-              <div className="flex items-center justify-center gap-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className="p-1 transition-transform hover:scale-110"
-                  >
-                    <Star
-                      className={`w-7 h-7 ${
-                        star <= rating
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-outline-variant"
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                placeholder={t("Write a comment...", "አስተያየት ይጻፉ...")}
-                className="w-full p-3 rounded-xl bg-surface border border-outline-variant text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-                rows={3}
-              />
-
-              <button
-                type="submit"
-                disabled={submittingFeedback}
-                className="w-full py-3 bg-primary text-on-primary rounded-xl font-bold text-xs hover:opacity-90 transition-all"
-              >
-                {submittingFeedback ? t("Submitting...", "በመላክ ላይ...") : t("Submit Feedback", "አስተያየት ላክ")}
-              </button>
-            </form>
-          )}
-        </div>
-      )}
-
-      {/* Hidden Digital Receipt for PDF Generation */}
-      <DigitalReceipt order={order} brandName={brandName ?? undefined} />
+      <p className="text-center text-[11px] text-on-surface-faint flex items-center justify-center gap-1.5">
+        <RefreshCw className="w-3 h-3" />
+        {lastUpdated
+          ? `${t("Auto-updates every 10s", "በየ10 ሰከንዱ በራስ-ሰር ይታደሳል")} · ${t("Last updated", "መጨረሻ የታደሰው")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          : t("Auto-updates every 10s", "በየ10 ሰከንዱ በራስ-ሰር ይታደሳል")}
+      </p>
     </div>
   );
 }

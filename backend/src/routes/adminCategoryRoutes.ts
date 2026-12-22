@@ -1,4 +1,4 @@
-import express from 'express';
+import { Router } from 'express';
 import {
   getAdminCategories,
   createCategory,
@@ -7,25 +7,23 @@ import {
   deleteCategory,
   reorderCategories,
 } from '../controllers/categoryController';
-import { protect, scopeToOrgAndBranch, authorize } from '../middlewares/authMiddleware';
+import { protect, scopeToBranch, authorize } from '../middlewares/authMiddleware';
 import { MENU_MANAGER_ROLES } from '../config/permissions';
 import { validate } from '../middlewares/validate';
 import { createCategorySchema, updateCategorySchema, reorderCategoriesSchema } from '../validations';
 
-const router = express.Router();
+const router = Router();
 
-router.use(protect, scopeToOrgAndBranch); // All routes here require authentication + branch scope
-const manageMenu = authorize(...MENU_MANAGER_ROLES);
+router.use(protect, scopeToBranch, authorize(...MENU_MANAGER_ROLES));
 
-router.route('/')
-  .get(getAdminCategories)
-  .post(manageMenu, validate(createCategorySchema), createCategory);
+router.route('/').get(getAdminCategories).post(validate(createCategorySchema), createCategory);
 
-router.patch('/reorder', manageMenu, validate(reorderCategoriesSchema), reorderCategories);
+router.patch('/reorder', validate(reorderCategoriesSchema), reorderCategories);
 
-router.route('/:categoryId')
+router
+  .route('/:categoryId')
   .get(getCategoryById)
-  .patch(manageMenu, validate(updateCategorySchema), updateCategory)
-  .delete(manageMenu, deleteCategory);
+  .patch(validate(updateCategorySchema), updateCategory)
+  .delete(deleteCategory);
 
 export default router;

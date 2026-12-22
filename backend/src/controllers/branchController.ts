@@ -1,119 +1,128 @@
 import { Request, Response } from 'express';
 import Branch from '../models/Branch';
-import StaffBranch from '../models/StaffBranch';
-import { UserRole } from '../models/User';
+import { accessibleBranchIds } from '../middlewares/authMiddleware';
 
-// @desc    Create a new branch
-// @route   POST /api/admin/branches
-// @access  Private (Owner only)
-export const createBranch = async (req: Request, res: Response) => {
-  try {
-    const { name, nameAm, address, phone, email, taxRate, settings, openingHours, socialLinks } = req.body;
+const slugify = (value: string) =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 
-    // Always use the authenticated user's organization — never trust the body
-    const organizationId = req.user!.organizationId;
-
-    const branch = await Branch.create({
-      organizationId,
-      name,
-      nameAm,
-      address,
-      phone,
-      email,
-      taxRate,
-      settings,
-      openingHours,
-      socialLinks
-    });
-
-    res.status(201).json({ success: true, data: branch });
-  } catch (error) {
-    console.error('Error creating branch:', error);
-    res.status(500).json({ success: false, message: 'Server Error' });
-  }
-};
-
-// @desc    Get all branches the current user has access to
+// @desc    List branches the current user may access
 // @route   GET /api/admin/branches
 // @access  Private
 export const getBranches = async (req: Request, res: Response) => {
   try {
-    const organizationId = req.user!.organizationId;
-
-    if (req.user!.role === UserRole.OWNER) {
-      // Owners see all branches in their organization
-      const branches = await Branch.find({ organizationId });
-      return res.status(200).json({ success: true, data: branches });
-    }
-
-    // Non-owners: collect primary branch + secondary StaffBranch assignments
-    const branchIds: string[] = [];
-
-    if (req.user!.branchId) {
-      branchIds.push(req.user!.branchId.toString());
-    }
-
-    const assignments = await StaffBranch.find({
-      userId: req.user!._id,
-      organizationId,
-      isActive: true,
+    const ids = await accessibleBranchIds(req.user!);
+    const branches = await Branch.find({ _id: { $in: ids }, isActive: true }).sort({
+      createdAt: 1,
     });
-
-    for (const a of assignments) {
-      const id = a.branchId.toString();
-      if (!branchIds.includes(id)) {
-        branchIds.push(id);
-      }
-    }
-
-    const branches = await Branch.find({
-      _id: { $in: branchIds },
-      organizationId,
-    });
-
     res.status(200).json({ success: true, data: branches });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Get branch by ID
+// @desc    Get one branch
 // @route   GET /api/admin/branches/:id
 // @access  Private
 export const getBranchById = async (req: Request, res: Response) => {
   try {
-    const branch = await Branch.findOne({
-      _id: req.params.id,
-      organizationId: req.user!.organizationId,
+    const ids = await accessibleBranchIds(req.user!);
+    if (!ids.map(String).includes(String(req.params.id))) {
+      return res.status(403).json({ success: false, message: 'Not authorized for this branch' });
+    }
+    const branch = await Branch.findById(req.params.id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+    res.status(200).json({ success: true, data: branch });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Create a branch
+// @route   POST /api/admin/branches
+// @access  Private (OWNER)
+export const createBranch = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const slug = slugify(req.body.slug || name || '');
+
+    if (!slug) {
+      return res.status(400).json({ success: false, message: 'A branch slug is required' });
+    }
+
+    if (await Branch.exists({ slug })) {
+      return res.status(409).json({ success: false, message: 'That branch slug is already in use' });
+    }
+
+    const branch = await Branch.create({
+      ...req.body,
+      name,
+      slug,
+      taxRate: req.body.taxRate ?? 15,
+    });
+
+    res.status(201).json({ success: true, data: branch });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ success: false, message: 'That branch slug is already in use' });
+    }
+    console.error('Create branch error:', error);
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Update a branch
+// @route   PUT /api/admin/branches/:id
+// @access  Private (OWNER)
+export const updateBranch = async (req: Request, res: Response) => {
+  try {
+    const payload = { ...req.body };
+    delete payload._id;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+
+    if (payload.slug) {
+      payload.slug = slugify(payload.slug);
+    }
+
+    const branch = await Branch.findByIdAndUpdate(req.params.id, payload, {
+      returnDocument: 'after',
+      runValidators: true,
     });
 
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+
     res.status(200).json({ success: true, data: branch });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ success: false, message: 'That branch slug is already in use' });
+    }
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Update branch
-// @route   PUT /api/admin/branches/:id
-// @access  Private (Owner only)
-export const updateBranch = async (req: Request, res: Response) => {
+// @desc    Deactivate a branch (soft delete — orders keep their branch)
+// @route   DELETE /api/admin/branches/:id
+// @access  Private (OWNER)
+export const deleteBranch = async (req: Request, res: Response) => {
   try {
-    const branch = await Branch.findOneAndUpdate(
-      { _id: req.params.id, organizationId: req.user!.organizationId },
-      req.body,
-      { returnDocument: 'after', runValidators: true }
+    const branch = await Branch.findByIdAndUpdate(
+      req.params.id,
+      { isActive: false, isAcceptingOrders: false, isOpen: false },
+      { returnDocument: 'after' }
     );
-
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
-
     res.status(200).json({ success: true, data: branch });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
-

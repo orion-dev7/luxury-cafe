@@ -7,9 +7,6 @@ import { toRestaurantSettings } from '../utils/branchSettings';
 import { enrichFoodsForMenu } from '../utils/menuEnrichment';
 import { env } from '../config/env';
 
-// In-memory TTL cache for the public menu. The menu is branch-scoped and only
-// changes through admin CRUD, so a short TTL absorbs traffic spikes without
-// any query fan-out. Cache rotates naturally on expiry (no manual invalidation).
 interface MenuCacheEntry {
   at: number;
   payload: Record<string, unknown>;
@@ -19,94 +16,95 @@ const menuCache = new Map<string, MenuCacheEntry>();
 const MENU_CACHE_TTL_MS = env.MENU_CACHE_TTL_MS;
 const MENU_CACHE_MAX_AGE = Math.max(1, Math.floor(MENU_CACHE_TTL_MS / 1000));
 
-// @desc    Get complete public menu
-// @route   GET /api/menu?branchId=...
+// @desc    List active branches for the public branch picker
+// @route   GET /api/menu/branches
+// @access  Public
+export const getPublicBranches = async (_req: Request, res: Response) => {
+  try {
+    const branches = await Branch.find({ isActive: true })
+      .select('name nameAm slug address phone bannerUrl settings.logoUrl settings.bannerUrl isOpen isAcceptingOrders deliveryEnabled')
+      .sort({ createdAt: 1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      data: branches.map((branch: any) => ({
+        id: branch._id,
+        name: branch.name,
+        nameAm: branch.nameAm,
+        slug: branch.slug,
+        address: branch.address,
+        phone: branch.phone,
+        bannerUrl: branch.bannerUrl || branch.settings?.bannerUrl,
+        logoUrl: branch.settings?.logoUrl,
+        isOpen: branch.isOpen,
+        isAcceptingOrders: branch.isAcceptingOrders,
+        deliveryEnabled: branch.deliveryEnabled,
+      })),
+    });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Complete public menu for one branch
+// @route   GET /api/menu?branchId=|?slug=
 // @access  Public
 export const getCompleteMenu = async (req: Request, res: Response) => {
   try {
-    // 1. Resolve the branch (public menu is always branch-specific)
-    const branchId = req.query.branchId as string;
+    const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : '';
+    const slug = typeof req.query.slug === 'string' ? req.query.slug : '';
 
-    const cacheKey = branchId && mongoose.Types.ObjectId.isValid(branchId) ? branchId : 'default';
+    const branchFilter: Record<string, unknown> = { isActive: true };
+    if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+      branchFilter._id = branchId;
+    } else if (slug) {
+      branchFilter.slug = slug.toLowerCase();
+    }
+
+    const cacheKey = branchId || slug || 'default';
     const cached = menuCache.get(cacheKey);
     const now = Date.now();
 
-    if (cached && now - cached.at < MENU_CACHE_TTL_MS && cached.payload.success === true) {
+    if (cached && now - cached.at < MENU_CACHE_TTL_MS) {
       res.setHeader('Cache-Control', `public, max-age=${MENU_CACHE_MAX_AGE}`);
       return res.status(200).json(cached.payload);
     }
 
-    const branchFilter: any = { isActive: true };
-    if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
-      branchFilter._id = branchId;
-    }
-
     const branch = await Branch.findOne(branchFilter).lean();
-
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
 
-    // 2. Fetch active categories scoped to this branch
-    const categories = await Category.find({
-      isActive: true,
-      branchId: branch._id,
-    })
-      .sort({ displayOrder: 1 })
+    const categories = await Category.find({ isActive: true, branchId: branch._id })
+      .sort({ displayOrder: 1, name: 1 })
       .lean();
 
-    // 3. Fetch foods that belong to those categories within this branch
     const categoryIds = categories.map((c: any) => c._id);
     const foods = enrichFoodsForMenu(
-      await Food.find({
-        categoryId: { $in: categoryIds },
-        branchId: branch._id,
-      }).lean()
+      await Food.find({ categoryId: { $in: categoryIds }, branchId: branch._id }).lean()
     );
 
-    // 4. Assemble nested structure
-    const categoriesWithFoods = categories.map((category: any) => {
-      return {
-        id: category._id,
-        name: category.name,
-        nameAm: category.nameAm,
-        displayOrder: category.displayOrder,
-        foods: foods
-          .filter((f: any) => f.categoryId.toString() === category._id.toString())
-          .map((food: any) => ({
-            id: food._id,
-            name: food.name,
-            nameAm: food.nameAm,
-            price: food.price,
-            description: food.description,
-            imageUrl: food.imageUrl,
-            imageUrls: food.imageUrls,
-            thumbnailUrl: food.thumbnailUrl,
-            dietarySummary: food.dietarySummary,
-            isAvailable: food.isAvailable,
-            isPopular: food.isPopular,
-            isNewItem: food.isNewItem,
-            isChefRecommended: food.isChefRecommended,
-            isVegetarian: food.isVegetarian,
-            isVegan: food.isVegan,
-            isHalal: food.isHalal,
-            isSpicy: food.isSpicy,
-            containsNuts: food.containsNuts,
-            isGlutenFree: food.isGlutenFree,
-          })),
-      };
-    });
+    const categoriesWithFoods = categories.map((category: any) => ({
+      id: category._id,
+      name: category.name,
+      nameAm: category.nameAm,
+      displayOrder: category.displayOrder,
+      foods: foods.filter(
+        (food: any) => String(food.categoryId) === String(category._id)
+      ),
+    }));
 
     const payload: Record<string, unknown> = {
       success: true,
       data: {
         restaurant: toRestaurantSettings(branch),
         categories: categoriesWithFoods,
+        foods,
       },
     };
 
     menuCache.set(cacheKey, { at: now, payload });
-
     res.setHeader('Cache-Control', `public, max-age=${MENU_CACHE_MAX_AGE}`);
     res.status(200).json(payload);
   } catch (error) {

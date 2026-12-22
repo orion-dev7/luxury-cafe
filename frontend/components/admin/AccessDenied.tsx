@@ -5,13 +5,6 @@ import { ShieldAlert, LayoutDashboard } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UserRole } from "@/types";
 
-const DEFAULT_ROUTE_BY_ROLE: Record<UserRole, string> = {
-  OWNER: "/admin",
-  MANAGER: "/admin",
-  CASHIER: "/admin/cashier",
-  WAITER: "/admin/tables",
-};
-
 interface AccessDeniedProps {
   role: UserRole | null;
   /** Roles that are allowed to use this section (for the copy). */
@@ -20,15 +13,15 @@ interface AccessDeniedProps {
   message?: string;
 }
 
-export default function AccessDenied({ role, roles = [], message }: AccessDeniedProps) {
+export default function AccessDenied({
+  role,
+  roles = [],
+  message,
+}: AccessDeniedProps) {
   const { t } = useLanguage();
 
-  const required =
-    roles.length > 0
-      ? roles.join(" / ")
-      : "an administrator role";
-
-  const homeRoute = role ? DEFAULT_ROUTE_BY_ROLE[role] : "/admin/login";
+  const required = roles.length > 0 ? roles.join(" / ") : "an administrator role";
+  const homeRoute = role ? "/admin" : "/admin/login";
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center">
@@ -60,11 +53,13 @@ export default function AccessDenied({ role, roles = [], message }: AccessDenied
           className="mt-6 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary transition-colors"
         >
           <LayoutDashboard className="w-3.5 h-3.5" />
-          <span>{t("Go to My Dashboard")}</span>
+          <span>{t("Go to Dashboard")}</span>
         </Link>
 
         <p className="text-[10px] text-on-surface-faint mt-4">
-          {t("If you believe this is a mistake, ask an administrator to update your role.")}
+          {t(
+            "If you believe this is a mistake, ask an owner to update your access.",
+          )}
         </p>
       </div>
     </div>

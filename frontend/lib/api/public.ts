@@ -1,92 +1,88 @@
 import { fetcher } from "./client";
-import { Category, Food, Promotion, RestaurantSettings } from "@/types";
+import type {
+  Category,
+  CompleteMenuResponse,
+  Food,
+  OrderType,
+  PublicBranch,
+  PublicOrder,
+  RestaurantSettings,
+} from "@/types";
 
-export interface PublicOrderItem {
-  id?: string;
-  foodId?: { title?: string; name?: string; price?: number } | string;
-  name?: string;
-  price?: number;
-  unitPrice?: number;
-  quantity?: number;
+type QueryValue = string | number | boolean | undefined | null;
+
+function toQuery(params: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
 }
 
-export interface PublicOrder {
-  id: string;
-  orderNumber: string;
-  trackingCode?: string;
-  customerName?: string;
-  tableNumber?: number;
-  tableId?: { tableNumber?: number };
+export interface CreateOrderInput {
   branchId?: string;
-  items?: PublicOrderItem[];
-  subtotal?: number;
-  tax?: number;
-  taxRate?: number;
-  taxAmount?: number;
-  total?: number;
-  totalAmount?: number;
-  status?: string;
-  paymentStatus?: string;
-  paymentMethod?: string;
-  paymentBreakdown?: Array<{ method: string; amount: number }>;
-  createdAt?: string;
+  branchSlug?: string;
+  orderType: OrderType;
+  customerName: string;
+  customerPhone?: string;
+  tableId?: string;
+  tableNumber?: number;
+  deliveryAddress?: {
+    line1: string;
+    landmark?: string;
+    phone?: string;
+  };
+  deliveryZoneName?: string;
+  items: Array<{ foodId: string; quantity: number; notes?: string }>;
+  notes?: string;
 }
 
 export const publicApi = {
+  getBranches: () => fetcher<PublicBranch[]>("/api/menu/branches"),
+
+  getMenu: (params?: { branchId?: string; slug?: string }) =>
+    fetcher<CompleteMenuResponse>(
+      `/api/menu${toQuery({ branchId: params?.branchId, slug: params?.slug })}`,
+    ),
+
   getRestaurant: (branchId?: string) =>
     fetcher<RestaurantSettings>(
-      `/api/menu/restaurant${branchId ? `?branchId=${branchId}` : ""}`,
+      `/api/menu/restaurant${toQuery({ branchId })}`,
     ),
 
   getCategories: (branchId?: string) =>
-    fetcher<Category[]>(`/api/menu/categories${branchId ? `?branchId=${branchId}` : ""}`),
+    fetcher<Category[]>(`/api/menu/categories${toQuery({ branchId })}`),
 
-  getFoods: (categoryId?: string, branchId?: string) => {
-    const params = new URLSearchParams();
-    if (categoryId) params.append("categoryId", categoryId);
-    if (branchId) params.append("branchId", branchId);
-    const qs = params.toString();
-    return fetcher<Food[]>(`/api/menu/foods${qs ? `?${qs}` : ""}`);
-  },
+  getFoods: (params?: {
+    branchId?: string;
+    categoryId?: string;
+    search?: string;
+    availability?: boolean;
+  }) =>
+    fetcher<Food[]>(
+      `/api/menu/foods${toQuery({
+        branchId: params?.branchId,
+        categoryId: params?.categoryId,
+        search: params?.search,
+        availability: params?.availability ? "true" : undefined,
+      })}`,
+    ),
 
   getFoodDetail: (foodId: string, branchId?: string) =>
     fetcher<Food>(
-      `/api/menu/foods/${foodId}${branchId ? `?branchId=${branchId}` : ""}`,
+      `/api/menu/foods/${foodId}${toQuery({ branchId })}`,
     ),
 
-  getPromotions: (branchId?: string) =>
-    fetcher<Promotion[]>(`/api/menu/promotions${branchId ? `?branchId=${branchId}` : ""}`),
-
-  trackMenuView: (branchId: string) =>
-    fetcher<void>("/api/analytics/event", {
+  /** Creates an AWAITING_PAYMENT order — never sent to the kitchen until paid. */
+  createOrder: (input: CreateOrderInput) =>
+    fetcher<PublicOrder>("/api/orders", {
       method: "POST",
-      body: JSON.stringify({ eventType: "QR_SCAN", branchId }),
+      body: JSON.stringify(input),
     }),
 
-  trackFoodView: (foodId: string, branchId: string) =>
-    fetcher<void>("/api/analytics/event", {
-      method: "POST",
-      body: JSON.stringify({ eventType: "FOOD_VIEW", foodId, branchId }),
-    }),
-
-  callWaiter: (tableNumber: string) =>
-    fetcher<void>("/api/waiter-call", {
-      method: "POST",
-      body: JSON.stringify({ tableNumber }),
-    }),
-
-  submitDraftOrder: (data: { tableNumber: number; branchId?: string; customerName?: string; phoneNumber?: string; items: { foodId: string; quantity: number }[] }) =>
-    fetcher<PublicOrder>("/api/orders/draft", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  getOrderById: (orderId: string) =>
-    fetcher<PublicOrder>(`/api/orders/${orderId}`),
-
-  submitFeedback: (orderId: string, data: { rating: number; comment?: string }) =>
-    fetcher<{ success: boolean }>(`/api/orders/${orderId}/feedback`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+  /** Customer order tracking by unguessable public token. */
+  getOrder: (token: string) =>
+    fetcher<PublicOrder>(`/api/orders/${encodeURIComponent(token)}`),
 };

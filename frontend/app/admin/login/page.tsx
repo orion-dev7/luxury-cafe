@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, Eye, EyeOff, Utensils } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Coffee } from "lucide-react";
 import { adminApi } from "@/lib/api/admin";
 import Button from "@/components/shared/Button";
 
@@ -25,9 +25,7 @@ export default function AdminLoginPage() {
       localStorage.setItem("admin_token", res.token);
       router.push("/admin");
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Invalid login credentials",
-      );
+      setError(err instanceof Error ? err.message : "Invalid login credentials");
     } finally {
       setLoading(false);
     }
@@ -45,28 +43,26 @@ export default function AdminLoginPage() {
         <div className="relative z-10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-surface-container-lowest/20 rounded-xl flex items-center justify-center">
-              <Utensils className="w-5 h-5 text-white" />
+              <Coffee className="w-5 h-5 text-white" />
             </div>
-            <span className="text-white font-bold text-lg">
-              Digital Menu
-            </span>
+            <span className="text-white font-bold text-lg">Luxury Café</span>
           </div>
         </div>
 
         <div className="relative z-10">
           <h1 className="text-4xl font-bold text-white leading-tight">
-            Manage your restaurant
+            Run every branch
             <br />
-            with confidence.
+            from one place.
           </h1>
           <p className="text-white/70 mt-4 text-base max-w-md">
-            Menu management, order tracking, and analytics — all in one
-            place.
+            Payments, orders, menus and reports for your café — all verified
+            before an order ever reaches the kitchen.
           </p>
         </div>
 
         <div className="relative z-10 text-white/50 text-xs">
-          &copy; {new Date().getFullYear()} Digital Menu
+          &copy; {new Date().getFullYear()} Luxury Café
         </div>
       </div>
 
@@ -76,17 +72,15 @@ export default function AdminLoginPage() {
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
             <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center">
-              <Utensils className="w-5 h-5 text-on-primary" />
+              <Coffee className="w-5 h-5 text-on-primary" />
             </div>
             <span className="text-on-surface font-bold text-lg">
-              Digital Menu
+              Luxury Café
             </span>
           </div>
 
           <div className="text-center lg:text-left mb-8">
-            <h2 className="text-2xl font-bold text-on-surface">
-              Welcome back
-            </h2>
+            <h2 className="text-2xl font-bold text-on-surface">Welcome back</h2>
             <p className="text-sm text-on-surface-muted mt-1">
               Sign in to your admin account
             </p>
@@ -116,7 +110,7 @@ export default function AdminLoginPage() {
                   autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@restaurant.com"
+                  placeholder="owner@luxurycafe.et"
                   className="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-sm text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
                 />
               </div>

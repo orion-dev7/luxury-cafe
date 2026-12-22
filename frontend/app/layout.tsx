@@ -9,8 +9,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Digital Menu & QR Management",
-  description: "View and manage restaurant digital QR menus dynamically.",
+  title: "Luxury Café — Digital Menu & Ordering",
+  description:
+    "Browse the Luxury Café menu by branch, order for dine-in, pickup or delivery, and pay directly to the branch with verified transfers.",
 };
 
 export default function RootLayout({

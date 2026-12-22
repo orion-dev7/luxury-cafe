@@ -5,47 +5,27 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { adminApi } from "@/lib/api/admin";
-
-interface NotificationItem {
-  _id: string;
-  type: string;
-  title: string;
-  message: string;
-  isRead: boolean;
-  createdAt: string;
-  data?: Record<string, unknown>;
-}
+import type { NotificationItem } from "@/types";
 
 const TYPE_ICON_COLORS: Record<string, string> = {
-  ORDER_NEW: "bg-sky-50 text-sky-600",
-  ORDER_CONFIRMED: "bg-emerald-50 text-emerald-600",
-  ORDER_COMPLETED: "bg-emerald-50 text-emerald-600",
-  BILL_REQUESTED: "bg-amber-50 text-amber-600",
-  SERVICE_REQUEST: "bg-amber-50 text-amber-600",
-  VOID_REQUESTED: "bg-rose-50 text-rose-600",
-  VOID_APPROVED: "bg-emerald-50 text-emerald-600",
-  ORDER_ASSIGNED: "bg-indigo-50 text-indigo-600",
-  LOW_STOCK: "bg-rose-50 text-rose-600",
-  SHIFT_REMINDER: "bg-violet-50 text-violet-600",
-};
-
-const TYPE_BULLET: Record<string, string> = {
-  ORDER_NEW: "●",
-  ORDER_CONFIRMED: "●",
-  ORDER_COMPLETED: "●",
-  BILL_REQUESTED: "●",
-  SERVICE_REQUEST: "●",
-  VOID_REQUESTED: "●",
-  VOID_APPROVED: "●",
-  ORDER_ASSIGNED: "●",
-  LOW_STOCK: "●",
-  SHIFT_REMINDER: "●",
+  ORDER_PAID: "bg-emerald-50 text-emerald-600",
+  PAYMENT_NEEDS_REVIEW: "bg-amber-50 text-amber-600",
+  PAYMENT_FAILED: "bg-rose-50 text-rose-600",
+  ORDER_PREPARING: "bg-sky-50 text-sky-600",
+  ORDER_READY: "bg-sky-50 text-sky-600",
+  ORDER_OUT_FOR_DELIVERY: "bg-indigo-50 text-indigo-600",
+  ORDER_DELIVERED: "bg-emerald-50 text-emerald-600",
+  ORDER_CANCELLED: "bg-rose-50 text-rose-600",
+  SYSTEM: "bg-slate-50 text-slate-600",
 };
 
 function relativeTime(input: string): string {
   const date = new Date(input);
   if (Number.isNaN(date.getTime())) return "";
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  const diffSeconds = Math.max(
+    0,
+    Math.floor((Date.now() - date.getTime()) / 1000),
+  );
   if (diffSeconds < 60) return "just now";
   const diffMinutes = Math.floor(diffSeconds / 60);
   if (diffMinutes < 60) return `${diffMinutes}m ago`;
@@ -73,7 +53,10 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
   useEffect(() => {
     if (!open) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(event.target as Node)
+      ) {
         setOpen(false);
       }
     };
@@ -85,22 +68,24 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
     async (id: string) => {
       try {
         await adminApi.markNotificationRead(id);
+      } catch {
+        // best-effort; list refresh below still runs
       } finally {
-        queryClient.invalidateQueries({ queryKey: ["adminNotifications", branchId] });
-        queryClient.invalidateQueries({ queryKey: ["adminNotifications", branchId, "preview"] });
+        queryClient.invalidateQueries({ queryKey: ["adminNotifications"] });
       }
     },
-    [branchId, queryClient],
+    [queryClient],
   );
 
   const markAllRead = useCallback(async () => {
     try {
       await adminApi.markAllNotificationsRead();
+    } catch {
+      // best-effort
     } finally {
-      queryClient.invalidateQueries({ queryKey: ["adminNotifications", branchId] });
-      queryClient.invalidateQueries({ queryKey: ["adminNotifications", branchId, "preview"] });
+      queryClient.invalidateQueries({ queryKey: ["adminNotifications"] });
     }
-  }, [branchId, queryClient]);
+  }, [queryClient]);
 
   return (
     <div className="relative" ref={popoverRef}>
@@ -123,7 +108,9 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
         <div className="absolute right-0 top-full mt-2 w-85 max-w-[calc(100vw-2rem)] bg-surface-container-lowest border border-outline-variant/50 rounded-2xl shadow-xl z-50 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40">
             <div>
-              <h3 className="text-sm font-bold text-on-surface">Notifications</h3>
+              <h3 className="text-sm font-bold text-on-surface">
+                Notifications
+              </h3>
               <p className="text-[11px] text-on-surface-faint font-medium">
                 {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
               </p>
@@ -152,19 +139,23 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
             {!isLoading && notifications.length === 0 && (
               <div className="py-8 text-center">
                 <Bell className="w-6 h-6 text-on-surface-faint mx-auto" />
-                <p className="text-xs text-on-surface-faint font-medium mt-2">No notifications yet</p>
+                <p className="text-xs text-on-surface-faint font-medium mt-2">
+                  No notifications yet
+                </p>
               </div>
             )}
 
             {notifications.map((notification) => {
-              const dotColor = TYPE_ICON_COLORS[notification.type] || "bg-surface-container-high text-on-surface-muted";
+              const dotColor =
+                TYPE_ICON_COLORS[notification.type] ||
+                "bg-surface-container-high text-on-surface-muted";
 
               return (
                 <button
-                  key={notification._id}
+                  key={notification.id}
                   type="button"
                   onClick={() => {
-                    if (!notification.isRead) markRead(notification._id);
+                    if (!notification.isRead) markRead(notification.id);
                     setOpen(false);
                   }}
                   className={`w-full text-left px-4 py-3 hover:bg-surface-container transition-colors flex gap-3 ${
@@ -174,11 +165,17 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
                   <span
                     className={`mt-0.5 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[10px] ${dotColor}`}
                   >
-                    {TYPE_BULLET[notification.type] || "●"}
+                    ●
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-xs font-semibold ${notification.isRead ? "text-on-surface-muted" : "text-on-surface"}`}>
+                    <span
+                      className={`block text-xs font-semibold ${
+                        notification.isRead
+                          ? "text-on-surface-muted"
+                          : "text-on-surface"
+                      }`}
+                    >
                       {notification.title}
                     </span>
                     <span className="block text-[11px] text-on-surface-muted leading-snug mt-0.5 line-clamp-2">

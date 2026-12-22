@@ -1,16 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import User, { IUser } from '../models/User';
-import StaffBranch from '../models/StaffBranch';
+import User, { IUser, UserRole } from '../models/User';
 import Branch from '../models/Branch';
+import { env } from '../config/env';
 
-// Extend Express Request interface to include user
 declare global {
   namespace Express {
     interface Request {
       user?: IUser;
-      organizationId?: mongoose.Types.ObjectId;
       branchId?: mongoose.Types.ObjectId;
     }
   }
@@ -21,105 +19,103 @@ interface JwtPayload {
 }
 
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
-  let token;
+  let token: string | undefined;
 
-  // Tokens are only accepted via the Authorization header — never in the URL
-  // query string (which leaks into access logs, proxies and browser history).
-  // SSE clients must use fetch + ReadableStream with a Bearer header instead.
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+  if (req.headers.authorization?.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   }
 
-  if (token) {
-    try {
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as JwtPayload;
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Not authorized, no token' });
+  }
 
-      // Get user from the token
-      const user = await User.findById(decoded.id).select('-passwordHash');
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const user = await User.findById(decoded.id).select('-passwordHash');
 
-      if (!user) {
-        return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
-      }
-
-      req.user = user;
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+    if (!user || !user.isActive) {
+      return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
     }
-  } else {
-    res.status(401).json({ success: false, message: 'Not authorized, no token' });
+
+    req.user = user;
+    next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
   }
 };
 
-// Middleware to restrict access based on user role
-export const authorize = (...roles: string[]) => {
+export const authorize = (...roles: UserRole[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
-      return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
+      return res.status(401).json({ success: false, message: 'Not authorized' });
     }
     if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `User role '${req.user.role}' is not authorized to access this route` 
+      return res.status(403).json({
+        success: false,
+        message: `User role '${req.user.role}' is not authorized to access this route`,
       });
     }
     next();
   };
 };
 
-// Generic Organization & Branch scoping middleware
-export const scopeToOrgAndBranch = async (req: Request, res: Response, next: NextFunction) => {
+/**
+ * Resolve and authorize the branch a request is scoped to.
+ *
+ * The requested branch may come from the `x-branch-id` header (admin UI),
+ * the query string, or the body. OWNER may access every active branch;
+ * ADMIN only the branches in `user.branchIds`.
+ *
+ * When no branch is requested, `req.branchId` is left undefined and
+ * controllers decide: OWNER sees all branches, ADMIN sees their own.
+ */
+export const scopeToBranch = async (req: Request, res: Response, next: NextFunction) => {
   if (!req.user) {
     return res.status(401).json({ success: false, message: 'Not authorized' });
   }
 
-  const requestedBranchId = req.headers['x-branch-id'] || req.query.branchId || req.body?.branchId;
+  const raw =
+    req.headers['x-branch-id'] ||
+    (typeof req.query.branchId === 'string' ? req.query.branchId : undefined) ||
+    (req.body && typeof req.body.branchId === 'string' ? req.body.branchId : undefined);
 
-  // Set organizationId
-  req.organizationId = req.user.organizationId;
-
-  // If no specific branch is requested
-  if (!requestedBranchId) {
-    // Non-owners default to their primary branch
-    if (req.user.role !== 'OWNER' && req.user.branchId) {
-      req.branchId = req.user.branchId;
+  if (!raw) {
+    if (req.user.role !== UserRole.OWNER) {
+      const ids = (req.user.branchIds || []).map(String);
+      if (ids.length === 1) {
+        req.branchId = new mongoose.Types.ObjectId(ids[0]);
+      }
     }
     return next();
   }
 
-  // If a branch IS requested, verify access
-  if (requestedBranchId && !mongoose.Types.ObjectId.isValid(requestedBranchId as string)) {
+  if (Array.isArray(raw) || !mongoose.Types.ObjectId.isValid(String(raw))) {
     return res.status(400).json({ success: false, message: 'Invalid branch ID format' });
   }
 
-  if (req.user.role === 'OWNER') {
-    // Owners have access to all branches within their organization
-    const branch = await Branch.findById(requestedBranchId);
-    if (branch && branch.organizationId.toString() === req.user.organizationId.toString()) {
-      req.branchId = new mongoose.Types.ObjectId(requestedBranchId as string);
-      return next();
+  const requested = String(raw);
+
+  if (req.user.role !== UserRole.OWNER) {
+    const allowed = (req.user.branchIds || []).map(String);
+    if (!allowed.includes(requested)) {
+      return res.status(403).json({ success: false, message: 'Not authorized for this branch' });
     }
   }
 
-  // Non-owners: check if requested branch matches their primary branch
-  if (req.user.branchId?.toString() === requestedBranchId) {
-    req.branchId = new mongoose.Types.ObjectId(requestedBranchId as string);
-    return next();
+  const branch = await Branch.findOne({ _id: requested, isActive: true }).select('_id');
+  if (!branch) {
+    return res.status(404).json({ success: false, message: 'Branch not found' });
   }
 
-  // Check StaffBranch assignments for secondary branches
-  const assignment = await StaffBranch.findOne({
-    userId: req.user._id,
-    branchId: requestedBranchId,
-    isActive: true
-  });
+  req.branchId = branch._id;
+  next();
+};
 
-  if (assignment) {
-    req.branchId = new mongoose.Types.ObjectId(requestedBranchId as string);
-    return next();
+/** Branches a user may see: all active branches for OWNER, assigned for ADMIN. */
+export const accessibleBranchIds = async (user: IUser): Promise<mongoose.Types.ObjectId[]> => {
+  if (user.role === UserRole.OWNER) {
+    const branches = await Branch.find({ isActive: true }).select('_id');
+    return branches.map((b) => b._id);
   }
-
-  return res.status(403).json({ success: false, message: 'Not authorized for this branch' });
+  return (user.branchIds || []) as mongoose.Types.ObjectId[];
 };

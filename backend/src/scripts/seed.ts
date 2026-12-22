@@ -1,228 +1,360 @@
-import connectDB from '../config/db';
-import dotenv from 'dotenv';
-import Organization from '../models/Organization';
+/**
+ * Seed the rebuilt Luxury Café skeleton:
+ *   - 2 branches (Bole, Kazanchis)
+ *   - 1 OWNER + 2 branch ADMINs
+ *   - 4 categories + 12 foods per branch
+ *   - 6 tables per branch
+ *   - test payment accounts + delivery zones per branch
+ *   - a few paid orders + one NEEDS_REVIEW payment to demo the dashboard
+ *
+ * Usage (from backend/): npm run seed
+ */
+import mongoose from 'mongoose';
+import { env } from '../config/env';
 import Branch from '../models/Branch';
-import User from '../models/User';
-import Table, { TableStatus } from '../models/Table';
+import User, { UserRole } from '../models/User';
 import Category from '../models/Category';
 import Food from '../models/Food';
-import Promotion from '../models/Promotion';
+import Table from '../models/Table';
+import Order, { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
+import OrderItem from '../models/OrderItem';
+import Notification, { NotificationType } from '../models/Notification';
 
-dotenv.config();
+const IMG = (id: string) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
 
-const seedData = async () => {
-  try {
-    await connectDB();
-    console.log('Connected to DB');
+interface FoodTemplate {
+  name: string;
+  nameAm: string;
+  price: number;
+  description: string;
+  image: string;
+  isPopular?: boolean;
+  isChefRecommended?: boolean;
+  isVegetarian?: boolean;
+  isVegan?: boolean;
+  isSpicy?: boolean;
+  containsNuts?: boolean;
+  isGlutenFree?: boolean;
+}
 
-    // Clear existing
-    await Promise.all([
-      Organization.deleteMany(),
-      Branch.deleteMany(),
-      User.deleteMany(),
-      Category.deleteMany(),
-      Food.deleteMany(),
-      Promotion.deleteMany(),
-    ]);
+const CATEGORY_TEMPLATES: { name: string; nameAm: string; foods: FoodTemplate[] }[] = [
+  {
+    name: 'Breakfast',
+    nameAm: 'ቁርስ',
+    foods: [
+      { name: 'Chechebsa', nameAm: 'ጨጨብሳ', price: 220, description: 'Shredded kita tossed in spiced berbere butter.', image: IMG('photo-1567620905732-2d1ec7ab7445'), isPopular: true, isVegetarian: true },
+      { name: 'Firfir', nameAm: 'ፍርፍር', price: 200, description: 'Torn injera simmered in berbere sauce.', image: IMG('photo-1547592180-85f173990554'), isSpicy: true },
+      { name: 'Full Ethiopian Breakfast', nameAm: 'ሙሉ ቁርስ', price: 380, description: 'Injera, firfir, egg, honey and spiced tea.', image: IMG('photo-1504754524776-8f4f37790ca0'), isChefRecommended: true },
+    ],
+  },
+  {
+    name: 'Main Dishes',
+    nameAm: 'ዋና ምግቦች',
+    foods: [
+      { name: 'Doro Wat', nameAm: 'ዶሮ ወጥ', price: 420, description: 'Slow-cooked chicken stew with berbere and boiled egg.', image: IMG('photo-1604908176997-125f25cc6f3d'), isPopular: true, isSpicy: true, isChefRecommended: true },
+      { name: 'Beef Tibs', nameAm: 'የበሬ ጥብስ', price: 460, description: 'Sautéed beef with rosemary, onion and jalapeño.', image: IMG('photo-1544025162-d76694265947'), isPopular: true },
+      { name: 'Shiro Wot', nameAm: 'ሽሮ ወጥ', price: 180, description: 'Ground chickpea stew with garlic and berbere.', image: IMG('photo-1512058564366-18510be2db19'), isVegan: true, isVegetarian: true },
+    ],
+  },
+  {
+    name: 'Coffee & Drinks',
+    nameAm: 'ቡና እና መጠጦች',
+    foods: [
+      { name: 'Ethiopian Coffee', nameAm: 'የኢትዮጵያ ቡና', price: 90, description: 'Yirgacheffe beans roasted and brewed fresh.', image: IMG('photo-1509042239860-f550ce710b93'), isPopular: true, isVegan: true },
+      { name: 'Macchiato', nameAm: 'ማኪያቶ', price: 110, description: 'Espresso topped with steamed milk.', image: IMG('photo-1461023058943-07fcbe16d735'), isVegetarian: true },
+      { name: 'Spiced Tea', nameAm: 'ቅመም ሻይ', price: 60, description: 'Black tea with cardamom, cloves and cinnamon.', image: IMG('photo-1544787219-7f47ccb76574'), isVegan: true },
+    ],
+  },
+  {
+    name: 'Desserts',
+    nameAm: 'ጣፋጭ ምግቦች',
+    foods: [
+      { name: 'Honey Cake', nameAm: 'የማር ኬክ', price: 150, description: 'Layered cake soaked in wildflower honey.', image: IMG('photo-1578985545062-69928b1d9587'), isVegetarian: true, containsNuts: true },
+      { name: 'Baklava', nameAm: 'ባክላቫ', price: 170, description: 'Crisp filo, pistachio and honey syrup.', image: IMG('photo-1519676867240-f03562e64548'), containsNuts: true },
+      { name: 'Fruit Platter', nameAm: 'የፍራፍሬ ሳህን', price: 190, description: 'Seasonal Ethiopian fruit selection.', image: IMG('photo-1490474418585-ba9bad8fd0ea'), isVegan: true, isGlutenFree: true },
+    ],
+  },
+];
 
-    // 1. Create Organization
-    const organization = await Organization.create({
-      name: "Bella Italia Group",
-    } as any);
-    console.log('Organization created');
+const BRANCH_SEEDS = [
+  {
+    name: 'Luxury Café — Bole',
+    nameAm: 'ሉክሸሪ ካፌ — ቦሌ',
+    slug: 'bole',
+    address: 'Bole Road, near Getu Commercial Center, Addis Ababa',
+    phone: '+251 911 000 101',
+    email: 'bole@luxurycafe.et',
+    description: 'Flagship branch on Bole Road with garden seating.',
+    bannerUrl: IMG('photo-1554118811-1e0d58224f24'),
+    deliveryEnabled: true,
+    deliveryHours: '9:00 AM – 9:00 PM',
+    paymentAccounts: [
+      { provider: 'TELEBIRR' as const, accountName: 'Luxury Café Bole', accountNumber: '0911000101', isDefault: true, instructions: 'Send the exact total to this Telebirr number, then enter the transaction reference.' },
+      { provider: 'CBE' as const, accountName: 'Luxury Café PLC', accountNumber: '1000123456789', isDefault: false, instructions: 'Use the order number as the transfer remark.' },
+    ],
+    deliveryZones: [
+      { name: 'Bole (nearby)', fee: 40, minOrder: 150, isActive: true },
+      { name: 'Old Airport', fee: 60, minOrder: 250, isActive: true },
+    ],
+  },
+  {
+    name: 'Luxury Café — Kazanchis',
+    nameAm: 'ሉክሸሪ ካፌ — ካዛንቺስ',
+    slug: 'kazanchis',
+    address: 'Kazanchis, near Radisson Blu, Addis Ababa',
+    phone: '+251 911 000 102',
+    email: 'kazanchis@luxurycafe.et',
+    description: 'Quiet business-district branch with a coffee bar.',
+    bannerUrl: IMG('photo-1559925393-8be0ec4767c8'),
+    deliveryEnabled: true,
+    deliveryHours: '8:00 AM – 8:00 PM',
+    paymentAccounts: [
+      { provider: 'TELEBIRR' as const, accountName: 'Luxury Café Kazanchis', accountNumber: '0911000102', isDefault: true, instructions: 'Send the exact total to this Telebirr number, then enter the transaction reference.' },
+      { provider: 'CBE' as const, accountName: 'Luxury Café PLC', accountNumber: '1000123456789', isDefault: false },
+    ],
+    deliveryZones: [
+      { name: 'Kazanchis', fee: 40, minOrder: 150, isActive: true },
+      { name: 'Megenagna', fee: 70, minOrder: 300, isActive: true },
+    ],
+  },
+];
 
-    // 2. Create Branches
-    const boleBranch = await Branch.create({
-      organizationId: organization._id,
-      name: "Bella Italia Bole",
-      nameAm: "ቤላ ኢታሊያ ቦሌ",
-      description: "Authentic Italian dining in the heart of Bole.",
-      address: "Bole Road, Addis Ababa",
-      phone: "+251 11 123 4567",
-      operatingHours: "Mon-Sun 10:00 AM - 10:00 PM",
+const seed = async () => {
+  await mongoose.connect(env.MONGODB_URI);
+  console.log('Connected to MongoDB');
+
+  await Promise.all([
+    Branch.deleteMany({}),
+    User.deleteMany({}),
+    Category.deleteMany({}),
+    Food.deleteMany({}),
+    Table.deleteMany({}),
+    Order.deleteMany({}),
+    OrderItem.deleteMany({}),
+    Notification.deleteMany({}),
+  ]);
+
+  const branches = await Branch.create(
+    BRANCH_SEEDS.map((branch) => ({
+      ...branch,
+      taxRate: 15,
       isOpen: true,
-      settings: {
-        logoUrl: "",
-        primaryColor: "#1E3A8A",
-        secondaryColor: "#3B82F6",
-      },
-      openingHours: [
-        { dayOfWeek: 1, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 2, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 3, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 4, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 5, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 6, openTime: "10:00", closeTime: "22:00", isClosed: false },
-        { dayOfWeek: 0, openTime: "10:00", closeTime: "22:00", isClosed: false },
-      ],
-      socialLinks: [
-        { platform: "facebook", url: "https://facebook.com", isActive: true },
-        { platform: "instagram", url: "https://instagram.com", isActive: true },
-        { platform: "website", url: "https://example.com", isActive: true }
-      ]
-    } as any);
-    console.log('Branches created');
+      isAcceptingOrders: true,
+      isActive: true,
+    }))
+  );
 
-    // 2.5 Create Tables for Bole Branch (needed by customer + waiter order flows)
-    const tablesData = [1, 2, 3, 4, 5, 6, 7, 8].map((tableNumber) => ({
-      organizationId: organization._id,
-      branchId: boleBranch._id,
-      tableNumber,
-      capacity: 4,
-      status: TableStatus.AVAILABLE,
-    }));
-    await Table.insertMany(tablesData as any[]);
-    console.log('Tables created');
+  await User.create({
+    name: 'Café Owner',
+    email: 'owner@luxurycafe.et',
+    passwordHash: 'Owner123!',
+    role: UserRole.OWNER,
+    branchIds: [],
+  });
 
-    // 3. Create Users
-    await User.create({
-      organizationId: organization._id,
-      name: "Owner Admin",
-      email: "owner@bella.com",
-      passwordHash: "password123", // Pre-hash will be handled by User model mongoose hook
-      role: "OWNER",
-      isActive: true
-    } as any);
+  const admins = await Promise.all(
+    branches.map((branch: any, i: number) =>
+      User.create({
+        name: i === 0 ? 'Bole Admin' : 'Kazanchis Admin',
+        email: i === 0 ? 'bole@luxurycafe.et' : 'kazanchis@luxurycafe.et',
+        passwordHash: 'Admin123!',
+        role: UserRole.ADMIN,
+        branchIds: [branch._id],
+      })
+    )
+  );
 
-    await User.create({
-      organizationId: organization._id,
-      branchId: boleBranch._id,
-      name: "Bole Manager",
-      email: "manager@bella.com",
-      passwordHash: "password123",
-      role: "MANAGER",
-      isActive: true
-    } as any);
-    console.log('Users created (owner@bella.com & manager@bella.com, pass: password123)');
-
-    // 4. Categories for Bole Branch
-    const categoriesData = [
-      { branchId: boleBranch._id, name: "Pizza", nameAm: "ፒዛ", displayOrder: 1, isActive: true },
-      { branchId: boleBranch._id, name: "Pasta", nameAm: "ፓስታ", displayOrder: 2, isActive: true },
-      { branchId: boleBranch._id, name: "Burgers", nameAm: "በርገር", displayOrder: 3, isActive: true },
-      { branchId: boleBranch._id, name: "Drinks", nameAm: "መጠጦች", displayOrder: 4, isActive: true },
-    ];
-    const createdCategories = await Category.insertMany(categoriesData as any[]);
-    console.log('Categories created');
-
-    const getCatId = (name: string) => createdCategories.find(c => c.name === name)?._id;
-
-    // 5. Foods for Bole Branch
-    const foodsData = [
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Pizza"),
-        name: "Margherita Pizza",
-        nameAm: "ማርጋሪታ ፒዛ",
-        description: "Classic pizza with tomato sauce, mozzarella, fresh basil and olive oil.",
-        descriptionAm: "ክላሲክ ፒዛ ከቲማቲም ሶስ፣ ሞዛሬላ፣ ትኩስ ባሲል እና የወይራ ዘይት ጋር።",
-        price: 12.99,
-        imageUrls: ["https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=800"],
-        isAvailable: true,
-        isVegetarian: true,
-        isPopular: true,
-      },
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Pizza"),
-        name: "Pepperoni Pizza",
-        nameAm: "ፔፐሮኒ ፒዛ",
-        description: "Crispy pepperoni, mozzarella and rich tomato sauce on a freshly baked crust.",
-        descriptionAm: "ክሪስፒ ፔፐሮኒ፣ ሞዛሬላ እና ሪች የቲማቲም ሶስ።",
-        price: 14.99,
-        imageUrls: ["https://images.unsplash.com/photo-1628840042765-356cda07504e?w=800"],
-        isAvailable: true,
-        isPopular: true,
-      },
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Pizza"),
-        name: "Spicy Chicken Pizza",
-        nameAm: "ስፓይሲ ቺክን ፒዛ",
-        description: "Grilled chicken, spicy peppers, mozzarella and our signature tomato sauce.",
-        descriptionAm: "የተጠበሰ ዶሮ፣ ቅመም የበዛባቸው ቃሪያዎች፣ ሞዛሬላ እና የኛ ልዩ የቲማቲም ሶስ።",
-        price: 15.99,
-        imageUrls: ["https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800"],
-        isAvailable: true,
-        isSpicy: true,
-        isNewItem: true,
-      },
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Pasta"),
-        name: "Creamy Alfredo Pasta",
-        nameAm: "ክሪሚ አልፍሬዶ ፓስታ",
-        description: "Fresh pasta tossed in a creamy parmesan and garlic Alfredo sauce.",
-        descriptionAm: "ትኩስ ፓስታ በክሬም ፓርሜሳን እና በነጭ ሽንኩርት አልፍሬዶ ሶስ።",
-        price: 13.5,
-        imageUrls: ["https://images.unsplash.com/photo-1645112411341-6c4fd023714a?w=800"],
-        isAvailable: true,
-        isVegetarian: true,
-        isNewItem: true,
-      },
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Burgers"),
-        name: "Classic Beef Burger",
-        nameAm: "ክላሲክ ቢፍ በርገር",
-        description: "Juicy beef patty with cheddar cheese, lettuce, tomato and special sauce.",
-        descriptionAm: "የበሬ ሥጋ ከቼዳር አይብ፣ ሰላጣ፣ ቲማቲም እና ልዩ ሶስ ጋር።",
-        price: 11.99,
-        imageUrls: ["https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800"],
-        isAvailable: true,
-        isPopular: true,
-      },
-      {
-        branchId: boleBranch._id,
-        categoryId: getCatId("Drinks"),
-        name: "Fresh Lemonade",
-        nameAm: "ፍሬሽ ሎሚ ጁስ",
-        description: "Freshly squeezed lemons, water and a touch of sweetness.",
-        descriptionAm: "ትኩስ የተጨመቀ ሎሚ፣ ውሃ እና ትንሽ ስኳር።",
-        price: 4.5,
-        imageUrls: ["https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=800"],
-        isAvailable: true,
-        isVegan: true,
-      }
-    ];
-    await Food.insertMany(foodsData as any[]);
-    console.log('Foods created');
-
-    const createdFoods = await Food.find({ branchId: boleBranch._id });
-    const getFoodIdByName = (name: string) =>
-      createdFoods.find((f) => f.name === name)?._id;
-
-    // 6. Promotions
-    const promotionsData = [
-      {
-        branchId: boleBranch._id,
-        foodId: getFoodIdByName("Margherita Pizza"),
-        title: "Weekend Special",
-        titleAm: "የቅዳሜና እሁድ ልዩ",
-        description: "Get 20% off all pizzas this weekend!",
-        discountPercentage: 20,
-        imageUrl: "https://images.unsplash.com/photo-1579751626657-72bc17010498?w=800",
+  let foodCounter = 0;
+  for (const branch of branches) {
+    for (let c = 0; c < CATEGORY_TEMPLATES.length; c++) {
+      const template = CATEGORY_TEMPLATES[c];
+      const category = await Category.create({
+        branchId: branch._id,
+        name: template.name,
+        nameAm: template.nameAm,
+        displayOrder: c,
         isActive: true,
-      },
-      {
-        branchId: boleBranch._id,
-        foodId: getFoodIdByName("Creamy Alfredo Pasta"),
-        title: "Lunch Deal",
-        titleAm: "የምሳ ቅናሽ",
-        description: "Pizza + drink for only $15 from 12 PM to 3 PM.",
-        discountPercentage: 15,
-        isActive: true,
-      },
-    ];
-    await Promotion.insertMany(promotionsData as any[]);
-    console.log('Promotions created');
+      });
 
-    console.log('Seed completed successfully!');
-    process.exit(0);
-  } catch (error) {
-    console.error('Seeding error:', error);
-    process.exit(1);
+      await Food.insertMany(
+        template.foods.map((food) => {
+          foodCounter += 1;
+          return {
+            branchId: branch._id,
+            categoryId: category._id,
+            name: food.name,
+            nameAm: food.nameAm,
+            description: food.description,
+            price: food.price,
+            imageUrls: [food.image],
+            isAvailable: true,
+            isPopular: Boolean(food.isPopular),
+            isChefRecommended: Boolean(food.isChefRecommended),
+            isVegetarian: Boolean(food.isVegetarian),
+            isVegan: Boolean(food.isVegan),
+            isSpicy: Boolean(food.isSpicy),
+            containsNuts: Boolean(food.containsNuts),
+            isGlutenFree: Boolean(food.isGlutenFree),
+          };
+        })
+      );
+    }
+
+    await Table.insertMany(
+      Array.from({ length: 6 }, (_, i) => ({
+        branchId: branch._id,
+        tableNumber: i + 1,
+        capacity: i < 2 ? 2 : 4,
+        isActive: true,
+      }))
+    );
   }
+
+  // Demo orders: one paid + active per branch, and one needing payment review.
+  const bole = branches[0];
+  const kazanchis = branches[1];
+  const boleFoods = await Food.find({ branchId: bole._id }).lean();
+  const kazFoods = await Food.find({ branchId: kazanchis._id }).lean();
+  const boleTable = await Table.findOne({ branchId: bole._id, tableNumber: 1 }).lean();
+  const kazTable = await Table.findOne({ branchId: kazanchis._id, tableNumber: 2 }).lean();
+
+  const createDemoOrder = async (opts: {
+    branch: any;
+    table: any;
+    food: any;
+    qty: number;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    orderType: OrderType;
+    customerName: string;
+    phone?: string;
+    reference?: string;
+    reviewNote?: string;
+  }) => {
+    const subtotal = opts.food.price * opts.qty;
+    const vat = Math.round(((subtotal * 15) / 115) * 100) / 100;
+    const total = subtotal;
+    const now = new Date();
+    const order = await Order.create({
+      branchId: opts.branch._id,
+      orderNumber: `${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
+      publicToken: `demo-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+      orderType: opts.orderType,
+      tableId: opts.orderType === OrderType.DINE_IN ? opts.table._id : undefined,
+      tableNumber: opts.orderType === OrderType.DINE_IN ? opts.table.tableNumber : undefined,
+      customerName: opts.customerName,
+      customerPhone: opts.phone,
+      status: opts.status,
+      paymentStatus: opts.paymentStatus,
+      subtotal,
+      vat,
+      deliveryFee: 0,
+      total,
+      paymentReference: opts.reference,
+      reviewNote: opts.reviewNote,
+      paidAt: opts.paymentStatus === PaymentStatus.PAID ? now : undefined,
+      expiresAt: opts.paymentStatus === PaymentStatus.UNPAID ? new Date(now.getTime() + 30 * 60 * 1000) : undefined,
+      statusHistory: [{ status: opts.status, at: now }],
+    });
+
+    await OrderItem.create({
+      orderId: order._id,
+      foodId: opts.food._id,
+      name: opts.food.name,
+      nameAm: opts.food.nameAm,
+      unitPrice: opts.food.price,
+      quantity: opts.qty,
+      subtotal,
+    });
+
+    return order;
+  };
+
+  const boleFood = boleFoods.find((f) => f.name === 'Doro Wat') || boleFoods[0];
+  const kazFood = kazFoods.find((f) => f.name === 'Beef Tibs') || kazFoods[0];
+
+  await createDemoOrder({
+    branch: bole,
+    table: boleTable,
+    food: boleFood,
+    qty: 2,
+    status: OrderStatus.PREPARING,
+    paymentStatus: PaymentStatus.PAID,
+    orderType: OrderType.DINE_IN,
+    customerName: 'Hanna Tesfaye',
+    phone: '+251911223344',
+    reference: 'TB-DEMO-1001',
+  });
+
+  await createDemoOrder({
+    branch: kazanchis,
+    table: kazTable,
+    food: kazFood,
+    qty: 1,
+    status: OrderStatus.READY,
+    paymentStatus: PaymentStatus.PAID,
+    orderType: OrderType.PICKUP,
+    customerName: 'Samuel Bekele',
+    phone: '+251922334455',
+    reference: 'CBE-DEMO-2002',
+  });
+
+  await createDemoOrder({
+    branch: bole,
+    table: boleTable,
+    food: boleFoods.find((f) => f.name === 'Chechebsa') || boleFoods[1],
+    qty: 1,
+    status: OrderStatus.AWAITING_PAYMENT,
+    paymentStatus: PaymentStatus.NEEDS_REVIEW,
+    orderType: OrderType.DINE_IN,
+    customerName: 'Meron Alemu',
+    phone: '+251933445566',
+    reference: 'TB-DEMO-3003',
+    reviewNote: 'Demo: Verify.ET is not configured yet — approve manually.',
+  });
+
+  await Notification.create([
+    {
+      branchId: bole._id,
+      type: NotificationType.ORDER_PAID,
+      title: 'Order paid',
+      message: `Order for Hanna Tesfaye (2× ${boleFood.name}) was paid.`,
+      data: {},
+    },
+    {
+      branchId: bole._id,
+      type: NotificationType.PAYMENT_NEEDS_REVIEW,
+      title: 'Payment needs review',
+      message: 'Meron Alemu submitted a reference that needs manual review.',
+      data: {},
+    },
+    {
+      branchId: kazanchis._id,
+      type: NotificationType.ORDER_READY,
+      title: 'Order ready',
+      message: `Pickup order for Samuel Bekele is ready.`,
+      data: {},
+    },
+  ]);
+
+  console.log('\nSeed complete:');
+  console.log(`  branches: ${branches.length}`);
+  console.log(`  users: ${1 + admins.length} (1 owner, ${admins.length} branch admins)`);
+  console.log(`  categories: ${CATEGORY_TEMPLATES.length * branches.length}`);
+  console.log(`  foods: ${foodCounter}`);
+  console.log(`  tables: ${6 * branches.length}`);
+  console.log('\nLogin credentials:');
+  console.log('  OWNER    owner@luxurycafe.et / Owner123!');
+  console.log('  ADMIN    bole@luxurycafe.et / Admin123!');
+  console.log('  ADMIN    kazanchis@luxurycafe.et / Admin123!\n');
+
+  await mongoose.disconnect();
 };
 
-seedData();
+seed()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error('Seed failed:', error);
+    process.exit(1);
+  });

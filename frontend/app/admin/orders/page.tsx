@@ -1,614 +1,752 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useBranch } from "@/contexts/BranchContext";
-import { adminApi, type AdminOrder } from "@/lib/api/admin";
-import OrderBuilderModal from "@/components/admin/OrderBuilderModal";
-import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
-import OrderFilterBar, { type OrderFilters } from "@/components/admin/OrderFilterBar";
-import ExportButton, { type ExportAction } from "@/components/admin/ExportButton";
-import { toCSV, downloadCSV, downloadCSVFromApi, dateStamp } from "@/lib/export/csv";
-import { printSelector } from "@/lib/export/pdf";
-import { ClipboardList, Download, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Eye, Utensils, ChefHat } from "lucide-react";
-import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
-import EmptyState from "@/components/shared/EmptyState";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  cancelOrderQueries,
-  snapshotOrderQueries,
-  restoreOrderQueries,
-  setOrderStatusInCache,
-  type OrdersSnapshot,
-} from "@/lib/optimisticOrders";
-import PullToRefresh from "@/components/shared/PullToRefresh";
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Eye,
+  MapPin,
+  Phone,
+  Search,
+  Store,
+  XCircle,
+} from "lucide-react";
 
-const STATUS_STYLES: Record<string, { badge: string; dot: string }> = {
-  DRAFT: { badge: "bg-surface-container text-on-surface-muted border-outline-variant/40", dot: "bg-outline" },
-  OPEN: { badge: "bg-warning-container text-on-warning-container border-warning/30", dot: "bg-warning" },
-  SUBMITTED: { badge: "bg-info-container text-on-info-container border-info/30", dot: "bg-info" },
-  IN_PROGRESS: { badge: "bg-accent-container text-on-accent-container border-accent/30", dot: "bg-accent" },
-  SERVED: { badge: "bg-primary-container text-primary border-primary/30", dot: "bg-primary" },
-  COMPLETED: { badge: "bg-success-container text-on-success-container border-success/30", dot: "bg-success" },
-  CANCELLED: { badge: "bg-danger-container text-on-danger-container border-danger/30", dot: "bg-danger" },
+import { useBranch } from "@/contexts/BranchContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { adminApi } from "@/lib/api/admin";
+import type {
+  AdminOrder,
+  OrderStatus,
+  OrderType,
+  PaymentStatus,
+} from "@/types";
+import { formatCurrency, formatDateTime } from "@/lib/format";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import ErrorState from "@/components/shared/ErrorState";
+import EmptyState from "@/components/shared/EmptyState";
+import Modal from "@/components/shared/Modal";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
+
+const PAGE_SIZE = 20;
+
+const STATUS_TABS: Array<{ value: OrderStatus | "ALL"; label: string }> = [
+  { value: "ALL", label: "All" },
+  { value: "PAID", label: "Paid" },
+  { value: "PREPARING", label: "Preparing" },
+  { value: "READY", label: "Ready" },
+  { value: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
+const STATUS_LABELS: Record<string, string> = {
+  AWAITING_PAYMENT: "Awaiting Payment",
+  PAID: "Paid",
+  PREPARING: "Preparing",
+  READY: "Ready",
+  OUT_FOR_DELIVERY: "Out for Delivery",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  EXPIRED: "Expired",
 };
 
-const keyOf = (o: AdminOrder) => o.id || "";
+const STATUS_STYLES: Record<string, string> = {
+  PAID: "bg-sky-50 text-sky-700 border-sky-200",
+  PREPARING: "bg-amber-50 text-amber-700 border-amber-200",
+  READY: "bg-violet-50 text-violet-700 border-violet-200",
+  OUT_FOR_DELIVERY: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
+};
 
-function formatTimeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const minutes = Math.max(0, Math.round(diffMs / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ${minutes % 60}m ago`;
+const PAYMENT_LABELS: Record<PaymentStatus, string> = {
+  UNPAID: "Unpaid",
+  SUBMITTED: "Submitted",
+  VERIFYING: "Verifying",
+  NEEDS_REVIEW: "Needs review",
+  PAID: "Paid",
+  FAILED: "Failed",
+  REFUNDED: "Refunded",
+};
+
+const PAYMENT_STYLES: Record<string, string> = {
+  PAID: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  SUBMITTED: "bg-sky-50 text-sky-700 border-sky-200",
+  VERIFYING: "bg-sky-50 text-sky-700 border-sky-200",
+  NEEDS_REVIEW: "bg-amber-50 text-amber-700 border-amber-200",
+  FAILED: "bg-rose-50 text-rose-700 border-rose-200",
+  REFUNDED: "bg-slate-50 text-slate-700 border-slate-200",
+  UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/50",
+};
+
+const TYPE_LABELS: Record<OrderType, string> = {
+  DINE_IN: "Dine-in",
+  PICKUP: "Pickup",
+  DELIVERY: "Delivery",
+};
+
+interface TransitionAction {
+  status: OrderStatus;
+  label: string;
+  primary?: boolean;
+}
+
+function nextActions(order: AdminOrder): TransitionAction[] {
+  switch (order.status) {
+    case "PAID":
+      return [{ status: "PREPARING", label: "Start Preparing", primary: true }];
+    case "PREPARING":
+      return [{ status: "READY", label: "Mark Ready", primary: true }];
+    case "READY":
+      return order.orderType === "DELIVERY"
+        ? [{ status: "OUT_FOR_DELIVERY", label: "Out for Delivery", primary: true }]
+        : [{ status: "COMPLETED", label: "Mark Completed", primary: true }];
+    case "OUT_FOR_DELIVERY":
+      return [{ status: "COMPLETED", label: "Mark Delivered", primary: true }];
+    default:
+      return [];
+  }
 }
 
 export default function AdminOrdersPage() {
-  const queryClient = useQueryClient();
   const { selectedBranch, branches } = useBranch();
-
-  const [filters, setFilters] = useState<OrderFilters>({
-    branchId: "",
-    search: "",
-    status: "ALL",
-    orderType: "ALL",
-    waiterId: "ALL",
-    tableNumber: "",
-    dateFrom: "",
-    dateTo: "",
-    sort: "newest",
-  });
-
-  // The effective branch for the orders query:
-  // explicit per-page filter → app-wide selected branch → All Branches
-  const effectiveBranchId = filters.branchId || selectedBranch?.id;
-  const branchFilter = effectiveBranchId || undefined;
+  const { t } = useLanguage();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [activeOrderTable, setActiveOrderTable] = useState<{
-    id: string;
-    tableNumber: number;
-    branchId: string;
-  } | null>(null);
-  const [viewingOrder, setViewingOrder] = useState<AdminOrder | null>(null);
+  const [statusTab, setStatusTab] = useState<OrderStatus | "ALL">("ALL");
+  const [orderType, setOrderType] = useState<OrderType | "ALL">("ALL");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
 
-  const PAGE_SIZE = 20;
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
 
-  // Reset page + selection when filters change
-  const handleFiltersChange = useCallback((next: OrderFilters) => {
-    setFilters(next);
-    setPage(1);
-    setSelectedIds(new Set());
-  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  const { data: userProfile } = useQuery({
-    queryKey: ["adminUser"],
-    queryFn: adminApi.getMe,
-  });
-
-  const isManagerOrOwner = userProfile?.role === "OWNER" || userProfile?.role === "MANAGER";
-
-  // Fetch waiters list for filter dropdown
-  const { data: waiters = [] } = useQuery({
-    queryKey: ["staff", effectiveBranchId || "all"],
-    queryFn: async () => {
-      const all = await adminApi.getStaff(effectiveBranchId);
-      return (all || [])
-        .filter((s) => s.role === "WAITER")
-        .map((s) => ({ id: s.id || (s as { _id?: string })._id || "", name: s.name }));
-    },
-    enabled: !!effectiveBranchId && isManagerOrOwner,
-  });
-
-  // Fetch orders with server-side filtering
-  const { data: orderResult, isLoading } = useQuery({
-    queryKey: ["adminOrders", effectiveBranchId || "all", filters, page],
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
+    queryKey: [
+      "adminOrders",
+      selectedBranch?.id ?? "all",
+      page,
+      statusTab,
+      orderType,
+      search,
+    ],
     queryFn: () =>
       adminApi.getOrders({
-        branchId: branchFilter,
-        status: filters.status,
-        orderType: filters.orderType,
-        waiterId: filters.waiterId,
-        tableNumber: filters.tableNumber,
-        search: filters.search,
-        dateFrom: filters.dateFrom,
-        dateTo: filters.dateTo,
-        sort: filters.sort,
         page,
         limit: PAGE_SIZE,
+        status: statusTab === "ALL" ? undefined : statusTab,
+        orderType: orderType === "ALL" ? undefined : orderType,
+        search: search || undefined,
       }),
+    placeholderData: (prev) => prev,
   });
 
-  const orders = orderResult?.data || [];
-  const totalCount = orderResult?.totalCount || 0;
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const { data: detail, isLoading: detailLoading } = useQuery({
+    queryKey: ["adminOrder", selectedOrderId],
+    queryFn: () => adminApi.getOrder(selectedOrderId as string),
+    enabled: Boolean(selectedOrderId),
+  });
+
+  const orders = data?.orders ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / (data?.pageSize ?? PAGE_SIZE)));
+
+  const branchName = useMemo(() => {
+    const map = new Map(branches.map((b) => [b.id, b.name]));
+    return (branchId: string) => map.get(branchId) ?? "";
+  }, [branches]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
-    queryClient.invalidateQueries({ queryKey: ["adminTables"] });
+    queryClient.invalidateQueries({ queryKey: ["adminPayments"] });
+    queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
+    if (selectedOrderId) {
+      queryClient.invalidateQueries({ queryKey: ["adminOrder", selectedOrderId] });
+    }
   };
 
-  const handlePullRefresh = async () => {
-    await invalidate();
-    return undefined;
-  };
-
-  const makeOptimistic = (
-    toStatus: (vars: string) => string,
-  ): {
-    onMutate: (vars: string) => Promise<OrdersSnapshot[]>;
-    onError: (err: unknown, vars: string, previous?: OrdersSnapshot[]) => void;
-    onSettled: () => void;
-  } => ({
-    onMutate: async (vars: string): Promise<OrdersSnapshot[]> => {
-      await cancelOrderQueries(queryClient);
-      const previous = snapshotOrderQueries(queryClient);
-      setOrderStatusInCache(queryClient, vars, toStatus(vars));
-      return previous;
+  const statusMutation = useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: OrderStatus;
+    }) => adminApi.updateOrderStatus(id, { status }),
+    onSuccess: (_result, vars) => {
+      invalidate();
+      toast({
+        title: t("Order updated"),
+        description: `${t("Status changed to")} ${t(STATUS_LABELS[vars.status] ?? vars.status)}.`,
+        type: "success",
+      });
     },
-    onError: (_err: unknown, _vars: string, previous?: OrdersSnapshot[]) => {
-      if (previous) restoreOrderQueries(queryClient, previous);
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not update order"),
+        description: err.message,
+        type: "error",
+      });
     },
-    onSettled: invalidate,
-  });
-
-  const confirmDraftMutation = useMutation({
-    mutationFn: (id: string) => adminApi.confirmDraftOrder(id),
-    ...makeOptimistic(() => "SUBMITTED"),
-  });
-
-  const markServedMutation = useMutation({
-    mutationFn: (id: string) => adminApi.markOrderServed(id),
-    ...makeOptimistic(() => "SERVED"),
-  });
-
-  const markCookingMutation = useMutation({
-    mutationFn: (id: string) => adminApi.markCooking(id),
-    ...makeOptimistic(() => "IN_PROGRESS"),
-  });
-
-  const completeMutation = useMutation({
-    mutationFn: (orderId: string) => adminApi.completeOrder(orderId),
-    ...makeOptimistic(() => "COMPLETED"),
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (orderId: string) => adminApi.cancelOrder(orderId),
-    ...makeOptimistic(() => "CANCELLED"),
-  });
-
-  const bulkCancelMutation = useMutation({
-    mutationFn: (orderIds: string[]) => adminApi.bulkCancelOrders(orderIds),
-    onMutate: async (orderIds) => {
-      await cancelOrderQueries(queryClient);
-      const previous = snapshotOrderQueries(queryClient);
-      orderIds.forEach((id) => setOrderStatusInCache(queryClient, id, "CANCELLED"));
-      return previous;
-    },
-    onError: (_err: unknown, _vars: string[], previous?: OrdersSnapshot[]) => {
-      if (previous) restoreOrderQueries(queryClient, previous);
-    },
-    onSettled: () => {
-      setSelectedIds(new Set());
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      adminApi.cancelOrder(id, reason),
+    onSuccess: () => {
       invalidate();
+      setShowCancel(false);
+      setCancelReason("");
+      toast({
+        title: t("Order cancelled"),
+        description: t("The customer will see this order as cancelled."),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not cancel order"),
+        description: err.message,
+        type: "error",
+      });
     },
   });
 
-  // CSV export — respects all current filters server-side (not just the visible page)
-  const exportFilteredCSV = async () => {
-    const params = new URLSearchParams();
-    if (branchFilter) params.set("branchId", branchFilter);
-    if (filters.status && filters.status !== "ALL") params.set("status", filters.status);
-    if (filters.orderType && filters.orderType !== "ALL") params.set("orderType", filters.orderType);
-    if (filters.waiterId && filters.waiterId !== "ALL") params.set("waiterId", filters.waiterId);
-    if (filters.tableNumber) params.set("tableNumber", filters.tableNumber);
-    if (filters.search) params.set("search", filters.search);
-    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
-    if (filters.dateTo) params.set("dateTo", filters.dateTo);
-    const qs = params.toString();
-    await downloadCSVFromApi(
-      `/api/admin/orders/export${qs ? `?${qs}` : ""}`,
-      `orders-${dateStamp()}.csv`
-    );
+  const order = detail ?? orders.find((o) => o.id === selectedOrderId) ?? null;
+  const actions = order ? nextActions(order) : [];
+  const canCancel =
+    order &&
+    !["CANCELLED", "COMPLETED"].includes(order.status) &&
+    order.paymentStatus !== "REFUNDED";
+
+  const openOrder = (id: string) => {
+    setSelectedOrderId(id);
+    setShowCancel(false);
+    setCancelReason("");
   };
 
-  // CSV of only the currently selected rows (from the visible page)
-  const exportSelectedCSV = () => {
-    const selected = orders.filter(
-      (o) => selectedIds.has(keyOf(o))
-    );
-    if (selected.length === 0) return;
-    const rows = selected.map((o) => {
-      const itemCount = (o.items || []).reduce((s: number, i: { quantity: number }) => s + i.quantity, 0);
-      const branchName = typeof o.branchId === "string" ? branches.find((b) => b.id === o.branchId)?.name : o.branchId?.name;
-      return {
-        Section: "Selected orders",
-        "Order #": o.orderNumber || `#${keyOf(o).slice(-5).toUpperCase()}`,
-        Tracking: o.trackingCode || "",
-        Branch: branchName || "",
-        Table: typeof o.tableId === "string" ? o.tableNumber : o.tableId?.tableNumber,
-        Type: o.orderType || "DINE_IN",
-        Items: itemCount,
-        "Total (ETB)": (o.total || 0).toFixed(2),
-        Status: o.status,
-        Waiter: typeof o.waiterId === "string" ? "" : o.waiterId?.name || "",
-        Customer: o.customerName || "",
-        Date: new Date(o.createdAt || "").toLocaleString(),
-      };
-    });
-    downloadCSV(`orders-selected-${dateStamp()}.csv`, toCSV(rows));
+  const closeOrder = () => {
+    setSelectedOrderId(null);
+    setShowCancel(false);
+    setCancelReason("");
   };
 
-  const handleExport = async (action: ExportAction) => {
-    if (action === "csv") {
-      await exportFilteredCSV();
-    } else if (action === "print") {
-      await printSelector("#orders-table-print", `Orders · ${totalCount} found`);
-    }
-  };
-
-  // Bulk selection
-  const toggleSelectAll = () => {
-    if (selectedIds.size === orders.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(orders.map(keyOf)));
-    }
-  };
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const selectTab = (tab: OrderStatus | "ALL") => {
+    setStatusTab(tab);
+    setPage(1);
   };
 
   return (
-    <PullToRefresh onRefresh={handlePullRefresh}>
-      <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-on-surface tracking-tight">Order History</h1>
-          <p className="text-xs text-on-surface-muted mt-1">
-            {totalCount} order{totalCount !== 1 ? "s" : ""} found
-          </p>
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+          {t("Orders")}
+        </h1>
+        <p className="text-xs text-on-surface-muted font-medium mt-1">
+          {t("Paid orders only — unpaid orders never reach the kitchen.")}
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 space-y-3 shadow-xs">
+        <div className="flex flex-wrap gap-1.5">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => selectTab(tab.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                statusTab === tab.value
+                  ? "bg-primary text-on-primary"
+                  : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+              }`}
+            >
+              {t(tab.label)}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-          {orders.length > 0 && (
-            <ExportButton onExport={handleExport} label="Export" allowPdf={false} />
-          )}
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t("Search order #, name or phone…")}
+              className="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+            />
+          </div>
+          <select
+            value={orderType}
+            onChange={(e) => {
+              setOrderType(e.target.value as OrderType | "ALL");
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
+            aria-label={t("Order type")}
+          >
+            <option value="ALL">{t("All Types")}</option>
+            <option value="DINE_IN">{t("Dine-in")}</option>
+            <option value="PICKUP">{t("Pickup")}</option>
+            <option value="DELIVERY">{t("Delivery")}</option>
+          </select>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <OrderFilterBar
-        filters={filters}
-        onChange={handleFiltersChange}
-        waiters={waiters}
-        branches={branches.map((b) => ({ id: b.id, name: b.name }))}
-        totalCount={totalCount}
-      />
-
-      {/* Bulk actions */}
-      {selectedIds.size > 0 && (
-        <div className="flex items-center gap-3 bg-primary text-white rounded-xl px-4 py-2.5 text-xs">
-          <span className="font-semibold">{selectedIds.size} selected</span>
-          <button
-            onClick={exportSelectedCSV}
-            className="flex items-center gap-1 px-3 py-1.5 bg-surface-container-lowest/10 hover:bg-surface-container-lowest/20 rounded-lg font-semibold transition-colors"
-            title="Export selected rows as CSV"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export CSV
-          </button>
-          <button
-            onClick={() => bulkCancelMutation.mutate([...selectedIds])}
-            disabled={bulkCancelMutation.isPending}
-            className="flex items-center gap-1 px-3 py-1.5 bg-danger hover:bg-danger/90 disabled:opacity-50 rounded-lg font-semibold transition-colors ml-auto"
-          >
-            <XCircle className="w-3.5 h-3.5" />
-            {bulkCancelMutation.isPending ? "Cancelling..." : `Cancel (${selectedIds.size})`}
-          </button>
-          <button
-            onClick={() => setSelectedIds(new Set())}
-            className="text-on-surface-faint hover:text-white transition-colors"
-          >
-            Clear
-          </button>
-        </div>
-      )}
-
-      {/* Table */}
-      {isLoading ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-12 flex flex-col items-center justify-center shadow-xs">
-          <LoadingSpinner size="md" label="Loading orders…" className="mb-3" />
-        </div>
-      ) : orders.length === 0 ? (
-        <EmptyState
-          icon={<ClipboardList className="w-7 h-7" />}
-          title="No orders found"
-          description={
-            filters.search || filters.status !== "ALL" || filters.orderType !== "ALL"
-              ? "Try adjusting your filters to see more results."
-              : "Orders will appear here as they are placed."
-          }
-          illustration
-          className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 shadow-xs"
-        />
-      ) : (
-        <>
-          <div id="orders-table-print" className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-surface-container/60 border-b border-outline-variant/40">
-                    <th className="px-4 py-3 text-left w-10">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.size === orders.length && orders.length > 0}
-                        onChange={toggleSelectAll}
-                        className="w-4 h-4 rounded border-outline text-on-surface focus:ring-primary/10 cursor-pointer"
-                      />
-                    </th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-                      Order
-                    </th>
-                    {!effectiveBranchId && (
-                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-                        Branch
-                      </th>
-                    )}
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint hidden sm:table-cell">
-                      Table
-                    </th>
-                    <th className="px-4 py-3 text-center text-[10px] font-bold uppercase tracking-wider text-on-surface-faint hidden md:table-cell">
-                      Type
-                    </th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint hidden md:table-cell">
-                      Items
-                    </th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-                      Total
-                    </th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-                      Status
-                    </th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint hidden lg:table-cell">
-                      Waiter
-                    </th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-on-surface-faint hidden lg:table-cell">
-                      Time
-                    </th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map((order) => {
-                    const style = STATUS_STYLES[order.status || ""] || STATUS_STYLES["OPEN"];
-                    const itemCount = (order.items || []).reduce((s: number, i: { quantity: number }) => s + i.quantity, 0);
-                    const tableNum = order.tableNumber || "—";
-                    const waiterName = "";
-                    const isSelected = selectedIds.has(keyOf(order));
-
-                    return (
-                      <tr
-                        key={keyOf(order)}
-                        className={`border-b border-outline-variant/40 transition-colors hover:bg-surface-container/40 ${
-                          isSelected ? "bg-surface-container" : ""
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(keyOf(order))}
-                            className="w-4 h-4 rounded border-outline text-on-surface focus:ring-primary/10 cursor-pointer"
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col">
-                            <span className="text-xs font-bold text-on-surface">
-                              {order.orderNumber || `#${keyOf(order).slice(-5).toUpperCase()}`}
-                            </span>
-                            {order.trackingCode && (
-                              <span className="font-mono text-[10px] text-on-surface-faint mt-0.5">
-                                #{order.trackingCode}
-                              </span>
-                            )}
-                            {order.customerName && (
-                              <span className="text-[11px] text-on-surface-muted mt-0.5 truncate max-w-[120px]">
-                                {order.customerName}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        {!effectiveBranchId && (
-                          <td className="px-4 py-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-muted text-[10px] font-semibold">
-                              {typeof order.branchId === "string"
-                                ? branches.find((b) => b.id === order.branchId)?.name
-                                : order.branchId?.name || "—"}
-                            </span>
-                          </td>
-                        )}
-                        <td className="px-4 py-3 hidden sm:table-cell">
-                          <span className="text-xs font-semibold text-on-surface-muted">{tableNum}</span>
-                        </td>
-                        <td className="px-4 py-3 text-center hidden md:table-cell">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            order.orderType === "WALK_IN"
-                              ? "bg-surface-container-high text-on-surface-muted"
-                              : "bg-info-container text-on-info-container"
-                          }`}>
-                            {order.orderType === "WALK_IN" ? "Walk-in" : "Dine-in"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 hidden md:table-cell">
-                          <span className="text-xs text-on-surface-muted">{itemCount} item{itemCount !== 1 ? "s" : ""}</span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <span className="text-xs font-bold text-on-surface">
-                            {(order.total || 0).toLocaleString()} ETB
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${style.badge}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
-                            <span>{order.status}</span>
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 hidden lg:table-cell">
-                          <span className="text-xs text-on-surface-muted truncate max-w-[80px] block">
-                            {waiterName || "—"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 hidden lg:table-cell">
-                          <span className="text-[11px] text-on-surface-faint whitespace-nowrap">
-                            {formatTimeAgo(order.createdAt || "")}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            {/* View details */}
-                            <button
-                              onClick={() => setViewingOrder(order)}
-                              className="p-1.5 text-on-surface-faint hover:text-on-surface-muted hover:bg-surface-container-high rounded-lg transition-colors"
-                              title="View details"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Quick actions by status */}
-                            {order.status === "OPEN" && (
-                              <button
-                                onClick={() => confirmDraftMutation.mutate(keyOf(order))}
-                                className="p-1.5 text-on-surface-faint hover:text-info hover:bg-info-container rounded-lg transition-colors"
-                                title="Confirm & send to kitchen"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {order.status === "SUBMITTED" && (
-                              <button
-                                onClick={() => markCookingMutation.mutate(keyOf(order))}
-                                className="p-1.5 text-on-surface-faint hover:text-accent hover:bg-accent-container rounded-lg transition-colors"
-                                title="Mark cooking"
-                              >
-                                <ChefHat className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {order.status === "IN_PROGRESS" && (
-                              <button
-                                onClick={() => markServedMutation.mutate(keyOf(order))}
-                                className="p-1.5 text-on-surface-faint hover:text-primary hover:bg-primary-container rounded-lg transition-colors"
-                                title="Mark served"
-                              >
-                                <Utensils className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {order.status === "SERVED" && (
-                              <button
-                                onClick={() => completeMutation.mutate(keyOf(order))}
-                                className="p-1.5 text-on-surface-faint hover:text-success hover:bg-success-container rounded-lg transition-colors"
-                                title="Complete"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {!(["COMPLETED", "CANCELLED"] as string[]).includes(order.status || "") && (
-                              <button
-                                onClick={() => cancelMutation.mutate(keyOf(order))}
-                                className="p-1.5 text-on-surface-faint hover:text-danger hover:bg-danger-container rounded-lg transition-colors"
-                                title="Cancel"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {/* List */}
+      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <ClipboardList className="w-4 h-4 text-on-surface-faint" />
+            {total} {t(total === 1 ? "order" : "orders")}
           </div>
+          {isFetching && !isLoading && (
+            <LoadingSpinner size="sm" label={t("Refreshing…")} />
+          )}
+        </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-on-surface-muted">
-                Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, totalCount)} of {totalCount}
-              </p>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                  let pageNum: number;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (page <= 3) {
-                    pageNum = i + 1;
-                  } else if (page >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = page - 2 + i;
-                  }
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => setPage(pageNum)}
-                      className={`w-8 h-8 rounded-lg text-xs font-semibold transition-colors ${
-                        page === pageNum
-                          ? "bg-primary text-white"
-                          : "text-on-surface-muted hover:bg-surface-container-high"
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
+            <LoadingSpinner size="sm" label={t("Loading orders…")} />
+            {t("Loading orders…")}
+          </div>
+        )}
+
+        {isError && !isLoading && (
+          <ErrorState
+            title={t("Failed to load orders")}
+            onRetry={() => refetch()}
+            className="py-8"
+          />
+        )}
+
+        {!isLoading && !isError && orders.length === 0 && (
+          <EmptyState
+            icon={<ClipboardList className="w-7 h-7" />}
+            title={t("No orders found")}
+            description={t(
+              "Verified, paid orders will appear here. Try another filter or wait for the next payment.",
+            )}
+            className="py-10"
+          />
+        )}
+
+        {!isLoading && !isError && orders.length > 0 && (
+          <div className="divide-y divide-outline-variant/40">
+            {orders.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-container/60 transition-colors"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-on-surface">
+                      #{item.orderNumber}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                        STATUS_STYLES[item.status] ??
+                        "bg-surface-container text-on-surface-muted border-outline-variant/50"
                       }`}
                     >
-                      {pageNum}
-                    </button>
-                  );
-                })}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      {t(STATUS_LABELS[item.status] ?? item.status)}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 text-on-surface-muted bg-surface-container">
+                      {t(TYPE_LABELS[item.orderType] ?? item.orderType)}
+                    </span>
+                    {!selectedBranch && branchName(item.branchId) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
+                        <Store className="w-3 h-3" />
+                        {branchName(item.branchId)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-on-surface-muted mt-1 truncate">
+                    {item.customerName}
+                    {item.tableNumber ? ` · ${t("Table")} ${item.tableNumber}` : ""}
+                    {item.customerPhone ? ` · ${item.customerPhone}` : ""}
+                    {" · "}
+                    {formatDateTime(item.createdAt)}
+                  </p>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-black text-on-surface">
+                    {formatCurrency(item.total)}
+                  </p>
+                  <p className="text-[10px] font-semibold text-on-surface-faint">
+                    {t(PAYMENT_LABELS[item.paymentStatus] ?? item.paymentStatus)}
+                  </p>
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openOrder(item.id)}
+                  icon={<Eye className="w-3.5 h-3.5" />}
                 >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                  {t("View")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-5 py-3 border-t border-outline-variant/40">
+            <span className="text-[11px] font-medium text-on-surface-muted">
+              {t("Page")} {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="p-1.5 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label={t("Previous page")}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="p-1.5 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label={t("Next page")}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Detail modal */}
+      <Modal
+        isOpen={Boolean(selectedOrderId)}
+        onClose={closeOrder}
+        title={order ? `#${order.orderNumber}` : t("Order")}
+        description={order ? formatDateTime(order.createdAt) : undefined}
+        size="lg"
+      >
+        {detailLoading && !order ? (
+          <div className="flex items-center justify-center py-12">
+            <LoadingSpinner size="md" label={t("Loading order…")} />
+          </div>
+        ) : !order ? (
+          <p className="text-sm text-on-surface-muted py-8 text-center">
+            {t("Order not found.")}
+          </p>
+        ) : (
+          <div className="space-y-5">
+            {/* Status row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                  STATUS_STYLES[order.status] ??
+                  "bg-surface-container text-on-surface-muted border-outline-variant/50"
+                }`}
+              >
+                {t(STATUS_LABELS[order.status] ?? order.status)}
+              </span>
+              <span
+                className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                  PAYMENT_STYLES[order.paymentStatus] ??
+                  "bg-surface-container text-on-surface-muted border-outline-variant/50"
+                }`}
+              >
+                {t("Payment")}: {t(PAYMENT_LABELS[order.paymentStatus] ?? order.paymentStatus)}
+              </span>
+              <span className="text-[11px] font-semibold text-on-surface-muted">
+                {t(TYPE_LABELS[order.orderType] ?? order.orderType)}
+              </span>
+            </div>
+
+            {/* Customer / delivery */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 space-y-1">
+                <p className="font-bold text-on-surface">{order.customerName}</p>
+                {order.customerPhone && (
+                  <p className="flex items-center gap-1.5 text-on-surface-muted">
+                    <Phone className="w-3.5 h-3.5" />
+                    {order.customerPhone}
+                  </p>
+                )}
+                {order.tableNumber ? (
+                  <p className="text-on-surface-muted">
+                    {t("Table")} {order.tableNumber}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 space-y-1">
+                {order.orderType === "DELIVERY" ? (
+                  <>
+                    <p className="font-bold text-on-surface flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      {order.deliveryZoneName || t("Delivery")}
+                    </p>
+                    <p className="text-on-surface-muted leading-relaxed">
+                      {order.deliveryAddress?.line1}
+                      {order.deliveryAddress?.landmark
+                        ? ` — ${order.deliveryAddress.landmark}`
+                        : ""}
+                    </p>
+                    {order.deliveryAddress?.phone && (
+                      <p className="text-on-surface-muted">
+                        {order.deliveryAddress.phone}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-on-surface-muted">
+                    {order.orderType === "PICKUP"
+                      ? t("Customer will pick up at the counter.")
+                      : t("Served at the table.")}
+                  </p>
+                )}
               </div>
             </div>
-          )}
-        </>
-      )}
 
-      {/* Modals */}
-      {activeOrderTable && (
-        <OrderBuilderModal
-          tableId={activeOrderTable.id}
-          tableNumber={activeOrderTable.tableNumber}
-          branchId={activeOrderTable.branchId}
-          onClose={() => setActiveOrderTable(null)}
-        />
-      )}
+            {/* Notes */}
+            {order.notes && (
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 text-xs">
+                <p className="font-bold text-on-surface mb-1">{t("Order notes")}</p>
+                <p className="text-on-surface-muted">{order.notes}</p>
+              </div>
+            )}
 
-      {viewingOrder && (
-        <OrderDetailsModal
-          order={viewingOrder}
-          onClose={() => setViewingOrder(null)}
-        />
-      )}
-      </div>
-    </PullToRefresh>
+            {/* Items */}
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
+                {t("Items")}
+              </h3>
+              <div className="rounded-xl border border-outline-variant/40 overflow-hidden">
+                <div className="divide-y divide-outline-variant/40">
+                  {order.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-on-surface">
+                          {item.quantity} × {item.name}
+                        </p>
+                        {item.notes && (
+                          <p className="text-on-surface-faint mt-0.5">
+                            {item.notes}
+                          </p>
+                        )}
+                      </div>
+                      <span className="font-bold text-on-surface shrink-0">
+                        {formatCurrency(item.subtotal)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <dl className="mt-3 space-y-1 text-xs px-1">
+                <div className="flex justify-between">
+                  <dt className="text-on-surface-muted">{t("Subtotal")}</dt>
+                  <dd className="font-semibold text-on-surface">
+                    {formatCurrency(order.subtotal)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-on-surface-muted">
+                    {t("VAT (included)")}
+                  </dt>
+                  <dd className="font-semibold text-on-surface">
+                    {formatCurrency(order.vat)}
+                  </dd>
+                </div>
+                {order.deliveryFee > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-on-surface-muted">{t("Delivery fee")}</dt>
+                    <dd className="font-semibold text-on-surface">
+                      {formatCurrency(order.deliveryFee)}
+                    </dd>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-outline-variant/40 text-sm">
+                  <dt className="font-bold text-on-surface">{t("Total")}</dt>
+                  <dd className="font-black text-on-surface">
+                    {formatCurrency(order.total)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Payment info */}
+            {(order.paymentReference ||
+              order.paymentMethod ||
+              order.paymentAccount ||
+              order.reviewNote) && (
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 text-xs space-y-1">
+                <p className="font-bold text-on-surface">{t("Payment details")}</p>
+                {order.paymentReference && (
+                  <p className="text-on-surface-muted">
+                    {t("Reference")}:{" "}
+                    <span className="font-mono font-semibold text-on-surface">
+                      {order.paymentReference}
+                    </span>
+                  </p>
+                )}
+                {(order.paymentMethod || order.paymentAccount) && (
+                  <p className="text-on-surface-muted">
+                    {[order.paymentMethod, order.paymentAccount]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+                {order.reviewNote && (
+                  <p className="text-on-surface-muted">
+                    {t("Review note")}: {order.reviewNote}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Cancel reason */}
+            {order.cancelReason && (
+              <p className="text-xs text-rose-600 font-medium">
+                {t("Cancellation reason")}: {order.cancelReason}
+              </p>
+            )}
+
+            {/* Status history */}
+            {order.statusHistory && order.statusHistory.length > 0 && (
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
+                  {t("Status history")}
+                </h3>
+                <ol className="space-y-2">
+                  {order.statusHistory.map((event, index) => (
+                    <li
+                      key={`${event.status}-${event.at}-${index}`}
+                      className="flex items-start gap-2.5 text-xs"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-on-surface-faint mt-0.5 shrink-0" />
+                      <div>
+                        <p className="font-semibold text-on-surface">
+                          {t(STATUS_LABELS[event.status] ?? event.status)}
+                          <span className="ml-2 font-normal text-on-surface-faint">
+                            {formatDateTime(event.at)}
+                          </span>
+                        </p>
+                        {event.note && (
+                          <p className="text-on-surface-muted">{event.note}</p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {/* Cancel panel */}
+            {showCancel && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3.5 space-y-2.5">
+                <label
+                  htmlFor="cancel-reason"
+                  className="block text-xs font-bold text-on-surface"
+                >
+                  {t("Reason for cancelling")}
+                </label>
+                <textarea
+                  id="cancel-reason"
+                  rows={2}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder={t("e.g. Customer requested cancellation")}
+                  className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShowCancel(false);
+                      setCancelReason("");
+                    }}
+                    disabled={cancelMutation.isPending}
+                  >
+                    {t("Keep order")}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    loading={cancelMutation.isPending}
+                    onClick={() =>
+                      cancelMutation.mutate({
+                        id: order.id,
+                        reason: cancelReason.trim() || undefined,
+                      })
+                    }
+                  >
+                    {t("Confirm cancel")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            {(actions.length > 0 || canCancel) && (
+              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-outline-variant/40">
+                {canCancel && !showCancel && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowCancel(true)}
+                    icon={<XCircle className="w-4 h-4" />}
+                  >
+                    {t("Cancel Order")}
+                  </Button>
+                )}
+                {actions.map((action) => (
+                  <Button
+                    key={action.status}
+                    variant={action.primary ? "primary" : "secondary"}
+                    size="sm"
+                    loading={
+                      statusMutation.isPending &&
+                      statusMutation.variables?.status === action.status
+                    }
+                    disabled={statusMutation.isPending}
+                    onClick={() =>
+                      statusMutation.mutate({
+                        id: order.id,
+                        status: action.status,
+                      })
+                    }
+                  >
+                    {t(action.label)}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
   );
 }

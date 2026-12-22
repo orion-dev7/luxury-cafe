@@ -1,294 +1,1153 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api/admin";
-import { RestaurantSettings } from "@/types";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Banknote,
+  Building2,
+  Clock,
+  Image as ImageIcon,
+  Plus,
+  Save,
+  Settings as SettingsIcon,
+  Store,
+  Trash2,
+  Truck,
+  Upload,
+} from "lucide-react";
+
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { GeneralSettings } from "@/components/admin/settings/GeneralSettings";
-import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
-import { OperatingHoursSettings } from "@/components/admin/settings/OperatingHoursSettings";
-import { SocialLinksSettings } from "@/components/admin/settings/SocialLinksSettings";
-import { TaxPaymentSettings } from "@/components/admin/settings/TaxPaymentSettings";
-import { QRCodeSettings } from "@/components/admin/settings/QRCodeSettings";
-import { MenuUrlSettings } from "@/components/admin/settings/MenuUrlSettings";
-import { AccountSettings } from "@/components/admin/settings/AccountSettings";
-import { OrganizationSettings } from "@/components/admin/settings/OrganizationSettings";
-import { PrintProfilesSettings } from "@/components/admin/settings/PrintProfilesSettings";
+import { adminApi, type SettingsInput } from "@/lib/api/admin";
+import type {
+  DeliveryZone,
+  OpeningHour,
+  PaymentAccount,
+  PaymentProvider,
+  RestaurantSettings,
+  SocialLink,
+} from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import ErrorState from "@/components/shared/ErrorState";
+import EmptyState from "@/components/shared/EmptyState";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
 
-type Tab =
-  | "GENERAL"
-  | "BRANDING"
-  | "HOURS"
-  | "SOCIAL"
-  | "TAX"
-  | "QR"
-  | "PRINT"
-  | "MENU_URL"
-  | "ACCOUNT"
-  | "ORGANIZATION";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "GENERAL", label: "General" },
-  { id: "BRANDING", label: "Branding" },
-  { id: "HOURS", label: "Operating Hours" },
-  { id: "SOCIAL", label: "Social Links" },
-  { id: "TAX", label: "Tax & Payments" },
-  { id: "QR", label: "QR Codes" },
-  { id: "PRINT", label: "Print Profiles" },
-  { id: "MENU_URL", label: "Menu URL" },
-  { id: "ORGANIZATION", label: "Organization" },
-  { id: "ACCOUNT", label: "Account" },
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 
+const PROVIDERS: Array<{ value: PaymentProvider; label: string }> = [
+  { value: "TELEBIRR", label: "Telebirr" },
+  { value: "CBE", label: "CBE" },
+  { value: "OTHER", label: "Other" },
+];
+
+interface SettingsFormState {
+  name: string;
+  nameAm: string;
+  description: string;
+  address: string;
+  phone: string;
+  email: string;
+  websiteUrl: string;
+  operatingHours: string;
+  taxRate: string;
+  isOpen: boolean;
+  isAcceptingOrders: boolean;
+  primaryColor: string;
+  secondaryColor: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  openingHours: OpeningHour[];
+  paymentAccounts: PaymentAccount[];
+  deliveryEnabled: boolean;
+  deliveryHours: string;
+  telegramGroupId: string;
+  deliveryZones: DeliveryZone[];
+}
+
+function buildDays(hours?: OpeningHour[]): OpeningHour[] {
+  return DAY_NAMES.map((_, dayOfWeek) => {
+    const existing = hours?.find((h) => h.dayOfWeek === dayOfWeek);
+    return {
+      dayOfWeek,
+      openTime: existing?.openTime ?? "09:00",
+      closeTime: existing?.closeTime ?? "22:00",
+      isClosed: existing?.isClosed ?? false,
+    };
+  });
+}
+
+function buildForm(data: RestaurantSettings): SettingsFormState {
+  const socialLink = (platform: string) =>
+    data.socialLinks?.find((link) => link.platform === platform)?.url ?? "";
+
+  return {
+    name: data.name ?? "",
+    nameAm: data.nameAm ?? "",
+    description: data.description ?? "",
+    address: data.address ?? "",
+    phone: data.phone ?? "",
+    email: data.email ?? "",
+    websiteUrl: data.websiteUrl ?? socialLink("website"),
+    operatingHours: data.operatingHours ?? "",
+    taxRate: String(data.taxRate ?? 15),
+    isOpen: data.isOpen ?? true,
+    isAcceptingOrders: data.isAcceptingOrders ?? true,
+    primaryColor: data.settings?.primaryColor || "#1E3A8A",
+    secondaryColor: data.settings?.secondaryColor || "#3B82F6",
+    facebookUrl: data.facebookUrl ?? socialLink("facebook"),
+    instagramUrl: data.instagramUrl ?? socialLink("instagram"),
+    openingHours: buildDays(data.openingHours),
+    paymentAccounts: (data.paymentAccounts ?? []).map((account) => ({
+      ...account,
+      instructions: account.instructions ?? "",
+    })),
+    deliveryEnabled: Boolean(data.deliveryEnabled),
+    deliveryHours: data.deliveryHours ?? "",
+    telegramGroupId: data.telegramGroupId ?? "",
+    deliveryZones: (data.deliveryZones ?? []).map((zone) => ({ ...zone })),
+  };
+}
+
 export default function AdminSettingsPage() {
-  const queryClient = useQueryClient();
-  const { selectedBranch } = useBranch();
+  const { selectedBranch, branches, setSelectedBranch, refreshBranches } =
+    useBranch();
   const { t } = useLanguage();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<Tab>("GENERAL");
-  const [formOverrides, setFormOverrides] = useState<Partial<RestaurantSettings>>({});
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [isUploadingBanner, setIsUploadingBanner] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: settings, isLoading } = useQuery({
-    queryKey: ["adminSettings"],
-    queryFn: adminApi.getSettings,
+  const [form, setForm] = useState<SettingsFormState | null>(null);
+  const [status, setStatus] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const branchId = selectedBranch?.id;
+
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["adminSettings", branchId],
+    queryFn: () => adminApi.getSettings(),
+    enabled: Boolean(branchId),
   });
 
-  // Deeply merge fetched settings with local form overrides
-  const form: Partial<RestaurantSettings> = {
-    ...settings,
-    ...formOverrides,
-    settings: {
-      logoUrl: settings?.settings?.logoUrl ?? "",
-      primaryColor: settings?.settings?.primaryColor ?? "#1E3A8A",
-      secondaryColor: settings?.settings?.secondaryColor ?? "#3B82F6",
-      ...settings?.settings,
-      ...formOverrides.settings,
-    },
-    openingHours: formOverrides.openingHours ?? settings?.openingHours,
-    socialLinks: formOverrides.socialLinks ?? settings?.socialLinks,
+  useEffect(() => {
+    if (data) {
+      // Sync the form from server data whenever it changes (branch switch or
+      // after a successful save/refetch).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setForm(buildForm(data));
+    }
+  }, [data]);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
+    queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["adminBranches"] });
+    void refreshBranches();
   };
 
-  const updateMutation = useMutation({
-    mutationFn: adminApi.updateSettings,
+  const update = <K extends keyof SettingsFormState>(
+    key: K,
+    value: SettingsFormState[K],
+  ) => {
+    setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setStatus(null);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      if (!form) throw new Error(t("No settings loaded."));
+      const socialLinks: SocialLink[] = [];
+      if (form.facebookUrl.trim()) {
+        socialLinks.push({
+          platform: "facebook",
+          url: form.facebookUrl.trim(),
+          isActive: true,
+        });
+      }
+      if (form.instagramUrl.trim()) {
+        socialLinks.push({
+          platform: "instagram",
+          url: form.instagramUrl.trim(),
+          isActive: true,
+        });
+      }
+
+      const payload: SettingsInput = {
+        name: form.name.trim(),
+        nameAm: form.nameAm.trim() || undefined,
+        description: form.description.trim() || undefined,
+        address: form.address.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        operatingHours: form.operatingHours.trim() || undefined,
+        taxRate: Number(form.taxRate) || 15,
+        isOpen: form.isOpen,
+        isAcceptingOrders: form.isAcceptingOrders,
+        ...(form.email.trim() ? { email: form.email.trim() } : {}),
+        ...(form.websiteUrl.trim()
+          ? { websiteUrl: form.websiteUrl.trim() }
+          : {}),
+        settings: {
+          primaryColor: form.primaryColor,
+          secondaryColor: form.secondaryColor,
+        },
+        openingHours: form.openingHours,
+        socialLinks,
+        paymentAccounts: form.paymentAccounts
+          .filter((a) => a.accountName.trim() && a.accountNumber.trim())
+          .map((a) => ({
+            provider: a.provider,
+            accountName: a.accountName.trim(),
+            accountNumber: a.accountNumber.trim(),
+            isDefault: Boolean(a.isDefault),
+            instructions: a.instructions?.trim() || undefined,
+          })),
+        deliveryEnabled: form.deliveryEnabled,
+        deliveryHours: form.deliveryHours.trim() || undefined,
+        telegramGroupId: form.telegramGroupId.trim() || undefined,
+        deliveryZones: form.deliveryZones
+          .filter((z) => z.name.trim())
+          .map((z) => ({
+            name: z.name.trim(),
+            fee: Number(z.fee) || 0,
+            minOrder: Number(z.minOrder) || 0,
+            isActive: z.isActive,
+          })),
+      };
+      return adminApi.updateSettings(payload);
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
-      setFormOverrides({});
-      setStatusMessage({ type: "success", text: "Settings saved successfully!" });
-      setTimeout(() => setStatusMessage(null), 4000);
+      invalidate();
+      setStatus({ type: "success", text: t("Settings saved.") });
+      toast({ title: t("Settings saved"), type: "success" });
     },
     onError: (err: Error) => {
-      setStatusMessage({ type: "error", text: err.message || "Failed to update settings." });
+      setStatus({
+        type: "error",
+        text: `${t("Could not save settings")}: ${err.message}`,
+      });
     },
   });
 
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadLogoMutation = useMutation({
+    mutationFn: (file: File) => adminApi.uploadLogo(file),
+    onSuccess: () => {
+      invalidate();
+      toast({ title: t("Logo updated"), type: "success" });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not upload logo"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
 
-    try {
-      setIsUploadingLogo(true);
-      setStatusMessage(null);
-      const formData = new FormData();
-      formData.append("logo", file);
-      await adminApi.uploadLogo(formData);
-      queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
-      setStatusMessage({ type: "success", text: "Logo updated successfully!" });
-    } catch {
-      setStatusMessage({ type: "error", text: "Failed to upload logo image." });
-    } finally {
-      setIsUploadingLogo(false);
+  const deleteLogoMutation = useMutation({
+    mutationFn: () => adminApi.deleteLogo(),
+    onSuccess: () => {
+      invalidate();
+      toast({ title: t("Logo removed"), type: "success" });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not remove logo"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const uploadBannerMutation = useMutation({
+    mutationFn: (file: File) => adminApi.uploadBanner(file),
+    onSuccess: () => {
+      invalidate();
+      toast({ title: t("Banner updated"), type: "success" });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not upload banner"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const deleteBannerMutation = useMutation({
+    mutationFn: () => adminApi.deleteBanner(),
+    onSuccess: () => {
+      invalidate();
+      toast({ title: t("Banner removed"), type: "success" });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not remove banner"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const imageBusy =
+    uploadLogoMutation.isPending ||
+    deleteLogoMutation.isPending ||
+    uploadBannerMutation.isPending ||
+    deleteBannerMutation.isPending;
+
+  const logoUrl = data?.settings?.logoUrl ?? null;
+  const bannerUrl = data?.bannerUrl ?? data?.settings?.bannerUrl ?? null;
+
+  /* ─── Payment account helpers ─────────────────────────────────────── */
+
+  const addAccount = () => {
+    if (!form) return;
+    update("paymentAccounts", [
+      ...form.paymentAccounts,
+      {
+        provider: "TELEBIRR",
+        accountName: "",
+        accountNumber: "",
+        isDefault: form.paymentAccounts.length === 0,
+        instructions: "",
+      },
+    ]);
+  };
+
+  const updateAccount = (index: number, patch: Partial<PaymentAccount>) => {
+    if (!form) return;
+    update(
+      "paymentAccounts",
+      form.paymentAccounts.map((account, i) =>
+        i === index ? { ...account, ...patch } : account,
+      ),
+    );
+  };
+
+  const setDefaultAccount = (index: number) => {
+    if (!form) return;
+    update(
+      "paymentAccounts",
+      form.paymentAccounts.map((account, i) => ({
+        ...account,
+        isDefault: i === index,
+      })),
+    );
+  };
+
+  const removeAccount = (index: number) => {
+    if (!form) return;
+    const next = form.paymentAccounts.filter((_, i) => i !== index);
+    if (next.length > 0 && !next.some((a) => a.isDefault)) {
+      next[0] = { ...next[0], isDefault: true };
     }
+    update("paymentAccounts", next);
   };
 
-  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  /* ─── Delivery zones helpers ──────────────────────────────────────── */
 
-    try {
-      setIsUploadingBanner(true);
-      setStatusMessage(null);
-      const formData = new FormData();
-      formData.append("banner", file);
-      await adminApi.uploadBanner(formData);
-      queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
-      setStatusMessage({ type: "success", text: "Banner updated successfully!" });
-    } catch {
-      setStatusMessage({ type: "error", text: "Failed to upload banner image." });
-    } finally {
-      setIsUploadingBanner(false);
-    }
+  const addZone = () => {
+    if (!form) return;
+    update("deliveryZones", [
+      ...form.deliveryZones,
+      { name: "", fee: 0, minOrder: 0, isActive: true },
+    ]);
   };
 
-  const applyPatch = (patch: Partial<RestaurantSettings>) => {
-    setFormOverrides((prev) => ({ ...prev, ...patch }));
+  const updateZone = (index: number, patch: Partial<DeliveryZone>) => {
+    if (!form) return;
+    update(
+      "deliveryZones",
+      form.deliveryZones.map((zone, i) =>
+        i === index ? { ...zone, ...patch } : zone,
+      ),
+    );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMessage(null);
-    updateMutation.mutate(form);
+  const removeZone = (index: number) => {
+    if (!form) return;
+    update(
+      "deliveryZones",
+      form.deliveryZones.filter((_, i) => i !== index),
+    );
   };
 
-  if (isLoading) {
+  /* ─── Opening hours helpers ───────────────────────────────────────── */
+
+  const updateDay = (dayOfWeek: number, patch: Partial<OpeningHour>) => {
+    if (!form) return;
+    update(
+      "openingHours",
+      form.openingHours.map((day) =>
+        day.dayOfWeek === dayOfWeek ? { ...day, ...patch } : day,
+      ),
+    );
+  };
+
+  /* ─── No branch selected ──────────────────────────────────────────── */
+
+  if (!branchId) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <LoadingSpinner size="md" label={t("Loading settings…")} />
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+            {t("Settings")}
+          </h1>
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {t("Branch profile, branding, payment accounts and delivery.")}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
+          <EmptyState
+            icon={<SettingsIcon className="w-7 h-7" />}
+            title={t("Select a branch to edit its settings")}
+            description={t(
+              "Settings are stored per branch. Pick one below or use the branch switcher.",
+            )}
+            className="pb-4"
+          />
+          {branches.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-2 px-5 pb-8">
+              {branches.map((branch) => (
+                <button
+                  key={branch.id}
+                  type="button"
+                  onClick={() => setSelectedBranch(branch.id)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:border-primary/40 hover:bg-surface-container transition-colors"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-primary" />
+                  {branch.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
 
+  if (isLoading || (!form && !isError)) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <LoadingSpinner size="lg" label={t("Loading settings…")} />
+      </div>
+    );
+  }
+
+  if (isError || !form) {
+    return (
+      <ErrorState
+        title={t("Failed to load settings")}
+        onRetry={() => refetch()}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-xl font-bold text-on-surface">{t("Settings")}</h1>
-        <p className="text-xs text-on-surface-muted mt-1">
-          {t("Manage branch identity, branding, hours, and more.")}
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+            {t("Settings")}
+          </h1>
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {selectedBranch?.name} ·{" "}
+            {t("Branch profile, branding, payment accounts and delivery.")}
+          </p>
+        </div>
+        <Button
+          onClick={() => saveMutation.mutate()}
+          loading={saveMutation.isPending}
+          disabled={saveMutation.isPending || !form.name.trim()}
+          icon={<Save className="w-4 h-4" />}
+        >
+          {t("Save Settings")}
+        </Button>
       </div>
 
-      <div className="flex items-center space-x-1 border-b border-outline-variant/50 overflow-x-auto">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2.5 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-              activeTab === tab.id
-                ? "border-primary text-on-surface"
-                : "border-transparent text-on-surface-muted hover:text-on-surface-muted"
-            }`}
-          >
-            {t(tab.label)}
-          </button>
-        ))}
-      </div>
-
-      {statusMessage && (
+      {status && (
         <div
-          className={`p-3 rounded-lg text-xs font-medium border ${
-            statusMessage.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
+          className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
+            status.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-rose-200 bg-rose-50 text-rose-700"
           }`}
         >
-          {t(statusMessage.text)}
+          {status.text}
         </div>
       )}
 
-      {activeTab === "GENERAL" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <GeneralSettings form={form} onChange={applyPatch} />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="General"
-            t={t}
-          />
-        </form>
-      )}
+      {/* ─── Basic info ─────────────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <Store className="w-4 h-4 text-on-surface-faint" />
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Basic Information")}
+          </h2>
+        </div>
+        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="set-name" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Branch name")} *
+            </label>
+            <input
+              id="set-name"
+              value={form.name}
+              onChange={(e) => update("name", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-name-am" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Amharic name")}
+            </label>
+            <input
+              id="set-name-am"
+              value={form.nameAm}
+              onChange={(e) => update("nameAm", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="set-desc" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Description")}
+            </label>
+            <textarea
+              id="set-desc"
+              rows={2}
+              value={form.description}
+              onChange={(e) => update("description", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-address" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Address")}
+            </label>
+            <input
+              id="set-address"
+              value={form.address}
+              onChange={(e) => update("address", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-phone" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Phone")}
+            </label>
+            <input
+              id="set-phone"
+              value={form.phone}
+              onChange={(e) => update("phone", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-email" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Email")}
+            </label>
+            <input
+              id="set-email"
+              type="email"
+              value={form.email}
+              onChange={(e) => update("email", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-website" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Website URL")}
+            </label>
+            <input
+              id="set-website"
+              type="url"
+              value={form.websiteUrl}
+              onChange={(e) => update("websiteUrl", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-hours" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Operating hours (display text)")}
+            </label>
+            <input
+              id="set-hours"
+              value={form.operatingHours}
+              onChange={(e) => update("operatingHours", e.target.value)}
+              placeholder={t("e.g. Mon–Sun · 7:00 – 22:00")}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-tax" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("VAT rate (%)")}
+            </label>
+            <input
+              id="set-tax"
+              type="number"
+              min={0}
+              max={100}
+              value={form.taxRate}
+              onChange={(e) => update("taxRate", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-5 sm:col-span-2">
+            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+              <input
+                type="checkbox"
+                checked={form.isOpen}
+                onChange={(e) => update("isOpen", e.target.checked)}
+                className="rounded border-outline-variant"
+              />
+              {t("Branch is open")}
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+              <input
+                type="checkbox"
+                checked={form.isAcceptingOrders}
+                onChange={(e) => update("isAcceptingOrders", e.target.checked)}
+                className="rounded border-outline-variant"
+              />
+              {t("Accepting new orders")}
+            </label>
+          </div>
+        </div>
+      </section>
 
-      {activeTab === "BRANDING" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <BrandingSettings
-            form={form}
-            onChange={applyPatch}
-            isUploadingLogo={isUploadingLogo}
-            isUploadingBanner={isUploadingBanner}
-            onLogoUpload={handleLogoUpload}
-            onBannerUpload={handleBannerUpload}
-          />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="Branding"
-            t={t}
-          />
-        </form>
-      )}
+      {/* ─── Branding ──────────────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <ImageIcon className="w-4 h-4 text-on-surface-faint" />
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Branding")}
+          </h2>
+        </div>
+        <div className="p-5 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="set-primary" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Primary color")}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="set-primary"
+                  type="color"
+                  value={form.primaryColor}
+                  onChange={(e) => update("primaryColor", e.target.value)}
+                  className="h-9 w-12 rounded-lg border border-outline-variant/60 bg-surface-container-lowest cursor-pointer"
+                />
+                <input
+                  value={form.primaryColor}
+                  onChange={(e) => update("primaryColor", e.target.value)}
+                  className="flex-1 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm font-mono text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="set-secondary" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Secondary color")}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="set-secondary"
+                  type="color"
+                  value={form.secondaryColor}
+                  onChange={(e) => update("secondaryColor", e.target.value)}
+                  className="h-9 w-12 rounded-lg border border-outline-variant/60 bg-surface-container-lowest cursor-pointer"
+                />
+                <input
+                  value={form.secondaryColor}
+                  onChange={(e) => update("secondaryColor", e.target.value)}
+                  className="flex-1 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm font-mono text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
 
-      {activeTab === "HOURS" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <OperatingHoursSettings
-            hours={form.openingHours}
-            onChange={(hours) => applyPatch({ openingHours: hours })}
-          />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="Operating Hours"
-            t={t}
-          />
-        </form>
-      )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Logo */}
+            <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-on-surface">{t("Logo")}</p>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Upload className="w-3.5 h-3.5" />}
+                    disabled={imageBusy}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {logoUrl ? t("Replace") : t("Upload")}
+                  </Button>
+                  {logoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      disabled={imageBusy}
+                      onClick={() => deleteLogoMutation.mutate()}
+                      className="text-rose-600"
+                    >
+                      {t("Remove")}
+                    </Button>
+                  )}
+                </div>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) uploadLogoMutation.mutate(file);
+                  }}
+                />
+              </div>
+              <div className="w-24 h-24 rounded-xl bg-surface-container border border-outline-variant/40 flex items-center justify-center overflow-hidden">
+                {logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoUrl} alt={t("Logo")} className="w-full h-full object-contain" />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-on-surface-faint" />
+                )}
+              </div>
+            </div>
 
-      {activeTab === "SOCIAL" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <SocialLinksSettings form={form} onChange={applyPatch} />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="Social Links"
-            t={t}
-          />
-        </form>
-      )}
+            {/* Banner */}
+            <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-on-surface">{t("Banner")}</p>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Upload className="w-3.5 h-3.5" />}
+                    disabled={imageBusy}
+                    onClick={() => bannerInputRef.current?.click()}
+                  >
+                    {bannerUrl ? t("Replace") : t("Upload")}
+                  </Button>
+                  {bannerUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      disabled={imageBusy}
+                      onClick={() => deleteBannerMutation.mutate()}
+                      className="text-rose-600"
+                    >
+                      {t("Remove")}
+                    </Button>
+                  )}
+                </div>
+                <input
+                  ref={bannerInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) uploadBannerMutation.mutate(file);
+                  }}
+                />
+              </div>
+              <div className="w-full aspect-[16/6] rounded-xl bg-surface-container border border-outline-variant/40 flex items-center justify-center overflow-hidden">
+                {bannerUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={bannerUrl} alt={t("Banner")} className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-on-surface-faint" />
+                )}
+              </div>
+            </div>
+          </div>
 
-      {activeTab === "TAX" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <TaxPaymentSettings form={form} onChange={applyPatch} />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="Tax & Payments"
-            t={t}
-          />
-        </form>
-      )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="set-facebook" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Facebook URL")}
+              </label>
+              <input
+                id="set-facebook"
+                type="url"
+                value={form.facebookUrl}
+                onChange={(e) => update("facebookUrl", e.target.value)}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-instagram" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Instagram URL")}
+              </label>
+              <input
+                id="set-instagram"
+                type="url"
+                value={form.instagramUrl}
+                onChange={(e) => update("instagramUrl", e.target.value)}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
 
-      {activeTab === "QR" && <QRCodeSettings branchId={selectedBranch?.id} />}
+      {/* ─── Opening hours ─────────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <Clock className="w-4 h-4 text-on-surface-faint" />
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Weekly Opening Hours")}
+          </h2>
+        </div>
+        <div className="p-5 space-y-2">
+          {form.openingHours.map((day) => (
+            <div
+              key={day.dayOfWeek}
+              className="grid grid-cols-1 sm:grid-cols-[140px_1fr_1fr_auto] items-center gap-2 rounded-xl border border-outline-variant/40 px-3 py-2"
+            >
+              <span className="text-xs font-semibold text-on-surface">
+                {t(DAY_NAMES[day.dayOfWeek] ?? String(day.dayOfWeek))}
+              </span>
+              <input
+                type="time"
+                aria-label={`${DAY_NAMES[day.dayOfWeek]} open time`}
+                value={day.openTime ?? "09:00"}
+                disabled={day.isClosed}
+                onChange={(e) =>
+                  updateDay(day.dayOfWeek, { openTime: e.target.value })
+                }
+                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
+              />
+              <input
+                type="time"
+                aria-label={`${DAY_NAMES[day.dayOfWeek]} close time`}
+                value={day.closeTime ?? "22:00"}
+                disabled={day.isClosed}
+                onChange={(e) =>
+                  updateDay(day.dayOfWeek, { closeTime: e.target.value })
+                }
+                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
+              />
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={day.isClosed}
+                  onChange={(e) =>
+                    updateDay(day.dayOfWeek, { isClosed: e.target.checked })
+                  }
+                  className="rounded border-outline-variant"
+                />
+                {t("Closed")}
+              </label>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      {activeTab === "PRINT" && (
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          <PrintProfilesSettings form={form} onChange={applyPatch} />
-          <SaveBar
-            isPending={updateMutation.isPending}
-            tabLabel="Print Profiles"
-            t={t}
-          />
-        </form>
-      )}
+      {/* ─── Payment accounts ──────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2">
+            <Banknote className="w-4 h-4 text-on-surface-faint" />
+            <div>
+              <h2 className="text-sm font-bold text-on-surface">
+                {t("Receiving Accounts")}
+              </h2>
+              <p className="text-[11px] text-on-surface-muted mt-0.5">
+                {t("Shown to customers on the payment step for direct transfers.")}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={<Plus className="w-3.5 h-3.5" />}
+            onClick={addAccount}
+          >
+            {t("Add account")}
+          </Button>
+        </div>
 
-      {activeTab === "MENU_URL" && (
-        <MenuUrlSettings branchId={selectedBranch?.id} />
-      )}
+        <div className="p-5 space-y-3">
+          {form.paymentAccounts.length === 0 ? (
+            <p className="text-xs text-on-surface-faint">
+              {t(
+                "No receiving accounts configured yet. Add Telebirr, CBE or another wallet so customers know where to send payment.",
+              )}
+            </p>
+          ) : (
+            form.paymentAccounts.map((account, index) => (
+              <div
+                key={index}
+                className="rounded-xl border border-outline-variant/50 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-on-surface">
+                    {t("Account")} {index + 1}
+                    {account.isDefault && (
+                      <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary-container text-primary">
+                        {t("Default")}
+                      </span>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removeAccount(index)}
+                    className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                    aria-label={t("Remove account")}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
 
-      {activeTab === "ORGANIZATION" && <OrganizationSettings />}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
+                      {t("Provider")}
+                    </label>
+                    <select
+                      value={account.provider}
+                      onChange={(e) =>
+                        updateAccount(index, {
+                          provider: e.target.value as PaymentProvider,
+                        })
+                      }
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    >
+                      {PROVIDERS.map((provider) => (
+                        <option key={provider.value} value={provider.value}>
+                          {provider.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
+                      {t("Account name")}
+                    </label>
+                    <input
+                      value={account.accountName}
+                      onChange={(e) =>
+                        updateAccount(index, { accountName: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
+                      {t("Account number")}
+                    </label>
+                    <input
+                      value={account.accountNumber}
+                      onChange={(e) =>
+                        updateAccount(index, { accountNumber: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
 
-      {activeTab === "ACCOUNT" && <AccountSettings />}
-    </div>
-  );
-}
+                <div>
+                  <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
+                    {t("Instructions for customers")}
+                  </label>
+                  <input
+                    value={account.instructions ?? ""}
+                    onChange={(e) =>
+                      updateAccount(index, { instructions: e.target.value })
+                    }
+                    placeholder={t(
+                      "e.g. Send the exact total and enter the transaction reference",
+                    )}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
 
-function SaveBar({
-  isPending,
-  tabLabel,
-  t,
-}: {
-  isPending: boolean;
-  tabLabel: string;
-  t: (key: string) => string;
-}) {
-  return (
-    <div className="flex justify-end">
-      <button
-        type="submit"
-        disabled={isPending}
-        className="px-5 py-2.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary disabled:opacity-50 transition-colors cursor-pointer"
-      >
-        {isPending
-          ? `${t("Saving")} ${tabLabel}...`
-          : `${t("Save")} ${tabLabel}`}
-      </button>
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-on-surface">
+                  <input
+                    type="radio"
+                    name="default-payment-account"
+                    checked={Boolean(account.isDefault)}
+                    onChange={() => setDefaultAccount(index)}
+                    className="border-outline-variant"
+                  />
+                  {t("Use as default account")}
+                </label>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* ─── Delivery ──────────────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <Truck className="w-4 h-4 text-on-surface-faint" />
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Delivery & Notifications")}
+          </h2>
+        </div>
+        <div className="p-5 space-y-4">
+          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+            <input
+              type="checkbox"
+              checked={form.deliveryEnabled}
+              onChange={(e) => update("deliveryEnabled", e.target.checked)}
+              className="rounded border-outline-variant"
+            />
+            {t("Enable delivery for this branch")}
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="set-delivery-hours" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Delivery hours")}
+              </label>
+              <input
+                id="set-delivery-hours"
+                value={form.deliveryHours}
+                onChange={(e) => update("deliveryHours", e.target.value)}
+                placeholder={t("e.g. 11:00 – 21:30")}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-telegram" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Telegram group ID")}
+              </label>
+              <input
+                id="set-telegram"
+                value={form.telegramGroupId}
+                onChange={(e) => update("telegramGroupId", e.target.value)}
+                placeholder={t("e.g. -1001234567890")}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+              <p className="text-[10px] text-on-surface-faint mt-1">
+                {t("New paid orders are announced in this branch's Telegram group.")}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-on-surface">
+                {t("Delivery zones")}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<Plus className="w-3.5 h-3.5" />}
+                onClick={addZone}
+              >
+                {t("Add zone")}
+              </Button>
+            </div>
+
+            {form.deliveryZones.length === 0 ? (
+              <p className="text-xs text-on-surface-faint">
+                {t("No delivery zones yet. Add a zone with its fee and minimum order.")}
+              </p>
+            ) : (
+              form.deliveryZones.map((zone, index) => (
+                <div
+                  key={index}
+                  className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] items-center gap-2 rounded-xl border border-outline-variant/50 p-3"
+                >
+                  <input
+                    value={zone.name}
+                    onChange={(e) =>
+                      updateZone(index, { name: e.target.value })
+                    }
+                    placeholder={t("Zone name")}
+                    aria-label={t("Zone name")}
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={zone.fee}
+                    onChange={(e) =>
+                      updateZone(index, { fee: Number(e.target.value) })
+                    }
+                    placeholder={t("Fee")}
+                    aria-label={t("Delivery fee")}
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={zone.minOrder}
+                    onChange={(e) =>
+                      updateZone(index, { minOrder: Number(e.target.value) })
+                    }
+                    placeholder={t("Min order")}
+                    aria-label={t("Minimum order")}
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={zone.isActive}
+                      onChange={(e) =>
+                        updateZone(index, { isActive: e.target.checked })
+                      }
+                      className="rounded border-outline-variant"
+                    />
+                    {t("Active")}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => removeZone(index)}
+                    className="p-1.5 justify-self-end rounded-lg text-rose-600 hover:bg-rose-50"
+                    aria-label={t("Remove zone")}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="flex justify-end pb-4">
+        <Button
+          onClick={() => saveMutation.mutate()}
+          loading={saveMutation.isPending}
+          disabled={saveMutation.isPending || !form.name.trim()}
+          icon={<Save className="w-4 h-4" />}
+        >
+          {t("Save Settings")}
+        </Button>
+      </div>
     </div>
   );
 }

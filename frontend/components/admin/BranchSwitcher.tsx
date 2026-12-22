@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, ChevronDown, CheckCircle2, Layers } from "lucide-react";
 import { useBranch } from "@/contexts/BranchContext";
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api/admin";
-
-function formatCurrency(value: number) {
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB`;
-}
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface BranchSwitcherProps {
   /** Where to render the switcher. "sidebar" is desktop, "mobile" is the top bar. */
@@ -16,27 +11,23 @@ interface BranchSwitcherProps {
 }
 
 export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
-  const { branches, selectedBranch, setSelectedBranch, canSwitchBranch, showAllBranchesOption } = useBranch();
+  const {
+    branches,
+    selectedBranch,
+    setSelectedBranch,
+    canSwitchBranch,
+    showAllBranchesOption,
+  } = useBranch();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { data: branchStats } = useQuery({
-    queryKey: ["branchStats"],
-    queryFn: adminApi.getBranchStats,
-    refetchInterval: 60000,
-  });
-
-  const revenueById = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const b of branchStats?.branches ?? []) {
-      map.set(b.id, b.revenue);
-    }
-    return map;
-  }, [branchStats]);
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
         setOpen(false);
       }
     };
@@ -58,14 +49,14 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
     return (
       <div className="flex items-center gap-2 px-3 py-2 bg-surface-container border border-outline-variant rounded-xl text-xs font-semibold text-on-surface">
         <Building2 className="w-4 h-4 text-on-surface-faint" />
-        <span className="truncate">{selectedBranch?.name || "Branch"}</span>
+        <span className="truncate">
+          {selectedBranch?.name || t("Branch")}
+        </span>
       </div>
     );
   }
 
-  const currentLabel = selectedBranch?.name || "All Branches";
-  const currentRevenue = selectedBranch ? (revenueById.get(selectedBranch.id) ?? null) : null;
-  const totalRevenue = branchStats?.today?.revenue ?? null;
+  const currentLabel = selectedBranch?.name || t("All Branches");
 
   return (
     <div ref={containerRef} className="relative">
@@ -86,12 +77,11 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
           <Layers className="w-4 h-4 text-on-surface-faint shrink-0" />
         )}
         <span className="truncate flex-1 text-left">{currentLabel}</span>
-        {currentRevenue !== null && (
-          <span className="text-[10px] font-bold text-success shrink-0">
-            {formatCurrency(currentRevenue)}
-          </span>
-        )}
-        <ChevronDown className={`w-3.5 h-3.5 text-on-surface-faint shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-on-surface-faint shrink-0 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
       </button>
 
       {open && (
@@ -101,15 +91,10 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
             variant === "mobile" ? "right-0" : "left-0"
           }`}
         >
-          <div className="px-4 py-3 border-b border-outline-variant/40 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-outline-variant/40">
             <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-              {showAllBranchesOption ? "Branches" : "Active Branch"}
+              {showAllBranchesOption ? t("Branches") : t("Active Branch")}
             </span>
-            {branchStats && (
-              <span className="text-[11px] font-bold text-on-surface-muted">
-                Today: {formatCurrency(totalRevenue ?? 0)}
-              </span>
-            )}
           </div>
 
           <div className="max-h-72 overflow-y-auto">
@@ -130,19 +115,33 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                   <Layers className="w-4 h-4" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-bold text-on-surface truncate">All Branches</span>
+                  <span className="block text-sm font-bold text-on-surface truncate">
+                    {t("All Branches")}
+                  </span>
                   <span className="block text-[11px] text-on-surface-faint">
-                    Consolidated {totalRevenue !== null ? `· ${formatCurrency(totalRevenue)}` : ""}
+                    {t("Consolidated view")}
                   </span>
                 </span>
-                {!selectedBranch && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
+                {!selectedBranch && (
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                )}
               </button>
             )}
 
-            <div className={`border-t border-outline-variant/40 ${showAllBranchesOption ? "" : ""}`}>
+            <div className="border-t border-outline-variant/40">
               {branches.map((branch) => {
-                const revenue = revenueById.get(branch.id) ?? null;
                 const isSelected = selectedBranch?.id === branch.id;
+                const statusColor =
+                  !branch.isActive
+                    ? "bg-outline-variant"
+                    : branch.isOpen
+                      ? "bg-success"
+                      : "bg-warning";
+                const statusLabel = !branch.isActive
+                  ? t("Inactive")
+                  : branch.isOpen
+                    ? t("Open")
+                    : t("Closed");
                 return (
                   <button
                     key={branch.id}
@@ -162,21 +161,21 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center gap-1.5">
-                        <span className="block text-sm font-bold text-on-surface truncate">{branch.name}</span>
+                        <span className="block text-sm font-bold text-on-surface truncate">
+                          {branch.name}
+                        </span>
                         <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            branch.isActive === false ? "bg-outline-variant" : "bg-success"
-                          }`}
-                          title={branch.isActive === false ? "inactive" : "active"}
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusColor}`}
+                          title={statusLabel}
                         />
                       </span>
                       <span className="block text-[11px] text-on-surface-faint truncate">
-                        {revenue !== null
-                          ? `${formatCurrency(revenue)} today`
-                          : branch.address || "Branch"}
+                        {branch.address || statusLabel}
                       </span>
                     </span>
-                    {isSelected && <CheckCircle2 className="w-4 h-4 text-success shrink-0" />}
+                    {isSelected && (
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+                    )}
                   </button>
                 );
               })}

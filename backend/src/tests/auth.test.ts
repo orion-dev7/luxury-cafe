@@ -1,31 +1,24 @@
 import request from 'supertest';
 import app from '../app';
 import { connect, closeDatabase, clearDatabase } from './setup';
-import User from '../models/User';
-import Organization from '../models/Organization';
+import User, { UserRole } from '../models/User';
 
 beforeAll(async () => await connect());
 afterEach(async () => await clearDatabase());
 afterAll(async () => await closeDatabase());
 
 describe('Authentication API', () => {
-  let mockAdmin: any;
-
   beforeEach(async () => {
-    // Create an org first (User requires organizationId)
-    const organization = await Organization.create({ name: 'Auth Test Org' });
-    mockAdmin = {
+    await User.create({
       name: 'Admin Test',
       email: 'admin@test.com',
       passwordHash: 'password123',
-      organizationId: organization._id,
-    };
-    // Seed user
-    const user = new User(mockAdmin);
-    await user.save();
+      role: UserRole.OWNER,
+      branchIds: [],
+    });
   });
 
-  it('should login successfully with correct credentials', async () => {
+  it('logs in with correct credentials', async () => {
     const res = await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin@test.com', password: 'password123' });
@@ -34,9 +27,11 @@ describe('Authentication API', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.token).toBeDefined();
     expect(res.body.data.admin.email).toBe('admin@test.com');
+    expect(res.body.data.admin.role).toBe('OWNER');
+    expect(Array.isArray(res.body.data.admin.branchIds)).toBe(true);
   });
 
-  it('should fail login with incorrect password', async () => {
+  it('fails login with incorrect password', async () => {
     const res = await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin@test.com', password: 'wrongpassword' });
@@ -45,15 +40,13 @@ describe('Authentication API', () => {
     expect(res.body.success).toBe(false);
   });
 
-  it('should get current user info with valid token', async () => {
-    // 1. Login to get token
+  it('returns the current user with a valid token', async () => {
     const loginRes = await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin@test.com', password: 'password123' });
-    
+
     const token = loginRes.body.data.token;
 
-    // 2. Fetch /me
     const meRes = await request(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${token}`);
@@ -62,10 +55,8 @@ describe('Authentication API', () => {
     expect(meRes.body.data.email).toBe('admin@test.com');
   });
 
-  it('should deny access without token', async () => {
-    const meRes = await request(app)
-      .get('/api/auth/me');
-
+  it('denies access without a token', async () => {
+    const meRes = await request(app).get('/api/auth/me');
     expect(meRes.statusCode).toEqual(401);
   });
 });

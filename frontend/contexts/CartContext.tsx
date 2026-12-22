@@ -34,20 +34,18 @@ interface CartContextType {
   branchId: string;
   setBranchId: (branch: string) => void;
   lastAddedItem: LastAddedItem | null;
-  draftOrderId: string | null;
-  trackingCode: string | null;
-  setDraftOrder: (orderId: string, trackingCode: string) => void;
-  clearDraftOrder: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const hydratedRef = useRef(false);
-  const [lastAddedItem, setLastAddedItem] = useState<LastAddedItem | null>(null);
-  const [draftOrderId, setDraftOrderId] = useState<string | null>(null);
-  const [trackingCode, setTrackingCode] = useState<string | null>(null);
+  const [lastAddedItem, setLastAddedItem] = useState<LastAddedItem | null>(
+    null,
+  );
 
   const [tableNumber, setTableNumberState] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -70,15 +68,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const urlBranch =
       searchParams.get("branchId") || searchParams.get("branch");
 
-    if (urlBranch && /^[0-9a-fA-F]{24}$/.test(urlBranch)) {
+    if (urlBranch && OBJECT_ID_REGEX.test(urlBranch)) {
       return urlBranch;
     }
 
     const stored = localStorage.getItem("digital_menu_branch");
-    return stored && /^[0-9a-fA-F]{24}$/.test(stored) ? stored : "";
+    return stored && OBJECT_ID_REGEX.test(stored) ? stored : "";
   });
 
-  // Hydrate from localStorage on client mount
+  // Hydrate cart from localStorage on client mount.
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -90,17 +88,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCart(JSON.parse(savedCart));
       }
     } catch {
-      // ignore
+      // ignore corrupt cache
     }
 
-    const savedOrderId = localStorage.getItem("draft_order_id");
-    const savedTrackingCode = localStorage.getItem("draft_tracking_code");
-    if (savedOrderId) setDraftOrderId(savedOrderId);
-    if (savedTrackingCode) setTrackingCode(savedTrackingCode);
     hydratedRef.current = true;
   }, []);
 
-  // Persist cart to localStorage whenever it changes
+  // Persist cart to localStorage whenever it changes.
   useEffect(() => {
     if (typeof window === "undefined" || !hydratedRef.current) return;
     localStorage.setItem("digital_menu_cart", JSON.stringify(cart));
@@ -138,25 +132,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const setDraftOrder = (orderId: string, code: string) => {
-    setDraftOrderId(orderId);
-    setTrackingCode(code);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("draft_order_id", orderId);
-      localStorage.setItem("draft_tracking_code", code);
-    }
-  };
-
-  const clearDraftOrder = () => {
-    setDraftOrderId(null);
-    setTrackingCode(null);
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("draft_order_id");
-      localStorage.removeItem("draft_tracking_code");
-      localStorage.removeItem("activeOrderId");
-    }
-  };
-
   const addToCart = (food: Food, quantity: number = 1) => {
     setCart((prevCart) => {
       const existing = prevCart.find((item) => item.food.id === food.id);
@@ -170,14 +145,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return [...prevCart, { food, quantity }];
     });
 
-    // Set item details for CartToast notification
+    // Set item details for the CartToast notification.
     setLastAddedItem({
       foodName: food.name,
       price: food.price,
       quantity,
     });
 
-    // Auto-dismiss toast state after 2.5 seconds
+    // Auto-dismiss toast state after 2.5 seconds.
     setTimeout(() => {
       setLastAddedItem(null);
     }, 2500);
@@ -229,10 +204,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         branchId,
         setBranchId,
         lastAddedItem,
-        draftOrderId,
-        trackingCode,
-        setDraftOrder,
-        clearDraftOrder,
       }}
     >
       {children}

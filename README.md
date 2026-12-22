@@ -1,323 +1,131 @@
-# Digital QR Menu Management System
-
-A reusable digital QR menu system designed for restaurants to replace traditional paper menus with an easy-to-manage digital menu.
-
-The system is developed as a reusable codebase. Each restaurant receives its own independently deployed instance with its own database, website, branding, admin account, and QR code. The same core codebase can be customized and deployed for different restaurants.
-
----
-
-## Project Overview
-
-### Purpose
-
-The system provides restaurants with a digital menu that customers can access by scanning a QR code.
-
-The product focuses exclusively on **digital menu display and menu management**. Customers do not place orders or make payments through the system.
-
-### Problem Solved
-
-The system helps restaurants avoid repeatedly printing menus when:
-
-* Food prices change
-* Items become temporarily unavailable
-* New dishes are introduced
-* Special offers are added
-* Menu information changes
-* Restaurant branding is updated
-
-Changes made by restaurant administrators are reflected on the restaurant's digital menu without requiring new printed menus.
-
----
-
-# MVP — Version 1
-
-## Customer Side
-
-Customers scan the restaurant's QR code and are taken directly to the restaurant's digital menu.
-
-### Features
-
-* Browse menu categories
-* View food images
-* View food names and descriptions
-* View prices
-* View item availability
-* View promotions
-* Search menu items
-* View dietary and allergen labels
-
-### Food Labels
-
-Food items can display labels such as:
-
-* Vegetarian
-* Vegan
-* Halal
-* Spicy
-* Contains Nuts
-* Gluten-Free
-
-### Item Badges
-
-Restaurants can highlight items using badges such as:
-
-* ⭐ Chef Recommendation
-* 🔥 Popular
-* 🆕 New Item
-
-These are item labels and are separate from actual promotions or discounts.
-
-### Promotions
-
-Restaurants can create promotional offers such as:
-
-* Today's Special
-* Happy Hour
-* Weekend Offer
-* 20% Discount
-
-Promotions are managed separately from food-item badges.
-
-### Multi-Language
-
-Multi-language support is planned for a future version, with English and Amharic as initial targets and Arabic as a possible future addition.
-
----
-
-# Restaurant Admin Dashboard
-
-Restaurant staff can securely log in to manage their digital menu and restaurant information.
-
-## Category Management
-
-Administrators can:
-
-* Create categories
-* Edit categories
-* Delete categories
-* Reorder categories
-
-Examples:
-
-* Breakfast
-* Lunch
-* Dinner
-* Desserts
-* Drinks
-
-## Food Management
-
-Administrators can:
-
-* Add food items
-* Edit food items
-* Remove food items
-* Upload food images
-* Change prices
-* Assign food to categories
-* Mark food as unavailable
-* Restore unavailable items
-* Add item badges
-
-Unavailable food is not permanently deleted from the menu. Instead, it is displayed as **Unavailable Today**.
-
-## Promotion Management
-
-Administrators can:
-
-* Create promotions
-* Edit promotions
-* Remove promotions
-* Set promotional information
-* Display active promotions on the customer menu
-
-## Restaurant Settings
-
-Administrators can manage:
-
-* Restaurant logo
-* Primary and secondary colors
-* Opening hours
-* Phone number
-* Email
-* Physical address
-* Social media links
-* Website link
-
-## QR Code Management
-
-Administrators can:
-
-* Generate the restaurant's QR code
-* Download the QR code
-* Print the QR code
-
-The QR code links directly to the restaurant's digital menu.
-
-## Analytics
-
-The system can provide basic menu analytics such as:
-
-* Total QR scans
-* Most-viewed food items
-* Popular menu items
-* Peak menu-usage periods
-
----
-
-# Scope Boundaries
-
-Keeping Version 1 focused is important. The following features are **not part of the core digital menu product**.
-
-## Customer Features Not Included
-
-Customers cannot:
-
-* Create accounts
-* Log in
-* Place online orders
-* Make online payments
-* Reserve tables
-* Save favorite meals
-* Leave reviews
-
-## Separate Paid Modules
-
-Requests for functionality outside the defined digital-menu product are treated as additional development work and are quoted separately.
-
-Examples include:
-
-* Online ordering
-* Online payment gateways
-* POS integration
-* Kitchen Display Systems (KDS)
-* Inventory management
-* Stock management
-* Supplier management
-* Employee management
-* Table reservations
-* Delivery management
-* Customer loyalty systems
-* Accounting
-* Automated invoice printing
-* Other restaurant-specific custom functionality
-
----
-
-# Deployment Model
-
-This project is **not a SaaS application**.
-
-The same reusable source code is used as the foundation for different restaurant deployments.
-
-Each restaurant receives an independent deployment with:
-
-* Its own database
-* Its own website
-* Its own restaurant branding
-* Its own admin account
-* Its own menu data
-* Its own QR code
-
-Restaurant-specific styling and branding can be customized during deployment.
-
-Requests for functionality beyond the defined product scope are negotiated and priced separately.
-
----
-
-# Project Structure
-
-```text
-digital-menu-system/
-│
-├── frontend/
-│   └── Customer and Admin Interface
-│
-├── backend/
-│   └── API and Server Logic
-│
-├── docs/
-│   ├── project-scope.md
-│   ├── database.md
-│   ├── api.md
-│   ├── technical-stack.md
-│   └── github-workflow.md
-│
-├── .gitignore
-└── README.md
+# Luxury Café — Digital Menu & Pay-First Ordering
+
+Multi-branch digital menu for Luxury Café (Addis Ababa). Customers scan a table
+QR code or open a branch link, browse the menu, and order — **strictly pay-first**:
+an order only reaches the kitchen after payment is verified. No payment gateway;
+customers transfer directly to the branch's Telebirr/CBE accounts and payments
+are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
+
+> **Rebuild status:** this repository is being rebuilt on the `rebuild` branch.
+> `REBUILD_PLAN.md` is the source of truth for the target product and phases.
+> `thingsyouhavetodo.md` lists the external accounts and launch data you must
+> provide.
+
+## Product rules (short version)
+
+- **Roles:** `OWNER` and `ADMIN` only. Owner sees all branches; branch admins see
+  only their assigned branches.
+- **Pay-first:** `AWAITING_PAYMENT` orders are never shown on the kitchen/order
+  board and never trigger preparation. Unpaid orders expire.
+- **Verification:** Verify.ET API/webhook for automatic checks; owner + branch
+  admins can approve or reject manually. Every decision is audited.
+- **Service modes:** dine-in (table QR), pickup, delivery by branch staff.
+- **Pricing:** server-owned, ETB numbers, VAT-inclusive 15%, no service charge.
+  Delivery fees come from per-branch delivery zones.
+- **Notifications:** owner DM + one Telegram group per branch + in-dashboard
+  notifications (SSE).
+
+## Stack
+
+- `backend/` — Node 20, Express 5, TypeScript (strict), Mongoose 9, Zod 4,
+  Jest + Supertest. Port `5001`.
+- `frontend/` — Next.js 16 App Router, React 19, TanStack Query, Tailwind CSS 4,
+  framer-motion, lucide-react. Port `4000`.
+
+## Repository layout
+
+```
+backend/
+  src/config/        env schema (Zod) + permissions
+  src/models/        Branch, User, Category, Food, Table, Order, OrderItem, Notification
+  src/controllers/   auth, branch, category, food, table, order, payment, dashboard,
+                     reports, notifications, menu
+  src/routes/        public + admin API routers
+  src/scripts/       seed.ts, checkEnv.ts, createIndexes.ts
+  src/tests/         auth + validation tests
+frontend/
+  app/               customer (/, /food/[foodId], /checkout, /order/[orderId])
+                     and admin (/admin, orders, payments, categories, foods,
+                     tables, branches, staff, notifications, reports, settings)
+  components/        customer/, admin/, shared/
+  contexts/          BranchContext, CartContext, LanguageContext
+  lib/               api client/admin/public, format, menuCache
+  types/             domain types (source of truth for frontend shapes)
+docs/rebuild/        phase notes and manual checklists
+REBUILD_PLAN.md      full rebuild plan and phased roadmap
+thingsyouhavetodo.md manual accounts / launch data checklist
 ```
 
----
+## Local development
 
-## Production Readiness & Performance (Phase 20)
-
-Phase 20 shipped the production-hardening slice that lets the customer
-order flow run at menu scale without new hardware or code churn.
-
-### What changed on the API
-
-| Middleware | Why |
-|---|---|
-| `compression` (gzip/br) | Shrinks JSON payloads for the bulk list + menu endpoints (typical 3–6× reduction on repeated `items` arrays) |
-| CORS allowlist (`CORS_ORIGINS`) | Restrict browser origins to your deployed FE; blank env = allow all (dev default) |
-| 1 MB body limit | Guards the public order-create path against oversized payloads (default Express accepts unbounded) |
-
-### Indexes
-
-Compound indexes now declared in the models and applied via one command:
+### 1. Backend
 
 ```bash
-cd backend && npm run db:indexes   # idempotent; safe to re-run
+cd backend
+cp .env.example .env        # fill values as accounts become available
+npm install
+npm run seed                # 2 branches, menus, tables, demo orders
+npm run dev                 # http://localhost:5001
 ```
 
-* `orders { branchId, status, createdAt }` — admin order-list by branch
-* `orders { waiterId, status }` — "my active orders" feed (server push)
-* `foods { branchId, isAvailable, categoryId }` — public menu by branch + availability
-* `inventoryitems { branchId, currentQuantity }` — low-stock alert window
+Seeded demo logins (change before any real use):
 
-> **Note:** these are declared with `schema.index()` and created against the
-> **local development Mongo only** during verification. Run `npm run db:indexes`
-> on your **Atlas cluster** once (it is idempotent/`createIndexes`) to benefit
-> production queries. It never touches data.
+| Role | Email | Password |
+| --- | --- | --- |
+| Owner | `owner@luxurycafe.et` | `Owner123!` |
+| Branch admin (Bole) | `bole@luxurycafe.et` | `Admin123!` |
+| Branch admin (Kazanchis) | `kazanchis@luxurycafe.et` | `Admin123!` |
 
-### Front-end
+Useful scripts: `npm run build`, `npm run env:check`, `npm test`,
+`npm run db:indexes`.
 
-* **Fonts:** `Plus_Jakarta_Sans` was configured with `next/font` but its CSS
-  variable was never bound to `<html>` — the font shipped as dead weight
-  (≈170 KB) and every surface fell back to system stacks. Now bound:
-  `--font-plus-jakarta` actually applies, and the font is self-hosted via
-  Next's font loader (no layout shift, no runtime font CDN call).
-* **Testing:** `vitest` added with a first regression suite for the
-  customer order-shape normalization (`lib/order.ts`). Run:
+### 2. Frontend
 
-  ```bash
-  cd frontend && npm test   # vitest run
-  ```
+```bash
+cd frontend
+npm install
+npm run dev                 # http://localhost:4000
+```
 
-  Covers the Phase 19/20 order-shape crash class (raw cursor-populated
-  `foodId` objects, minimal id-only payloads, and null/undefined guards).
+Environment: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:5001`).
 
----
+### 3. Where to go
 
-# Project Status
+- Customer menu: `http://localhost:4000/` (branch picker when more than one
+  branch exists; `/?branchId=<id>` opens a branch directly).
+- Admin: `http://localhost:4000/admin/login`.
+- Payment verification UI is at `/admin/payments`; order board at `/admin/orders`.
 
-**Version:** MVP v1
+## Checks
 
-**Current Stage:** MVP v1 feature-complete across all 30 phases —
-Phase 20 production hardening, Phase 21-22 authorization + tenancy
-matrices, i18n (Phase 27), print profiles (Phase 28), the Phase 29
-performance/monitoring pass (index audit, N+1 cleanup, public menu
-caching, structured error reporting), and a deterministic serial
-test suite (38 tests green via local CI MongoDB) are all in.
-Non-blocking wrap-up checklist: see `docs/launch-checklist.md`.
+```bash
+cd backend  && npm run build && npm test
+cd frontend && npx tsc --noEmit && npm run lint && npm run build
+```
 
+## Current rebuild phase
 
+Phase 0 (accounts, env, decisions) and **Phase 1 (cut to the skeleton)** are
+implemented on `rebuild`:
 
-* [Project Scope](docs/project-scope.md)
-* [Database Design](docs/database.md)
-* [API Documentation](docs/api.md)
-* [Technical Stack](docs/technical-stack.md)
-* [GitHub Workflow](docs/github-workflow.md)
+- Backend cut to Branch/User/Category/Food/Table/Order/OrderItem/Notification,
+  auth, branch-scoped admin APIs, paid-order board, manual payment review queue,
+  dashboard, reports + CSV export, SSE notifications, public menu/order APIs.
+- Frontend cut to the customer menu, token-based order tracking, cart/checkout
+  shell, and admin screens (dashboard, orders, payments, menu, tables, branches,
+  staff, notifications, reports, settings).
 
----
+Placeholders until later phases:
 
+- `/checkout` displays the cart and table editor; placement + direct-payment
+  instructions arrive in Phase 3/4.
+- `/order/[orderId]` tracks by public token (10s polling); payment submission
+  and verification feedback arrive in Phase 4.
+
+Next: **Phase 2 — Branches, menu, tables** (see `REBUILD_PLAN.md` §8).
+
+## Docs
+
+- `REBUILD_PLAN.md` — target product, keep/delete lists, architecture, phases.
+- `thingsyouhavetodo.md` — external accounts and launch-time data checklist.
+- `docs/rebuild/phase-0.md` — Phase 0 tracker and environment details.

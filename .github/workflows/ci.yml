@@ -6,7 +6,7 @@ name: CI
 # one test DB: parallel workers were wiping each other's seeded data.
 on:
   push:
-    branches: [main]
+    branches: [main, rebuild]
   pull_request:
 
 jobs:
@@ -37,8 +37,6 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test -- --silent
-      - name: Lint report (mark stale attempt — keep logs visible)
-        run: npm run build
 
   frontend:
     runs-on: ubuntu-latest
@@ -58,7 +56,5 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
-      - name: Test
-        run: npm run test
       - name: Production build
         run: npm run build

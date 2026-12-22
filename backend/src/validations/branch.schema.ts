@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-// ─── Create Branch ──────────────────────────────────────────────────────────
-
 const openingHourSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
   openTime: z.string().optional(),
@@ -15,9 +13,25 @@ const socialLinkSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
+export const paymentAccountSchema = z.object({
+  provider: z.enum(['TELEBIRR', 'CBE', 'OTHER']),
+  accountName: z.string().min(1).max(150),
+  accountNumber: z.string().min(1).max(60),
+  isDefault: z.boolean().optional().default(false),
+  instructions: z.string().max(500).optional(),
+});
+
+export const deliveryZoneSchema = z.object({
+  name: z.string().min(1).max(100),
+  fee: z.number().min(0),
+  minOrder: z.number().min(0).optional().default(0),
+  isActive: z.boolean().optional().default(true),
+});
+
 export const createBranchSchema = z.object({
   name: z.string().min(1, 'Branch name is required').max(200),
   nameAm: z.string().max(200).optional(),
+  slug: z.string().min(1).max(120).optional(),
   description: z.string().max(1000).optional(),
   address: z.string().max(500).optional(),
   phone: z.string().max(50).optional(),
@@ -26,18 +40,24 @@ export const createBranchSchema = z.object({
   taxRate: z.number().min(0).max(100).optional(),
   operatingHours: z.string().max(200).optional(),
   isOpen: z.boolean().optional(),
+  isAcceptingOrders: z.boolean().optional(),
   bannerUrl: z.string().url().optional(),
   isActive: z.boolean().optional(),
-  settings: z.object({
-    logoUrl: z.string().url().optional(),
-    primaryColor: z.string().optional(),
-    secondaryColor: z.string().optional(),
-    bannerUrl: z.string().url().optional(),
-  }).optional(),
+  settings: z
+    .object({
+      logoUrl: z.string().url().optional(),
+      primaryColor: z.string().optional(),
+      secondaryColor: z.string().optional(),
+      bannerUrl: z.string().url().optional(),
+    })
+    .optional(),
   openingHours: z.array(openingHourSchema).optional(),
   socialLinks: z.array(socialLinkSchema).optional(),
+  paymentAccounts: z.array(paymentAccountSchema).optional().default([]),
+  deliveryEnabled: z.boolean().optional().default(false),
+  deliveryZones: z.array(deliveryZoneSchema).optional().default([]),
+  deliveryHours: z.string().max(200).optional(),
+  telegramGroupId: z.string().max(100).optional(),
 });
-
-// ─── Update Branch ──────────────────────────────────────────────────────────
 
 export const updateBranchSchema = createBranchSchema.partial();

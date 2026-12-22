@@ -7,41 +7,28 @@ import { useBranch, BranchProvider } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAdminSSE } from "@/hooks/useAdminSSE";
 import { AdminNotificationToast } from "./AdminNotificationToast";
-import { WaitersPingButton } from "./WaitersPingButton";
 import { NotificationBell } from "./NotificationBell";
 import { BranchSwitcher } from "./BranchSwitcher";
 import AccessDenied from "./AccessDenied";
-import OnboardingHint from "./OnboardingHint";
 
 import {
   LayoutDashboard,
   FolderTree,
   UtensilsCrossed,
-  Tag,
-  QrCode,
   Settings,
   LogOut,
   Menu,
   X,
   Store,
-  BarChart3,
   ClipboardList,
   Building2,
   LayoutGrid,
   Receipt,
   Users,
-  Box,
   FileText,
-  BadgeDollarSign,
   ShieldAlert,
-  TrendingUp,
-  LineChart,
   BellRing,
-  HandCoins,
   Globe,
-  Activity,
-  ShoppingCart,
-  Gauge,
   type LucideIcon,
 } from "lucide-react";
 
@@ -57,256 +44,98 @@ interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  roles: UserRole[];
   section?: string;
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
+const NAV_ITEMS: NavItem[] = [
   {
     label: "Dashboard",
     href: "/admin",
     icon: LayoutDashboard,
-    roles: ["OWNER", "MANAGER"],
     section: "Overview",
   },
   {
-    label: "Cashier",
-    href: "/admin/cashier",
+    label: "Orders",
+    href: "/admin/orders",
+    icon: ClipboardList,
+    section: "Service",
+  },
+  {
+    label: "Payments",
+    href: "/admin/payments",
     icon: Receipt,
-    roles: ["OWNER", "MANAGER", "CASHIER"],
-    section: "Service",
-  },
-  {
-    label: "Cashier Performance",
-    href: "/admin/cashier-performance",
-    icon: Gauge,
-    roles: ["OWNER", "MANAGER", "CASHIER"],
-    section: "Service",
-  },
-  {
-    label: "Settlement",
-    href: "/admin/settlement",
-    icon: HandCoins,
-    roles: ["OWNER", "MANAGER", "CASHIER"],
     section: "Service",
   },
   {
     label: "Tables",
     href: "/admin/tables",
     icon: LayoutGrid,
-    roles: ["OWNER", "MANAGER", "WAITER"],
-    section: "Service",
-  },
-  {
-    label: "Orders",
-    href: "/admin/orders",
-    icon: ClipboardList,
-    roles: ["OWNER", "MANAGER", "WAITER"],
-    section: "Service",
-  },
-  {
-    label: "Waiter Performance",
-    href: "/admin/performance",
-    icon: TrendingUp,
-    roles: ["OWNER", "MANAGER", "WAITER"],
-    section: "Service",
-  },
-  {
-    label: "My Sales",
-    href: "/admin/order-history",
-    icon: LineChart,
-    roles: ["WAITER"],
     section: "Service",
   },
   {
     label: "Notifications",
     href: "/admin/notifications",
     icon: BellRing,
-    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
     section: "Service",
   },
   {
     label: "Categories",
     href: "/admin/categories",
     icon: FolderTree,
-    roles: ["OWNER", "MANAGER"],
     section: "Menu",
   },
   {
     label: "Foods",
     href: "/admin/foods",
     icon: UtensilsCrossed,
-    roles: ["OWNER", "MANAGER"],
     section: "Menu",
-  },
-  {
-    label: "Promotions",
-    href: "/admin/promotions",
-    icon: Tag,
-    roles: ["OWNER", "MANAGER"],
-    section: "Menu",
-  },
-  {
-    label: "Staff",
-    href: "/admin/staff",
-    icon: Users,
-    roles: ["OWNER", "MANAGER"],
-    section: "Team",
-  },
-  {
-    label: "Branches",
-    href: "/admin/branches",
-    icon: Building2,
-    roles: ["OWNER"],
-    section: "Team",
-  },
-  {
-    label: "Inventory",
-    href: "/admin/inventory",
-    icon: Box,
-    roles: ["OWNER", "MANAGER"],
-    section: "Back Office",
-  },
-  {
-    label: "Expenses",
-    href: "/admin/expenses",
-    icon: BadgeDollarSign,
-    roles: ["OWNER", "MANAGER"],
-    section: "Back Office",
-  },
-  {
-    label: "Purchases",
-    href: "/admin/purchases",
-    icon: ShoppingCart,
-    roles: ["OWNER", "MANAGER"],
-    section: "Back Office",
-  },
-  {
-    label: "Activity",
-    href: "/admin/activity",
-    icon: Activity,
-    roles: ["OWNER", "MANAGER"],
-    section: "Insights",
   },
   {
     label: "Reports",
     href: "/admin/reports",
     icon: FileText,
-    roles: ["OWNER", "MANAGER"],
     section: "Insights",
   },
   {
-    label: "Analytics",
-    href: "/admin/analytics",
-    icon: BarChart3,
-    roles: ["OWNER"],
-    section: "Insights",
+    label: "Branches",
+    href: "/admin/branches",
+    icon: Building2,
+    section: "Team",
   },
   {
-    label: "QR Code",
-    href: "/admin/qr",
-    icon: QrCode,
-    roles: ["OWNER", "MANAGER"],
-    section: "Brand",
+    label: "Staff",
+    href: "/admin/staff",
+    icon: Users,
+    section: "Team",
   },
   {
     label: "Settings",
     href: "/admin/settings",
     icon: Settings,
-    roles: ["OWNER"],
-    section: "Brand",
+    section: "Settings",
   },
 ];
 
-const ROUTE_RULES: Array<{
-  prefix: string;
-  roles: UserRole[];
-}> = [
-  {
-    prefix: "/admin/cashier-performance",
-    roles: ["OWNER", "MANAGER", "CASHIER"],
-  },
-  {
-    prefix: "/admin/cashier",
-    roles: ["OWNER", "MANAGER", "CASHIER"],
-  },
-  {
-    prefix: "/admin/settlement",
-    roles: ["OWNER", "MANAGER", "CASHIER"],
-  },
-  {
-    prefix: "/admin/tables",
-    roles: ["OWNER", "MANAGER", "WAITER"],
-  },
-  {
-    prefix: "/admin/orders",
-    roles: ["OWNER", "MANAGER", "WAITER"],
-  },
-  {
-    prefix: "/admin/performance",
-    roles: ["OWNER", "MANAGER", "WAITER"],
-  },
-  {
-    prefix: "/admin/notifications",
-    roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
-  },
-  {
-    prefix: "/admin/order-history",
-    roles: ["WAITER"],
-  },
-  {
-    prefix: "/admin/categories",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/foods",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/promotions",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/staff",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/branches",
-    roles: ["OWNER"],
-  },
-  {
-    prefix: "/admin/inventory",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/expenses",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/purchases",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/activity",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/reports",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/analytics",
-    roles: ["OWNER"],
-  },
-  {
-    prefix: "/admin/qr",
-    roles: ["OWNER", "MANAGER"],
-  },
-  {
-    prefix: "/admin/settings",
-    roles: ["OWNER"],
-  },
+/** Known admin routes. Unknown /admin/* paths fall back to the dashboard. */
+const KNOWN_PREFIXES = [
+  "/admin/orders",
+  "/admin/payments",
+  "/admin/tables",
+  "/admin/notifications",
+  "/admin/categories",
+  "/admin/foods",
+  "/admin/reports",
+  "/admin/branches",
+  "/admin/staff",
+  "/admin/settings",
 ];
+
+function isKnownRoute(pathname: string): boolean {
+  if (pathname === "/admin") return true;
+  return KNOWN_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 function subscribe() {
   return () => {};
@@ -320,40 +149,13 @@ function getServerSnapshot() {
   return false;
 }
 
-function getRouteRule(
-  pathname: string,
-): { prefix: string; roles: UserRole[] } | undefined {
-  // Dashboard is handled separately because /admin is the
-  // parent prefix for every protected admin route.
-  if (pathname === "/admin") {
-    return { prefix: "/admin", roles: ["OWNER", "MANAGER"] };
-  }
-
-  return ROUTE_RULES.find(
-    (item) =>
-      pathname === item.prefix || pathname.startsWith(`${item.prefix}/`),
-  );
-}
-
-/** Route is known but the current role is not allowed to use it.
- *  (Unknown routes and the bare /admin dashboard fall through to the
- *  redirect logic instead of rendering the denied panel.) */
-function isExplicitlyForbidden(pathname: string, role: UserRole): boolean {
-  if (pathname === "/admin") {
-    return false;
-  }
-  const rule = getRouteRule(pathname);
-  return rule ? !rule.roles.includes(role) : false;
-}
-
-const DEFAULT_ROUTE_BY_ROLE: Record<UserRole, string> = {
-  OWNER: "/admin",
-  MANAGER: "/admin",
-  CASHIER: "/admin/cashier",
-  WAITER: "/admin/tables",
-};
-
-function AdminShellInner({ children, userProfile }: { children: React.ReactNode; userProfile: AdminUser }) {
+function AdminShellInner({
+  children,
+  userProfile,
+}: {
+  children: React.ReactNode;
+  userProfile: AdminUser;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -361,17 +163,19 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Server 403s are scoped to the pathname they occurred on; navigating away
   // naturally invalidates the entry without a clearing effect.
-  const [serverDenied, setServerDenied] = useState<{ pathname: string; message: string } | null>(null);
+  const [serverDenied, setServerDenied] = useState<{
+    pathname: string;
+    message: string;
+  } | null>(null);
 
-  const { selectedBranch, canSwitchBranch } = useBranch();
-  const { toast, setToast, connectionStatus } = useAdminSSE(selectedBranch?.id);
+  const { selectedBranch } = useBranch();
+  const { toast, setToast, connectionStatus } = useAdminSSE(
+    selectedBranch?.id,
+  );
 
   const role = (userProfile?.role ?? null) as UserRole | null;
-  const navItems = role
-    ? ALL_NAV_ITEMS.filter((item) => item.roles.includes(role))
-    : [];
 
-  // A page-level data request came back 403 (role drift) — surface an
+  // A page-level data request came back 403 (role/branch drift) — surface an
   // actionable panel instead of a confusing generic error.
   useEffect(() => {
     const onForbidden = (event: Event) => {
@@ -385,39 +189,22 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
     return () => window.removeEventListener("admin:forbidden", onForbidden);
   }, []);
 
-  const explicitlyForbidden = role ? isExplicitlyForbidden(pathname, role) : false;
   const serverDeniedHere =
-    serverDenied && serverDenied.pathname === pathname ? serverDenied.message : null;
-  const denied = explicitlyForbidden
-    ? {
-        roles: getRouteRule(pathname)?.roles ?? [],
-        message: undefined as string | undefined,
-      }
-    : serverDeniedHere != null
-      ? { roles: [], message: serverDeniedHere || undefined }
+    serverDenied && serverDenied.pathname === pathname
+      ? serverDenied.message
       : null;
 
-  // Mobile bottom tab bar: prefer the most-used routes, fill the rest.
+  // Mobile bottom tab bar: the most-used routes.
   const PRIME_HREFS = [
-    "/admin/cashier",
-    "/admin/tables",
     "/admin/orders",
+    "/admin/payments",
+    "/admin/tables",
     "/admin",
-    "/admin/settlement",
-    "/admin/reports",
-    "/admin/inventory",
   ];
   const bottomNav: NavItem[] = [];
   for (const href of PRIME_HREFS) {
-    const item = navItems.find((i) => i.href === href);
+    const item = NAV_ITEMS.find((i) => i.href === href);
     if (item) bottomNav.push(item);
-    if (bottomNav.length === 4) break;
-  }
-  if (bottomNav.length < 4) {
-    for (const item of navItems) {
-      if (bottomNav.length === 4) break;
-      if (!bottomNav.some((b) => b.href === item.href)) bottomNav.push(item);
-    }
   }
 
   // Close the mobile drawer with Escape.
@@ -432,11 +219,30 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
 
   const langLabel = language === "am" ? "English" : "አማርኛ";
 
-  const currentNav = navItems.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  const currentNav = NAV_ITEMS.find(
+    (item) =>
+      pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
-  const pageTitle = currentNav ? t(currentNav.label) : t("Digital Menu");
+  const pageTitle = currentNav ? t(currentNav.label) : t("Dashboard");
   const currentSection = currentNav?.section;
+
+  const connectionLabel =
+    connectionStatus === "connected"
+      ? t("Live")
+      : connectionStatus === "connecting"
+        ? t("Syncing")
+        : connectionStatus === "idle"
+          ? t("Idle")
+          : t("Offline");
+
+  const connectionTitle =
+    connectionStatus === "connected"
+      ? t("Connected to real-time updates")
+      : connectionStatus === "connecting"
+        ? t("Connecting to real-time updates…")
+        : connectionStatus === "idle"
+          ? t("Select a branch to receive live updates")
+          : t("Disconnected — reconnecting…");
 
   const handleLogout = () => {
     localStorage.removeItem("admin_token");
@@ -456,22 +262,15 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary font-bold text-sm shadow-sm">
             <Store className="w-4 h-4" />
           </div>
-
-          <span className="font-semibold text-on-surface text-sm tracking-tight truncate max-w-25 sm:max-w-none">
-            {t("Digital Menu")}
+          <span className="font-semibold text-on-surface text-sm tracking-tight truncate">
+            {t("Luxury Café")}
           </span>
         </div>
 
         <div className="flex items-center gap-1">
           <span
             className="hidden xs:flex items-center gap-1.5 h-[26px] px-2 rounded-full text-[9px] font-bold uppercase tracking-wider border"
-            title={
-              connectionStatus === "connected"
-                ? t("Connected to real-time updates")
-                : connectionStatus === "connecting"
-                  ? t("Connecting to real-time updates…")
-                  : t("Disconnected — reconnecting…")
-            }
+            title={connectionTitle}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
@@ -479,7 +278,9 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
                   ? "bg-success"
                   : connectionStatus === "connecting"
                     ? "bg-warning animate-pulse"
-                    : "bg-danger"
+                    : connectionStatus === "idle"
+                      ? "bg-outline"
+                      : "bg-danger"
               }`}
             />
             <span
@@ -488,14 +289,12 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
                   ? "text-success"
                   : connectionStatus === "connecting"
                     ? "text-warning"
-                    : "text-danger"
+                    : connectionStatus === "idle"
+                      ? "text-on-surface-faint"
+                      : "text-danger"
               }
             >
-              {connectionStatus === "connected"
-                ? t("Live")
-                : connectionStatus === "connecting"
-                  ? t("Syncing")
-                  : t("Offline")}
+              {connectionLabel}
             </span>
           </span>
 
@@ -555,91 +354,73 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
             <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
               <Store className="w-5 h-5" />
             </div>
-
             <div>
               <h2 className="text-sm font-bold text-on-surface tracking-tight">
-                {t("Digital Menu")}
+                {t("Luxury Café")}
               </h2>
-
               <p className="text-[11px] font-medium text-on-surface-faint">
-                {t("Restaurant Management")}
+                {t("Branch Management")}
               </p>
             </div>
           </div>
 
           {/* Branch selector */}
-          {canSwitchBranch ? (
-            <div className="md:block pt-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-faint mb-1.5 px-1">
-                {t("Active Branch")}
-              </label>
-
-              <BranchSwitcher variant="sidebar" />
-            </div>
-          ) : (
-            <div className="md:block pt-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-faint mb-1.5 px-1">
-                {t("Current Branch")}
-              </label>
-              <div className="flex items-center gap-2 px-3 py-2 bg-surface-container border border-outline-variant rounded-xl text-xs font-semibold text-on-surface">
-                <Building2 className="w-4 h-4 text-on-surface-faint" />
-                <span className="truncate">{selectedBranch?.name || t("Branch")}</span>
-              </div>
-            </div>
-          )}
+          <div className="md:block pt-1">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-faint mb-1.5 px-1">
+              {t("Active Branch")}
+            </label>
+            <BranchSwitcher variant="sidebar" />
+          </div>
 
           {/* Navigation */}
-          <nav className="space-y-4 pt-1 overflow-y-auto max-h-[calc(100vh-220px)] pr-0.5">
-            {(() => {
-              return navItems.map((item, index) => {
-                const Icon = item.icon;
-                const isActive =
-                  pathname === item.href || pathname.startsWith(`${item.href}/`);
-                const showHeader =
-                  item.section && item.section !== navItems[index - 1]?.section;
+          <nav className="space-y-1 pt-1 overflow-y-auto max-h-[calc(100vh-220px)] pr-0.5">
+            {NAV_ITEMS.map((item, index) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/admin"
+                  ? pathname === "/admin"
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
+              const showHeader =
+                item.section &&
+                item.section !== NAV_ITEMS[index - 1]?.section;
 
-                return (
-                  <div key={item.href}>
-                    {showHeader && (
-                      <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-on-surface-faint">
-                        {t(item.section!)}
-                      </p>
+              return (
+                <div key={item.href}>
+                  {showHeader && (
+                    <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-on-surface-faint">
+                      {t(item.section!)}
+                    </p>
+                  )}
+                  <Link
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`
+                      group flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-semibold
+                      transition-all duration-150 relative
+                      ${
+                        isActive
+                          ? "bg-primary-container text-primary"
+                          : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container"
+                      }
+                    `}
+                  >
+                    {isActive && (
+                      <span className="absolute left-[-2px] top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
                     )}
-                    <Link
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`
-                        group flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-semibold
-                        transition-all duration-150 relative
-                        ${
-                          isActive
-                            ? "bg-primary-container text-primary"
-                            : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container"
-                        }
-                      `}
-                    >
-                      {isActive && (
-                        <span className="absolute left-[-2px] top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
-                      )}
-                      <Icon
-                        className={`w-4 h-4 transition-transform duration-150 ${
-                          isActive
-                            ? "text-primary"
-                            : "text-on-surface-faint group-hover:text-on-surface-muted group-hover:scale-110"
-                        }`}
-                      />
-
-                      <span>{t(item.label)}</span>
-
-                      {isActive && (
-                        <span className="absolute right-2.5 w-1.5 h-1.5 rounded-full bg-success" />
-                      )}
-                    </Link>
-                  </div>
-                );
-              });
-            })()}
+                    <Icon
+                      className={`w-4 h-4 transition-transform duration-150 ${
+                        isActive
+                          ? "text-primary"
+                          : "text-on-surface-faint group-hover:text-on-surface-muted group-hover:scale-110"
+                      }`}
+                    />
+                    <span>{t(item.label)}</span>
+                  </Link>
+                </div>
+              );
+            })}
           </nav>
         </div>
 
@@ -648,14 +429,12 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-full bg-primary-container border border-outline-variant flex items-center justify-center font-bold text-on-primary-container text-xs">
-                {userProfile?.name.charAt(0).toUpperCase()}
+                {userProfile?.name?.charAt(0).toUpperCase()}
               </div>
-
               <div className="text-left">
                 <p className="text-xs font-semibold text-on-surface leading-tight">
                   {userProfile?.name}
                 </p>
-
                 <p className="text-[10px] text-on-surface-faint font-medium">
                   {userProfile?.role}
                 </p>
@@ -694,9 +473,12 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden xl:flex items-center gap-2 pl-1 pr-3 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/60 shadow-xs" title={userProfile?.name}>
+            <div
+              className="hidden xl:flex items-center gap-2 pl-1 pr-3 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/60 shadow-xs"
+              title={userProfile?.name}
+            >
               <div className="w-6 h-6 rounded-full bg-primary-container flex items-center justify-center font-bold text-on-primary-container text-[11px]">
-                {userProfile?.name.charAt(0).toUpperCase()}
+                {userProfile?.name?.charAt(0).toUpperCase()}
               </div>
               <div className="leading-tight text-left">
                 <p className="text-[11px] font-bold text-on-surface truncate max-w-28">
@@ -704,15 +486,10 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
                 </p>
               </div>
             </div>
+
             <div
               className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-surface-container-lowest border border-outline-variant/60 shadow-xs"
-              title={
-                connectionStatus === "connected"
-                  ? t("Connected to real-time updates")
-                  : connectionStatus === "connecting"
-                    ? t("Connecting to real-time updates…")
-                    : t("Disconnected — reconnecting…")
-              }
+              title={connectionTitle}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -720,7 +497,9 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
                     ? "bg-success"
                     : connectionStatus === "connecting"
                       ? "bg-warning animate-pulse"
-                      : "bg-danger"
+                      : connectionStatus === "idle"
+                        ? "bg-outline"
+                        : "bg-danger"
                 }`}
               />
               <span
@@ -729,14 +508,12 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
                     ? "text-success"
                     : connectionStatus === "connecting"
                       ? "text-warning"
-                      : "text-danger"
+                      : connectionStatus === "idle"
+                        ? "text-on-surface-faint"
+                        : "text-danger"
                 }`}
               >
-                {connectionStatus === "connected"
-                  ? t("Live")
-                  : connectionStatus === "connecting"
-                    ? t("Syncing")
-                    : t("Offline")}
+                {connectionLabel}
               </span>
             </div>
 
@@ -765,15 +542,10 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
           tabIndex={-1}
           className="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-7xl mx-auto w-full outline-none"
         >
-          {denied ? (
-            <AccessDenied role={role} roles={denied.roles} message={denied.message} />
+          {serverDeniedHere !== null ? (
+            <AccessDenied role={role} message={serverDeniedHere || undefined} />
           ) : (
-            <>
-              {role && pathname === DEFAULT_ROUTE_BY_ROLE[role] && (
-                <OnboardingHint role={role} />
-              )}
-              {children}
-            </>
+            children
           )}
         </main>
       </div>
@@ -785,71 +557,77 @@ function AdminShellInner({ children, userProfile }: { children: React.ReactNode;
         aria-label={t("Primary")}
       >
         <div className="flex items-stretch px-2 pt-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] gap-1">
-          {[...bottomNav, { label: "Menu", href: "", icon: Menu, roles: [] } as NavItem].map(
-            (item, index) => {
-              const isMenu = index === bottomNav.length;
-              const Icon = isMenu ? Menu : item.icon;
-              const isActive =
-                !isMenu &&
-                (pathname === item.href || pathname.startsWith(`${item.href}/`));
+          {[
+            ...bottomNav,
+            { label: "Menu", href: "", icon: Menu } as NavItem,
+          ].map((item) => {
+            const isMenu = item.href === "";
+            const Icon = isMenu ? Menu : item.icon;
+            const isActive =
+              !isMenu &&
+              (item.href === "/admin"
+                ? pathname === "/admin"
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`));
 
-              if (isMenu && item.href === "") {
-                return (
-                  <button
-                    key="nav-more"
-                    type="button"
-                    onClick={() => setMobileMenuOpen((current) => !current)}
-                    aria-label={t("All")}
-                    className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
-                  >
-                    <span
-                      className={`flex items-center justify-center w-full rounded-full px-6 transition-all ${
-                        mobileMenuOpen
-                          ? "text-primary bg-primary-container py-1"
-                          : "text-on-surface-faint py-0.5"
-                      }`}
-                    >
-                      <Icon className="w-[22px] h-[22px]" />
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold leading-none ${
-                        mobileMenuOpen ? "text-primary" : "text-on-surface-faint"
-                      }`}
-                    >
-                      {t("All")}
-                    </span>
-                  </button>
-                );
-              }
-
+            if (isMenu) {
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-current={isActive ? "page" : undefined}
+                <button
+                  key="nav-more"
+                  type="button"
+                  onClick={() => setMobileMenuOpen((current) => !current)}
+                  aria-label={t("All")}
                   className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
                 >
                   <span
                     className={`flex items-center justify-center w-full rounded-full px-6 transition-all ${
-                      isActive
+                      mobileMenuOpen
                         ? "text-primary bg-primary-container py-1"
-                        : "text-on-surface-faint py-0.5 hover:text-on-surface-muted"
+                        : "text-on-surface-faint py-0.5"
                     }`}
                   >
                     <Icon className="w-[22px] h-[22px]" />
                   </span>
                   <span
                     className={`text-[10px] font-semibold leading-none ${
-                      isActive ? "text-primary" : "text-on-surface-faint"
+                      mobileMenuOpen
+                        ? "text-primary"
+                        : "text-on-surface-faint"
                     }`}
                   >
-                    {t(item.label)}
+                    {t("All")}
                   </span>
-                </Link>
+                </button>
               );
-            },
-          )}
+            }
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={isActive ? "page" : undefined}
+                className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
+              >
+                <span
+                  className={`flex items-center justify-center w-full rounded-full px-6 transition-all ${
+                    isActive
+                      ? "text-primary bg-primary-container py-1"
+                      : "text-on-surface-faint py-0.5 hover:text-on-surface-muted"
+                  }`}
+                >
+                  <Icon className="w-[22px] h-[22px]" />
+                </span>
+                <span
+                  className={`text-[10px] font-semibold leading-none ${
+                    isActive ? "text-primary" : "text-on-surface-faint"
+                  }`}
+                >
+                  {t(item.label)}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </nav>
 
@@ -891,18 +669,14 @@ export default function AdminShell({ children }: AdminShellProps) {
 
   const role = userProfile?.role ?? null;
 
-  /*
-   * Authentication guard.
-   */
+  /* Authentication guard. */
   useEffect(() => {
     if (isMounted && !isLoginPage && !token) {
       router.replace("/admin/login");
     }
   }, [isMounted, isLoginPage, token, router]);
 
-  /*
-   * Never treat a missing/invalid role as OWNER.
-   */
+  /* Reject missing/invalid profiles. */
   useEffect(() => {
     if (!isMounted || isLoginPage || !token || isUserLoading) {
       return;
@@ -925,49 +699,33 @@ export default function AdminShell({ children }: AdminShellProps) {
     queryClient,
   ]);
 
-  /*
-   * Protect direct URL navigation. Known-but-forbidden routes are rendered as
-   * an AccessDenied panel (actionable); genuinely unknown /admin paths fall
-   * back to the role's home route.
-   */
+  /* Unknown /admin/* paths fall back to the dashboard. */
   useEffect(() => {
-    if (!isMounted || isLoginPage || !token || isUserLoading || !role) {
+    if (
+      !isMounted ||
+      isLoginPage ||
+      !token ||
+      isUserLoading ||
+      !role
+    ) {
       return;
     }
 
-    if (pathname.startsWith("/admin") && pathname !== "/admin" && !getRouteRule(pathname)) {
-      router.replace(DEFAULT_ROUTE_BY_ROLE[role]);
+    if (
+      pathname.startsWith("/admin") &&
+      pathname !== "/admin" &&
+      !isKnownRoute(pathname)
+    ) {
+      router.replace("/admin");
     }
   }, [isMounted, isLoginPage, token, isUserLoading, role, pathname, router]);
 
-  /*
-   * Focused-role redirects.
-   */
-  useEffect(() => {
-    if (!isMounted || isLoginPage || pathname !== "/admin" || !role) {
-      return;
-    }
-
-    if (role === "CASHIER") {
-      router.replace("/admin/cashier");
-      return;
-    }
-
-    if (role === "WAITER") {
-      router.replace("/admin/tables");
-    }
-  }, [isMounted, isLoginPage, pathname, role, router]);
-
-  /*
-   * Login page does not use the admin shell.
-   */
+  /* Login page does not use the admin shell. */
   if (isLoginPage) {
     return <>{children}</>;
   }
 
-  /*
-   * Loading/authentication state.
-   */
+  /* Loading/authentication state. */
   if (!isMounted || !isAuthorized || isUserLoading) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
@@ -984,15 +742,12 @@ export default function AdminShell({ children }: AdminShellProps) {
       <div className="min-h-screen bg-surface flex items-center justify-center p-6">
         <div className="max-w-sm w-full bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 text-center">
           <ShieldAlert className="w-8 h-8 text-danger mx-auto" />
-
           <h1 className="text-base font-bold text-on-surface mt-3">
             Access could not be verified
           </h1>
-
           <p className="text-xs text-on-surface-muted mt-2">
             Your account role could not be determined. Please sign in again.
           </p>
-
           <button
             type="button"
             onClick={() => {
@@ -1013,7 +768,6 @@ export default function AdminShell({ children }: AdminShellProps) {
     <BranchProvider userProfile={userProfile}>
       <AdminShellInner userProfile={userProfile}>
         {children}
-        {role === "WAITER" && <WaitersPingButton />}
       </AdminShellInner>
     </BranchProvider>
   );

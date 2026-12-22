@@ -1,41 +1,33 @@
 import { Router } from 'express';
-import { 
-  getTables, 
-  getTable, 
-  createTable, 
-  createBatchTables, 
-  updateTable, 
-  deleteTable, 
-  updateTableStatus,
-  assignWaiter
+import {
+  getTables,
+  getTable,
+  createTable,
+  createBatchTables,
+  updateTable,
+  deleteTable,
 } from '../controllers/tableController';
-import { protect, authorize, scopeToOrgAndBranch } from '../middlewares/authMiddleware';
+import { protect, authorize, scopeToBranch } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validate';
-import { UserRole } from '../models/User';
-import { createTableSchema, createBatchTablesSchema, updateTableSchema, updateTableStatusSchema, assignWaiterSchema } from '../validations';
+import { MENU_MANAGER_ROLES } from '../config/permissions';
+import {
+  createTableSchema,
+  createBatchTablesSchema,
+  updateTableSchema,
+} from '../validations';
 
 const router = Router();
 
-router.use(protect);
-router.use(scopeToOrgAndBranch);
+router.use(protect, scopeToBranch, authorize(...MENU_MANAGER_ROLES));
 
-// Routes accessible by all staff (Owner, Manager, Cashier, Waiter)
-router.route('/')
-  .get(getTables)
-  .post(authorize(UserRole.OWNER, UserRole.MANAGER), validate(createTableSchema), createTable);
+router.route('/').get(getTables).post(validate(createTableSchema), createTable);
 
-router.route('/batch')
-  .post(authorize(UserRole.OWNER, UserRole.MANAGER), validate(createBatchTablesSchema), createBatchTables);
+router.post('/batch', validate(createBatchTablesSchema), createBatchTables);
 
-router.route('/:id')
+router
+  .route('/:id')
   .get(getTable)
-  .put(authorize(UserRole.OWNER, UserRole.MANAGER), validate(updateTableSchema), updateTable)
-  .delete(authorize(UserRole.OWNER, UserRole.MANAGER), deleteTable);
-
-router.route('/:id/status')
-  .patch(validate(updateTableStatusSchema), updateTableStatus);
-
-router.route('/:id/assign-waiter')
-  .patch(validate(assignWaiterSchema), assignWaiter);
+  .put(validate(updateTableSchema), updateTable)
+  .delete(deleteTable);
 
 export default router;

@@ -4,15 +4,13 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '../controllers/notificationController';
-import { protect, scopeToOrgAndBranch } from '../middlewares/authMiddleware';
+import { protect, scopeToBranch } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.use(protect);
-router.use(scopeToOrgAndBranch);
+router.use(protect, scopeToBranch);
 
-router.route('/')
-  .get(getNotifications);
+router.route('/').get(getNotifications);
 
 router.patch('/read-all', markAllNotificationsRead);
 router.patch('/:id/read', markNotificationRead);

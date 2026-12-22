@@ -1,43 +1,72 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+/** Pay-first: unpaid orders are AWAITING_PAYMENT (or EXPIRED/CANCELLED) and never reach the kitchen. */
 export enum OrderStatus {
-  DRAFT = 'DRAFT',
-  OPEN = 'OPEN',
-  SUBMITTED = 'SUBMITTED',
-  IN_PROGRESS = 'IN_PROGRESS',
-  SERVED = 'SERVED',
+  AWAITING_PAYMENT = 'AWAITING_PAYMENT',
+  PAID = 'PAID',
+  PREPARING = 'PREPARING',
+  READY = 'READY',
+  OUT_FOR_DELIVERY = 'OUT_FOR_DELIVERY',
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
+  EXPIRED = 'EXPIRED',
+}
+
+export enum PaymentStatus {
+  UNPAID = 'UNPAID',
+  SUBMITTED = 'SUBMITTED',
+  VERIFYING = 'VERIFYING',
+  NEEDS_REVIEW = 'NEEDS_REVIEW',
+  PAID = 'PAID',
+  FAILED = 'FAILED',
+  REFUNDED = 'REFUNDED',
+}
+
+export enum OrderType {
+  DINE_IN = 'DINE_IN',
+  PICKUP = 'PICKUP',
+  DELIVERY = 'DELIVERY',
+}
+
+export interface IDeliveryAddress {
+  line1: string;
+  landmark?: string;
+  phone?: string;
 }
 
 export interface IOrder extends Document {
-  organizationId: mongoose.Types.ObjectId;
   branchId: mongoose.Types.ObjectId;
+  orderNumber: string;
+  publicToken: string;
+  orderType: OrderType;
   tableId?: mongoose.Types.ObjectId;
-  orderType: 'DINE_IN' | 'WALK_IN';
-  waiterId?: mongoose.Types.ObjectId;
-  customerName?: string;
+  tableNumber?: number;
+  customerName: string;
   customerPhone?: string;
-  orderNumber?: string;
-  trackingCode?: string;
+  deliveryAddress?: IDeliveryAddress;
+  deliveryZoneName?: string;
   status: OrderStatus;
-  assignedByCashier: boolean;
+  paymentStatus: PaymentStatus;
   subtotal: number;
-  discount: number;
-  tax: number;
+  vat: number;
+  deliveryFee: number;
   total: number;
-  paymentMethod?: string;
-  paymentBreakdown?: { method: 'Cash' | 'Card' | 'Transfer'; amount: number }[];
   notes?: string;
-  cashRemittanceStatus: 'NOT_APPLICABLE' | 'PENDING' | 'REMITTED';
-  tipAmount: number;
-  guestsCount: number;
-  voidReason?: string;
-  billRequested: boolean;
+  paymentReference?: string;
+  paymentMethod?: string;
+  paymentAccount?: string;
+  paidAt?: Date;
+  reviewNote?: string;
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  expiresAt?: Date;
+  cancelledAt?: Date;
+  cancelReason?: string;
   statusHistory: {
     status: OrderStatus;
-    timestamp: Date;
+    at: Date;
     note?: string;
+    by?: mongoose.Types.ObjectId;
   }[];
   createdAt: Date;
   updatedAt: Date;
@@ -45,112 +74,62 @@ export interface IOrder extends Document {
 
 const orderSchema: Schema = new Schema(
   {
-    organizationId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Organization',
-      required: true,
-    },
     branchId: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: 'Branch',
       required: true,
     },
-    tableId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Table',
-      required: false,
-    },
+    orderNumber: { type: String, required: true },
+    publicToken: { type: String, required: true, unique: true },
     orderType: {
       type: String,
-      enum: ['DINE_IN', 'WALK_IN'],
-      default: 'DINE_IN',
+      enum: Object.values(OrderType),
+      default: OrderType.DINE_IN,
+      required: true,
     },
-    waiterId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+    tableId: { type: Schema.Types.ObjectId, ref: 'Table' },
+    tableNumber: { type: Number },
+    customerName: { type: String, required: true, trim: true, maxlength: 120 },
+    customerPhone: { type: String, trim: true },
+    deliveryAddress: {
+      line1: { type: String, trim: true },
+      landmark: { type: String, trim: true },
+      phone: { type: String, trim: true },
     },
-    customerName: {
-      type: String,
-    },
-    customerPhone: {
-      type: String,
-    },
-    orderNumber: {
-      type: String,
-    },
-    trackingCode: {
-      type: String,
-    },
+    deliveryZoneName: { type: String },
     status: {
       type: String,
       enum: Object.values(OrderStatus),
-      default: OrderStatus.OPEN,
+      default: OrderStatus.AWAITING_PAYMENT,
+      required: true,
     },
-    assignedByCashier: {
-      type: Boolean,
-      default: false,
-    },
-    subtotal: {
-      type: Number,
-      default: 0,
-    },
-    discount: {
-      type: Number,
-      default: 0,
-    },
-    tax: {
-      type: Number,
-      default: 0,
-    },
-    taxRate: {
-      type: Number,
-      default: 0,
-    },
-    total: {
-      type: Number,
-      default: 0,
-    },
-    paymentMethod: {
+    paymentStatus: {
       type: String,
-      enum: ['Cash', 'Card', 'Transfer'],
+      enum: Object.values(PaymentStatus),
+      default: PaymentStatus.UNPAID,
+      required: true,
     },
-    paymentBreakdown: [
-      {
-        method: {
-          type: String,
-          enum: ['Cash', 'Card', 'Transfer'],
-        },
-        amount: { type: Number, default: 0 },
-      },
-    ],
-    notes: {
-      type: String,
-    },
-    cashRemittanceStatus: {
-      type: String,
-      enum: ['NOT_APPLICABLE', 'PENDING', 'REMITTED'],
-      default: 'NOT_APPLICABLE',
-    },
-    tipAmount: {
-      type: Number,
-      default: 0,
-    },
-    guestsCount: {
-      type: Number,
-      default: 1,
-    },
-    voidReason: {
-      type: String,
-    },
-    billRequested: {
-      type: Boolean,
-      default: false,
-    },
+    subtotal: { type: Number, default: 0, min: 0 },
+    vat: { type: Number, default: 0, min: 0 },
+    deliveryFee: { type: Number, default: 0, min: 0 },
+    total: { type: Number, default: 0, min: 0 },
+    notes: { type: String, trim: true, maxlength: 500 },
+    paymentReference: { type: String, trim: true },
+    paymentMethod: { type: String },
+    paymentAccount: { type: String },
+    paidAt: { type: Date },
+    reviewNote: { type: String },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+    expiresAt: { type: Date },
+    cancelledAt: { type: Date },
+    cancelReason: { type: String },
     statusHistory: [
       {
         status: { type: String, enum: Object.values(OrderStatus) },
-        timestamp: { type: Date, default: Date.now },
+        at: { type: Date, default: Date.now },
         note: { type: String },
+        by: { type: Schema.Types.ObjectId, ref: 'User' },
       },
     ],
   },
@@ -161,15 +140,10 @@ const orderSchema: Schema = new Schema(
   }
 );
 
-// Query-performance indexes (Phase 20)
 orderSchema.index({ branchId: 1, status: 1, createdAt: -1 });
-orderSchema.index({ waiterId: 1, status: 1 });
-
-// Phase 29 — index audit additions
-// Tracking-code lookups (public tracking + admin search)
-orderSchema.index({ trackingCode: 1 });
-// Waiter history by date range (sorted createdAt desc, no status filter)
-orderSchema.index({ waiterId: 1, createdAt: -1 });
+orderSchema.index({ branchId: 1, orderNumber: 1 }, { unique: true });
+orderSchema.index({ branchId: 1, paymentStatus: 1, createdAt: -1 });
+orderSchema.index({ expiresAt: 1 }, { sparse: true });
 
 orderSchema.virtual('items', {
   ref: 'OrderItem',

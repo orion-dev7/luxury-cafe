@@ -1,224 +1,418 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api/admin";
-import { useState } from "react";
-import { Category } from "@/types";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Plus,
-  Edit3,
-  Trash2,
-  Check,
-  X,
+  ArrowDown,
+  ArrowUp,
   FolderTree,
-  Loader2,
+  Pencil,
+  Plus,
+  Store,
+  Trash2,
 } from "lucide-react";
+
+import { useBranch } from "@/contexts/BranchContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { adminApi, type CategoryInput } from "@/lib/api/admin";
+import type { Category } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
+import Modal from "@/components/shared/Modal";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
+
+interface CategoryFormState {
+  name: string;
+  nameAm: string;
+  displayOrder: string;
+  isActive: boolean;
+}
+
+const EMPTY_FORM: CategoryFormState = {
+  name: "",
+  nameAm: "",
+  displayOrder: "0",
+  isActive: true,
+};
 
 export default function AdminCategoriesPage() {
+  const { selectedBranch, branches } = useBranch();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [nameAm, setNameAm] = useState("");
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const { toast } = useToast();
 
-  const { data: categories, isLoading } = useQuery({
-    queryKey: ["adminCategories"],
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+
+  const { data: categories = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
     queryFn: () => adminApi.getCategories(),
   });
 
-  const createMutation = useMutation({
-    mutationFn: adminApi.createCategory,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
-      setName("");
-      setNameAm("");
-    },
-  });
+  const branchName = useMemo(() => {
+    const map = new Map(branches.map((b) => [b.id, b.name]));
+    return (branchId: string) => map.get(branchId) ?? "";
+  }, [branches]);
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Category> }) =>
-      adminApi.updateCategory(id, data),
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
+    queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
+  };
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setModalOpen(true);
+  };
+
+  const openEdit = (category: Category) => {
+    setEditing(category);
+    setForm({
+      name: category.name,
+      nameAm: category.nameAm ?? "",
+      displayOrder: String(category.displayOrder ?? 0),
+      isActive: category.isActive,
+    });
+    setModalOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload: CategoryInput = {
+        name: form.name.trim(),
+        nameAm: form.nameAm.trim() || undefined,
+        displayOrder: Number(form.displayOrder) || 0,
+        isActive: form.isActive,
+      };
+      return editing
+        ? adminApi.updateCategory(editing.id, payload)
+        : adminApi.createCategory(payload);
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
-      setEditingCategory(null);
+      invalidate();
+      setModalOpen(false);
+      toast({
+        title: editing ? t("Category updated") : t("Category created"),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not save category"),
+        description: err.message,
+        type: "error",
+      });
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: adminApi.deleteCategory,
+    mutationFn: (id: string) => adminApi.deleteCategory(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
+      invalidate();
+      setDeleteTarget(null);
+      toast({ title: t("Category deleted"), type: "success" });
+    },
+    onError: (err: Error) => {
+      setDeleteTarget(null);
+      toast({
+        title: t("Could not delete category"),
+        description: err.message,
+        type: "error",
+      });
     },
   });
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    createMutation.mutate({
-      name,
-      nameAm,
-      displayOrder: (categories?.length || 0) + 1,
-      isActive: true,
-    });
+  const reorderMutation = useMutation({
+    mutationFn: (order: Array<{ id: string; displayOrder: number }>) =>
+      adminApi.reorderCategories(order),
+    onSuccess: () => invalidate(),
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not reorder categories"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const moveCategory = (category: Category, direction: -1 | 1) => {
+    const list = categories
+      .filter((c) => c.branchId === category.branchId)
+      .sort(
+        (a, b) =>
+          (a.displayOrder ?? 0) - (b.displayOrder ?? 0) ||
+          a.name.localeCompare(b.name),
+      );
+    const index = list.findIndex((c) => c.id === category.id);
+    const swapIndex = index + direction;
+    if (index < 0 || swapIndex < 0 || swapIndex >= list.length) return;
+
+    const reordered = [...list];
+    [reordered[index], reordered[swapIndex]] = [
+      reordered[swapIndex],
+      reordered[index],
+    ];
+    reorderMutation.mutate(
+      reordered.map((item, i) => ({ id: item.id, displayOrder: i + 1 })),
+    );
   };
 
+  const canCreate = Boolean(selectedBranch);
+  const submitDisabled = !form.name.trim() || saveMutation.isPending;
+
   return (
-    <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-          Categories
-        </h1>
-        <p className="text-xs text-on-surface-muted mt-1">
-          Organize your menu structure and section display names
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+            {t("Categories")}
+          </h1>
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {t("Organise each branch's menu into sections.")}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <Button
+            onClick={openCreate}
+            disabled={!canCreate}
+            icon={<Plus className="w-4 h-4" />}
+          >
+            {t("New Category")}
+          </Button>
+          {!canCreate && (
+            <p className="text-[11px] text-amber-600 font-medium">
+              {t("Select a specific branch first.")}
+            </p>
+          )}
+        </div>
       </div>
 
-      <form
-        onSubmit={handleCreate}
-        className="bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/40 shadow-xs flex gap-3 items-center"
-      >
-        <div className="relative flex-1 flex space-x-2">
-          <input
-            type="text"
-            placeholder="New Category Name (English)..."
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
-          />
-          <input
-            type="text"
-            placeholder="Name (Amharic) - Optional..."
-            value={nameAm}
-            onChange={(e) => setNameAm(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all font-amharic"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={createMutation.isPending || !name.trim()}
-          className="inline-flex items-center space-x-2 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-xs"
-        >
-          {createMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Plus className="w-4 h-4" />
+      {!selectedBranch && (
+        <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-xs text-on-surface-muted">
+          {t(
+            "You are viewing All Branches. Select one branch in the switcher to add or edit its categories.",
           )}
-          <span>Add Category</span>
-        </button>
-      </form>
-
-      {isLoading ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 flex items-center justify-center">
-          <LoadingSpinner size="md" label="Loading categories…" />
         </div>
-      ) : categories && categories.length > 0 ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 shadow-xs overflow-hidden">
-          <ul className="divide-y divide-outline-variant/40">
+      )}
+
+      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <FolderTree className="w-4 h-4 text-on-surface-faint" />
+            {categories.length}{" "}
+            {t(categories.length === 1 ? "category" : "categories")}
+          </div>
+        </div>
+
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
+            <LoadingSpinner size="sm" label={t("Loading categories…")} />
+            {t("Loading categories…")}
+          </div>
+        )}
+
+        {isError && !isLoading && (
+          <ErrorState
+            title={t("Failed to load categories")}
+            onRetry={() => refetch()}
+            className="py-8"
+          />
+        )}
+
+        {!isLoading && !isError && categories.length === 0 && (
+          <EmptyState
+            icon={<FolderTree className="w-7 h-7" />}
+            title={t("No categories yet")}
+            description={t("Create your first menu section.")}
+            className="py-10"
+          />
+        )}
+
+        {!isLoading && !isError && categories.length > 0 && (
+          <div className="divide-y divide-outline-variant/40">
             {categories.map((category) => (
-              <li
+              <div
                 key={category.id}
-                className="p-4 flex items-center justify-between hover:bg-surface-container/40 transition-colors"
+                className="flex flex-wrap items-center gap-3 px-5 py-3.5"
               >
-                {editingCategory?.id === category.id ? (
-                  <div className="flex gap-2 flex-1 mr-4 items-center">
-                    <input
-                      type="text"
-                      placeholder="English Name"
-                      value={editingCategory.name}
-                      onChange={(e) =>
-                        setEditingCategory({
-                          ...editingCategory,
-                          name: e.target.value,
-                        })
-                      }
-                      className="px-3 py-1.5 bg-surface-container-lowest border border-outline rounded-lg text-xs font-medium text-on-surface flex-1 focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary"
-                      autoFocus
-                    />
-                    <input
-                      type="text"
-                      placeholder="Amharic Name"
-                      value={editingCategory.nameAm || ""}
-                      onChange={(e) =>
-                        setEditingCategory({
-                          ...editingCategory,
-                          nameAm: e.target.value,
-                        })
-                      }
-                      className="px-3 py-1.5 bg-surface-container-lowest border border-outline rounded-lg text-xs font-medium text-on-surface flex-1 focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary font-amharic"
-                    />
+                {selectedBranch && (
+                  <div className="flex flex-col gap-0.5">
                     <button
-                      onClick={() =>
-                        updateMutation.mutate({
-                          id: category.id,
-                          data: editingCategory,
-                        })
-                      }
-                      disabled={
-                        updateMutation.isPending || !editingCategory.name.trim()
-                      }
-                      className="inline-flex items-center space-x-1 text-xs bg-success text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-success/90 disabled:opacity-50 transition-colors"
+                      type="button"
+                      onClick={() => moveCategory(category, -1)}
+                      disabled={reorderMutation.isPending}
+                      className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
+                      aria-label={t("Move up")}
                     >
-                      {updateMutation.isPending ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Check className="w-3.5 h-3.5" />
-                      )}
-                      <span>Save</span>
+                      <ArrowUp className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => setEditingCategory(null)}
-                      className="inline-flex items-center space-x-1 text-xs bg-surface-container-high text-on-surface-muted px-3 py-1.5 rounded-lg font-semibold hover:bg-outline-variant/40 transition-colors"
+                      type="button"
+                      onClick={() => moveCategory(category, 1)}
+                      disabled={reorderMutation.isPending}
+                      className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
+                      aria-label={t("Move down")}
                     >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Cancel</span>
+                      <ArrowDown className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-lg bg-surface-container-high border border-outline-variant/40 flex items-center justify-center text-on-surface-muted">
-                        <FolderTree className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-semibold text-on-surface">
-                        {category.name} {category.nameAm && <span className="text-on-surface-muted font-normal ml-1">({category.nameAm})</span>}
-                      </span>
-                    </div>
-
-                    <div className="flex space-x-1">
-                      <button
-                        onClick={() => setEditingCategory(category)}
-                        className="p-2 text-on-surface-faint hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors"
-                        aria-label="Edit category"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm("Delete category?"))
-                            deleteMutation.mutate(category.id);
-                        }}
-                        disabled={deleteMutation.isPending}
-                        className="p-2 text-on-surface-faint hover:text-danger hover:bg-danger-container rounded-lg transition-colors disabled:opacity-50"
-                        aria-label="Delete category"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </>
                 )}
-              </li>
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-on-surface flex flex-wrap items-center gap-2">
+                    {category.name}
+                    {category.nameAm && (
+                      <span className="text-xs font-medium text-on-surface-muted">
+                        {category.nameAm}
+                      </span>
+                    )}
+                    {!category.isActive && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
+                        {t("Hidden")}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-on-surface-faint mt-0.5 flex flex-wrap items-center gap-2">
+                    <span>
+                      {t("Order")}: {category.displayOrder}
+                    </span>
+                    {!selectedBranch && branchName(category.branchId) && (
+                      <span className="inline-flex items-center gap-1">
+                        <Store className="w-3 h-3" />
+                        {branchName(category.branchId)}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openEdit(category)}
+                    icon={<Pencil className="w-3.5 h-3.5" />}
+                  >
+                    {t("Edit")}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(category)}
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                    aria-label={t("Delete")}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             ))}
-          </ul>
-        </div>
-      ) : (
-        <EmptyState
-          icon={<FolderTree className="w-7 h-7" />}
-          title="No categories created yet"
-          description="Use the input field above to add your first menu section."
-          className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40"
-        />
-      )}
+          </div>
+        )}
+      </div>
+
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? t("Edit Category") : t("New Category")}
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!submitDisabled) saveMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label htmlFor="cat-name" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Name")} *
+            </label>
+            <input
+              id="cat-name"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="cat-name-am" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Amharic name")}
+            </label>
+            <input
+              id="cat-name-am"
+              value={form.nameAm}
+              onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="cat-order" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Display order")}
+            </label>
+            <input
+              id="cat-order"
+              type="number"
+              min={0}
+              value={form.displayOrder}
+              onChange={(e) =>
+                setForm({ ...form, displayOrder: e.target.value })
+              }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              className="rounded border-outline-variant"
+            />
+            {t("Visible on the public menu")}
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              onClick={() => setModalOpen(false)}
+              disabled={saveMutation.isPending}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saveMutation.isPending}
+              disabled={submitDisabled}
+            >
+              {editing ? t("Save changes") : t("Create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        title={t("Delete category?")}
+        description={
+          deleteTarget
+            ? `${t("Delete")} "${deleteTarget.name}"? ${t("This cannot be undone. Categories with items cannot be deleted.")}`
+            : undefined
+        }
+        confirmLabel={t("Delete")}
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }

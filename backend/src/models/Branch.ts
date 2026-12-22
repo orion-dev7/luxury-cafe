@@ -1,9 +1,9 @@
-import mongoose, { Document, Schema, Types } from 'mongoose';
+import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IOpeningHour {
-  dayOfWeek: number; // 0=Sunday, 1=Monday...
-  openTime: string; // e.g. "09:00"
-  closeTime: string; // e.g. "22:00"
+  dayOfWeek: number; // 0 = Sunday
+  openTime?: string; // "09:00"
+  closeTime?: string; // "22:00"
   isClosed: boolean;
 }
 
@@ -13,18 +13,34 @@ export interface ISocialLink {
   isActive: boolean;
 }
 
+export interface IPaymentAccount {
+  provider: 'TELEBIRR' | 'CBE' | 'OTHER';
+  accountName: string;
+  accountNumber: string;
+  isDefault: boolean;
+  instructions?: string;
+}
+
+export interface IDeliveryZone {
+  name: string;
+  fee: number;
+  minOrder: number;
+  isActive: boolean;
+}
+
 export interface IBranch extends Document {
-  organizationId: Types.ObjectId;
   name: string;
   nameAm?: string;
+  slug: string;
   description?: string;
   address?: string;
   phone?: string;
   email?: string;
   websiteUrl?: string;
-  taxRate: number; // Percentage, e.g. 15 for 15%
-  operatingHours?: string; // Free-text, e.g. "Mon-Sun 8:00 AM - 10:00 PM"
+  taxRate: number; // VAT percentage, prices are VAT-inclusive
+  operatingHours?: string;
   isOpen: boolean;
+  isAcceptingOrders: boolean;
   bannerUrl?: string;
   settings: {
     logoUrl?: string;
@@ -32,17 +48,20 @@ export interface IBranch extends Document {
     secondaryColor?: string;
     bannerUrl?: string;
     printProfile?: {
-      paperWidth: number; // 58 | 80 (mm)
+      paperWidth: number;
       headerText?: string;
       footerText?: string;
       showLogo?: boolean;
       itemNameLanguage?: 'en' | 'am';
-      kitchenCopies?: number;
-      autoPrintKitchen?: boolean;
     };
   };
   openingHours: IOpeningHour[];
   socialLinks: ISocialLink[];
+  paymentAccounts: IPaymentAccount[];
+  deliveryEnabled: boolean;
+  deliveryZones: IDeliveryZone[];
+  deliveryHours?: string;
+  telegramGroupId?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -50,98 +69,43 @@ export interface IBranch extends Document {
 
 const BranchSchema: Schema = new Schema(
   {
-    organizationId: {
-      type: Schema.Types.ObjectId,
-      ref: 'Organization',
-      required: true,
-    },
-    name: {
+    name: { type: String, required: true, trim: true },
+    nameAm: { type: String, trim: true },
+    slug: {
       type: String,
       required: true,
+      unique: true,
+      lowercase: true,
       trim: true,
     },
-    nameAm: {
-      type: String,
-      trim: true,
-    },
-    description: {
-      type: String,
-      trim: true,
-    },
-    address: {
-      type: String,
-    },
-    phone: {
-      type: String,
-    },
-    email: {
-      type: String,
-    },
-    websiteUrl: {
-      type: String,
-    },
-    taxRate: {
-      type: Number,
-      default: 0,
-      min: 0,
-      max: 100,
-    },
-    operatingHours: {
-      type: String,
-      trim: true,
-    },
-    isOpen: {
-      type: Boolean,
-      default: true,
-    },
-    bannerUrl: {
-      type: String,
-    },
+    description: { type: String, trim: true },
+    address: { type: String, trim: true },
+    phone: { type: String, trim: true },
+    email: { type: String, trim: true, lowercase: true },
+    websiteUrl: { type: String, trim: true },
+    taxRate: { type: Number, default: 15, min: 0, max: 100 },
+    operatingHours: { type: String, trim: true },
+    isOpen: { type: Boolean, default: true },
+    isAcceptingOrders: { type: Boolean, default: true },
+    bannerUrl: { type: String },
     settings: {
       logoUrl: String,
-      primaryColor: {
-        type: String,
-        default: '#1E3A8A',
-      },
-      secondaryColor: {
-        type: String,
-        default: '#3B82F6',
-      },
+      primaryColor: { type: String, default: '#1E3A8A' },
+      secondaryColor: { type: String, default: '#3B82F6' },
       bannerUrl: String,
       printProfile: {
-        paperWidth: {
-          type: Number,
-          enum: [58, 80],
-          default: 80,
-        },
+        paperWidth: { type: Number, enum: [58, 80], default: 80 },
         headerText: String,
         footerText: String,
-        showLogo: {
-          type: Boolean,
-          default: true,
-        },
-        itemNameLanguage: {
-          type: String,
-          enum: ['en', 'am'],
-          default: 'en',
-        },
-        kitchenCopies: {
-          type: Number,
-          default: 1,
-          min: 1,
-          max: 5,
-        },
-        autoPrintKitchen: {
-          type: Boolean,
-          default: false,
-        },
+        showLogo: { type: Boolean, default: true },
+        itemNameLanguage: { type: String, enum: ['en', 'am'], default: 'en' },
       },
     },
     openingHours: [
       {
         dayOfWeek: { type: Number, required: true },
-        openTime: { type: String },
-        closeTime: { type: String },
+        openTime: String,
+        closeTime: String,
         isClosed: { type: Boolean, default: false },
       },
     ],
@@ -152,16 +116,37 @@ const BranchSchema: Schema = new Schema(
         isActive: { type: Boolean, default: true },
       },
     ],
-    isActive: {
-      type: Boolean,
-      default: true,
-    }
+    paymentAccounts: [
+      {
+        provider: {
+          type: String,
+          enum: ['TELEBIRR', 'CBE', 'OTHER'],
+          required: true,
+        },
+        accountName: { type: String, required: true },
+        accountNumber: { type: String, required: true },
+        isDefault: { type: Boolean, default: false },
+        instructions: String,
+      },
+    ],
+    deliveryEnabled: { type: Boolean, default: false },
+    deliveryZones: [
+      {
+        name: { type: String, required: true },
+        fee: { type: Number, default: 0, min: 0 },
+        minOrder: { type: Number, default: 0, min: 0 },
+        isActive: { type: Boolean, default: true },
+      },
+    ],
+    deliveryHours: { type: String, trim: true },
+    telegramGroupId: { type: String, trim: true },
+    isActive: { type: Boolean, default: true },
   },
   {
     timestamps: true,
     toJSON: { virtuals: true },
-    toObject: { virtuals: true }
+    toObject: { virtuals: true },
   }
 );
 
-export default mongoose.model<IBranch>('Branch', BranchSchema);
+export default mongoose.models.Branch || mongoose.model<IBranch>('Branch', BranchSchema);

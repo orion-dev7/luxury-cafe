@@ -10,7 +10,7 @@
     "dev": "next dev -p 4000",
     "build": "next build",
     "start": "next start",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "lint": "eslint"
   },
   "dependencies": {

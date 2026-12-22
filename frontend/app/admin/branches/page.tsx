@@ -1,453 +1,550 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useBranch, type Branch } from "@/contexts/BranchContext";
-import { adminApi } from "@/lib/api/admin";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Plus,
-  Edit2,
   Building2,
+  Clock,
   MapPin,
+  Pencil,
   Phone,
-  Mail,
-  ChevronRight,
-  TrendingUp,
-  TrendingDown,
-  AlertTriangle,
-  Users,
-  X,
+  Plus,
+  Trash2,
+  Truck,
 } from "lucide-react";
+
+import { useBranch } from "@/contexts/BranchContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { adminApi, type BranchInput } from "@/lib/api/admin";
+import type { Branch } from "@/types";
 import EmptyState from "@/components/shared/EmptyState";
-import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import Modal from "@/components/shared/Modal";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
 
-type BranchStats = {
-  id: string;
+interface BranchFormState {
   name: string;
-  revenue: number;
-  orderCount: number;
-  avgTicket: number;
-  weekRevenue: number;
-  revenueChange: number;
-  activeOrders: number;
-  tables: { total: number; occupied: number };
-  staffCount: number;
-  lowStockCount: number;
-};
-
-type EditableBranch = Branch & { email?: string };
-
-interface BranchFormData {
-  organizationId?: string;
-  name: string;
-  nameAm?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
+  nameAm: string;
+  slug: string;
+  description: string;
+  address: string;
+  phone: string;
+  email: string;
+  websiteUrl: string;
+  taxRate: string;
+  isOpen: boolean;
+  isAcceptingOrders: boolean;
+  deliveryEnabled: boolean;
+  deliveryHours: string;
+  telegramGroupId: string;
 }
 
-const formatETB = (n: number) => `ETB ${Math.round(n).toLocaleString("en-US")}`;
+const EMPTY_FORM: BranchFormState = {
+  name: "",
+  nameAm: "",
+  slug: "",
+  description: "",
+  address: "",
+  phone: "",
+  email: "",
+  websiteUrl: "",
+  taxRate: "15",
+  isOpen: true,
+  isAcceptingOrders: true,
+  deliveryEnabled: false,
+  deliveryHours: "",
+  telegramGroupId: "",
+};
 
 export default function AdminBranchesPage() {
-  const router = useRouter();
+  const { branches, userRole, refreshBranches } = useBranch();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const { branches, organization, refreshBranches, setSelectedBranch, userRole } =
-    useBranch();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingBranch, setEditingBranch] = useState<EditableBranch | null>(null);
+  const { toast } = useToast();
+
   const isOwner = userRole === "OWNER";
 
-  const [name, setName] = useState("");
-  const [nameAm, setNameAm] = useState("");
-  const [address, setAddress] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Branch | null>(null);
+  const [form, setForm] = useState<BranchFormState>(EMPTY_FORM);
+  const [deactivateTarget, setDeactivateTarget] = useState<Branch | null>(null);
 
-  const { data: statData } = useQuery({
-    queryKey: ["branchStats"],
-    queryFn: adminApi.getBranchStats,
-    refetchInterval: 30000,
-    staleTime: 15000,
-    enabled: isOwner,
-  });
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setModalOpen(true);
+  };
 
-  const statsByBranch: Record<string, BranchStats> = {};
-  for (const b of statData?.branches ?? []) {
-    statsByBranch[b.id] = b;
-  }
+  const openEdit = (branch: Branch) => {
+    setEditing(branch);
+    setForm({
+      name: branch.name,
+      nameAm: branch.nameAm ?? "",
+      slug: branch.slug ?? "",
+      description: branch.description ?? "",
+      address: branch.address ?? "",
+      phone: branch.phone ?? "",
+      email: branch.email ?? "",
+      websiteUrl: branch.websiteUrl ?? "",
+      taxRate: String(branch.taxRate ?? 15),
+      isOpen: branch.isOpen ?? true,
+      isAcceptingOrders: branch.isAcceptingOrders ?? true,
+      deliveryEnabled: Boolean(branch.deliveryEnabled),
+      deliveryHours: branch.deliveryHours ?? "",
+      telegramGroupId: branch.telegramGroupId ?? "",
+    });
+    setModalOpen(true);
+  };
 
-  const toggleMutation = useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-      adminApi.updateBranch(id, { isActive }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["branchStats"] });
-      refreshBranches();
-    },
-  });
+  const invalidateAll = async () => {
+    await refreshBranches();
+    queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
+    queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
+    queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
+    queryClient.invalidateQueries({ queryKey: ["adminTables"] });
+  };
 
   const saveMutation = useMutation({
-    mutationFn: async (data: BranchFormData) => {
-      if (editingBranch) {
-        return adminApi.updateBranch(editingBranch._id || editingBranch.id, data);
-      }
-      return adminApi.createBranch({
-        name: data.name,
-        organizationId: data.organizationId ?? "",
-        nameAm: data.nameAm,
-        address: data.address,
-        phone: data.phone,
+    mutationFn: () => {
+      const payload: BranchInput = {
+        name: form.name.trim(),
+        nameAm: form.nameAm.trim() || undefined,
+        ...(form.slug.trim() ? { slug: form.slug.trim() } : {}),
+        description: form.description.trim() || undefined,
+        address: form.address.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        email: form.email.trim() || undefined,
+        websiteUrl: form.websiteUrl.trim() || undefined,
+        taxRate: Number(form.taxRate) || 15,
+        isOpen: form.isOpen,
+        isAcceptingOrders: form.isAcceptingOrders,
+        deliveryEnabled: form.deliveryEnabled,
+        deliveryHours: form.deliveryHours.trim() || undefined,
+        telegramGroupId: form.telegramGroupId.trim() || undefined,
+      };
+      return editing
+        ? adminApi.updateBranch(editing.id, payload)
+        : adminApi.createBranch(payload);
+    },
+    onSuccess: async () => {
+      await invalidateAll();
+      setModalOpen(false);
+      setEditing(null);
+      toast({
+        title: editing ? t("Branch updated") : t("Branch created"),
+        type: "success",
       });
     },
-    onSuccess: () => {
-      refreshBranches();
-      closeModal();
-    },
     onError: (err: Error) => {
-      setError(err.message || "An error occurred");
+      toast({
+        title: t("Could not save branch"),
+        description: err.message,
+        type: "error",
+      });
     },
   });
 
-  const openModal = (branch?: EditableBranch) => {
-    setError("");
-    if (branch) {
-      setEditingBranch(branch);
-      setName(branch.name || "");
-      setNameAm(branch.nameAm || "");
-      setAddress(branch.address || "");
-      setPhone(branch.phone || "");
-      setEmail(branch.email || "");
-    } else {
-      setEditingBranch(null);
-      setName("");
-      setNameAm("");
-      setAddress("");
-      setPhone("");
-      setEmail("");
-    }
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditingBranch(null);
-  };
-
-  const handleSave = () => {
-    setError("");
-    if (!name) {
-      setError("Branch name is required");
-      return;
-    }
-    saveMutation.mutate({
-      organizationId: organization?.id,
-      name,
-      nameAm,
-      address,
-      phone,
-      email,
-    });
-  };
+  const deactivateMutation = useMutation({
+    mutationFn: (id: string) => adminApi.deleteBranch(id),
+    onSuccess: async () => {
+      await invalidateAll();
+      setDeactivateTarget(null);
+      toast({
+        title: t("Branch deactivated"),
+        description: t("It no longer appears to customers or staff."),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      setDeactivateTarget(null);
+      toast({
+        title: t("Could not deactivate branch"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
 
   return (
-    <div className="space-y-6">
-      {/* ─── Header ─── */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            Branch Management
+            {t("Branches")}
           </h1>
-          <p className="text-xs text-on-surface-muted mt-1">
-            Manage physical locations, status, and performance at a glance.
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {t("Each branch has its own menu, tables, payment accounts and delivery zones.")}
           </p>
         </div>
         {isOwner && (
-          <button
-            onClick={() => openModal()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary-light transition-colors shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Add Branch
-          </button>
+          <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
+            {t("New Branch")}
+          </Button>
         )}
       </div>
 
-      {/* ─── Branch Cards ─── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {branches.map((branch: EditableBranch) => {
-          const stats = statsByBranch[branch.id] ?? statsByBranch[branch._id ?? ""];
-          const isActive = branch.isActive !== false;
-          const occupiedPct = stats
-            ? Math.round((stats.tables.occupied / Math.max(stats.tables.total, 1)) * 100)
-            : 0;
-          const positiveChange = (stats?.revenueChange ?? 0) >= 0;
+      {!isOwner && (
+        <div className="rounded-xl border border-outline-variant/50 bg-surface-container/60 px-4 py-3 text-xs text-on-surface-muted">
+          {t(
+            "Only the owner can create, edit or deactivate branches. You can view the branches assigned to you.",
+          )}
+        </div>
+      )}
 
-          return (
+      {branches.length === 0 ? (
+        <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
+          <EmptyState
+            icon={<Building2 className="w-7 h-7" />}
+            title={t("No branches yet")}
+            description={t("Create your first branch to start building the menu.")}
+            className="py-12"
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {branches.map((branch) => (
             <div
               key={branch.id}
-              className={`bg-surface-container-lowest rounded-2xl border p-5 flex flex-col transition-shadow hover:shadow-md ${
-                isActive ? "border-outline-variant/20" : "border-outline-variant/20 opacity-70"
-              }`}
+              className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden"
             >
-              {/* Name row */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isActive ? "bg-primary-container/50 text-primary" : "bg-surface-container-high text-on-surface-faint"
-                    }`}
-                  >
-                    <Building2 className="w-5 h-5" />
-                  </div>
+              <div className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-bold text-on-surface truncate">
+                    <h2 className="text-base font-bold text-on-surface truncate">
                       {branch.name}
+                    </h2>
+                    <p className="text-[11px] text-on-surface-faint font-medium mt-0.5">
+                      /{branch.slug}
+                      {branch.nameAm ? ` · ${branch.nameAm}` : ""}
                     </p>
-                    {branch.nameAm && (
-                      <p className="text-[11px] text-on-surface-faint truncate">{branch.nameAm}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                        !branch.isActive
+                          ? "border-outline-variant/50 bg-surface-container text-on-surface-muted"
+                          : branch.isOpen
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-amber-200 bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      {!branch.isActive
+                        ? t("Inactive")
+                        : branch.isOpen
+                          ? t("Open")
+                          : t("Closed")}
+                    </span>
+                    {branch.isActive && !branch.isAcceptingOrders && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700">
+                        {t("Not accepting")}
+                      </span>
                     )}
                   </div>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${
-                    isActive ? "bg-emerald-50 text-emerald-700" : "bg-surface-container-high text-on-surface-muted"
-                  }`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-outline"}`} />
-                  {isActive ? "Active" : "Inactive"}
-                </span>
-              </div>
 
-              {/* Contact */}
-              <div className="mt-3 space-y-1">
-                <p className="text-[11px] text-on-surface-muted flex items-center gap-1.5 truncate">
-                  <MapPin className="w-3 h-3 shrink-0" />
-                  {branch.address || "No address"}
-                </p>
-                <p className="text-[11px] text-on-surface-muted flex items-center gap-1.5 truncate">
-                  <Phone className="w-3 h-3 shrink-0" />
-                  {branch.phone || "No phone"}
-                </p>
-                {branch.email && (
-                  <p className="text-[11px] text-on-surface-muted flex items-center gap-1.5 truncate">
-                    <Mail className="w-3 h-3 shrink-0" />
-                    {branch.email}
+                {branch.description && (
+                  <p className="text-xs text-on-surface-muted leading-relaxed line-clamp-2">
+                    {branch.description}
                   </p>
                 )}
+
+                <div className="space-y-1.5 text-xs text-on-surface-muted">
+                  {branch.address && (
+                    <p className="flex items-start gap-2">
+                      <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-on-surface-faint" />
+                      {branch.address}
+                    </p>
+                  )}
+                  {branch.phone && (
+                    <p className="flex items-center gap-2">
+                      <Phone className="w-3.5 h-3.5 shrink-0 text-on-surface-faint" />
+                      {branch.phone}
+                    </p>
+                  )}
+                  {branch.operatingHours && (
+                    <p className="flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-on-surface-faint" />
+                      {branch.operatingHours}
+                    </p>
+                  )}
+                  <p className="flex items-center gap-2">
+                    <Truck className="w-3.5 h-3.5 shrink-0 text-on-surface-faint" />
+                    {branch.deliveryEnabled
+                      ? `${t("Delivery enabled")}${
+                          branch.deliveryHours
+                            ? ` · ${branch.deliveryHours}`
+                            : ""
+                        }`
+                      : t("Delivery disabled")}
+                  </p>
+                </div>
               </div>
 
-              {/* Health indicators */}
-              {stats ? (
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="bg-surface-container/50 rounded-xl p-3">
-                    <p className="text-[10px] font-semibold text-on-surface-faint uppercase tracking-wider">
-                      Revenue Today
-                    </p>
-                    <p className="text-sm font-bold text-on-surface mt-0.5">
-                      {formatETB(stats.revenue)}
-                    </p>
-                    <p
-                      className={`text-[10px] font-semibold flex items-center gap-0.5 mt-0.5 ${
-                        positiveChange ? "text-success" : "text-danger"
-                      }`}
-                    >
-                      {positiveChange ? (
-                        <TrendingUp className="w-3 h-3" />
-                      ) : (
-                        <TrendingDown className="w-3 h-3" />
-                      )}
-                      {positiveChange ? "+" : ""}
-                      {stats.revenueChange}%
-                    </p>
-                  </div>
-                  <div className="bg-surface-container/50 rounded-xl p-3">
-                    <p className="text-[10px] font-semibold text-on-surface-faint uppercase tracking-wider">
-                      Orders
-                    </p>
-                    <p className="text-sm font-bold text-on-surface mt-0.5">
-                      {stats.orderCount}
-                    </p>
-                    <p className="text-[10px] text-on-surface-faint mt-0.5">
-                      {stats.activeOrders} active
-                    </p>
-                  </div>
-                  <div className="bg-surface-container/50 rounded-xl p-3">
-                    <p className="text-[10px] font-semibold text-on-surface-faint uppercase tracking-wider">
-                      Occupancy
-                    </p>
-                    <p className="text-sm font-bold text-on-surface mt-0.5">
-                      {stats.tables.occupied}/
-                      {stats.tables.total}
-                    </p>
-                    <div className="mt-1.5 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
-                        style={{ width: `${occupiedPct}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="bg-surface-container/50 rounded-xl p-3">
-                    <p className="text-[10px] font-semibold text-on-surface-faint uppercase tracking-wider">
-                      Team & Stock
-                    </p>
-                    <p className="text-sm font-bold text-on-surface mt-0.5 flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="w-3 h-3" /> {stats.staffCount}
-                      </span>
-                      {stats.lowStockCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-warning">
-                          <AlertTriangle className="w-3 h-3" /> {stats.lowStockCount} low
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-4 flex items-center justify-center py-6 text-[11px] text-on-surface-faint">
-                  <LoadingSpinner size="sm" label="Loading performance…" className="mr-1.5" />
-                  Loading performance…
+              {isOwner && branch.isActive && (
+                <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-outline-variant/40 bg-surface-container/30">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openEdit(branch)}
+                    icon={<Pencil className="w-3.5 h-3.5" />}
+                  >
+                    {t("Edit")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDeactivateTarget(branch)}
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    className="text-rose-600"
+                  >
+                    {t("Deactivate")}
+                  </Button>
                 </div>
               )}
-
-              {/* Actions */}
-              <div className="mt-4 pt-4 border-t border-outline-variant/20 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                  {isOwner && (
-                    <button
-                      onClick={() =>
-                        toggleMutation.mutate({ id: branch.id, isActive: !isActive })
-                      }
-                      disabled={toggleMutation.isPending}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-50 ${
-                        isActive
-                          ? "bg-surface-container-high text-on-surface-muted hover:bg-outline-variant/40"
-                          : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      }`}
-                    >
-                      {isActive ? "Deactivate" : "Activate"}
-                    </button>
-                  )}
-                  {isOwner && (
-                    <button
-                      onClick={() => openModal(branch)}
-                      className="p-1.5 rounded-lg text-on-surface-faint hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    setSelectedBranch(branch.id);
-                    router.push("/admin");
-                  }}
-                  className="inline-flex items-center gap-1 text-primary text-xs font-bold hover:underline"
-                >
-                  Dashboard <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
             </div>
-          );
-        })}
-
-        {branches.length === 0 && (
-          <EmptyState
-            icon={<Building2 className="w-8 h-8" />}
-            title="No branches found"
-            description={isOwner ? "Click “Add Branch” to create your first location." : undefined}
-            className="col-span-full rounded-2xl"
-          />
-        )}
-      </div>
-
-      {/* ─── Create / Edit Modal ─── */}
-      {isModalOpen && (
-        <div className="modal-backdrop fixed inset-0 bg-primary/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="modal-card bg-surface-container-lowest rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-outline-variant/20 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-on-surface">
-                {editingBranch ? "Edit Branch" : "Add Branch"}
-              </h2>
-              <button onClick={closeModal} className="text-on-surface-faint hover:text-on-surface">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              {error && (
-                <div className="p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-100">
-                  {error}
-                </div>
-              )}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-on-surface">Branch Name (English) *</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-container-low border border-outline-variant/50 rounded-lg text-sm text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="e.g. Downtown Branch"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-on-surface">Branch Name (Amharic)</label>
-                <input
-                  type="text"
-                  value={nameAm}
-                  onChange={(e) => setNameAm(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-container-low border border-outline-variant/50 rounded-lg text-sm text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="e.g. ዳውንታውን ቅርንጫፍ"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-on-surface">Address</label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-container-low border border-outline-variant/50 rounded-lg text-sm text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="e.g. 123 Main St"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-on-surface">Phone</label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-container-low border border-outline-variant/50 rounded-lg text-sm text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="+251 ..."
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-on-surface">Email</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-container-low border border-outline-variant/50 rounded-lg text-sm text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="branch@restaurant.com"
-                />
-              </div>
-            </div>
-            <div className="px-6 py-4 border-t border-outline-variant/20 flex justify-end gap-3 bg-surface-container/50">
-              <button
-                onClick={closeModal}
-                className="px-4 py-2 text-xs font-semibold text-on-surface-muted hover:text-on-surface transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saveMutation.isPending}
-                className="px-4 py-2 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-light transition-colors disabled:opacity-50"
-              >
-                {saveMutation.isPending ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
       )}
+
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? t("Edit Branch") : t("New Branch")}
+        description={
+          editing
+            ? t("Update branch details. Menu settings live in Settings.")
+            : t("Create a new branch. You can refine its settings afterwards.")
+        }
+        size="lg"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!form.name.trim() || saveMutation.isPending) return;
+            saveMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="branch-name" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Name")} *
+              </label>
+              <input
+                id="branch-name"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-name-am" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Amharic name")}
+              </label>
+              <input
+                id="branch-name-am"
+                value={form.nameAm}
+                onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-slug" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("URL slug")}
+              </label>
+              <input
+                id="branch-slug"
+                value={form.slug}
+                onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                placeholder={t("e.g. bole (auto-generated if empty)")}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-tax" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("VAT rate (%)")}
+              </label>
+              <input
+                id="branch-tax"
+                type="number"
+                min={0}
+                max={100}
+                value={form.taxRate}
+                onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="branch-description" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Description")}
+            </label>
+            <textarea
+              id="branch-description"
+              rows={2}
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="branch-address" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Address")}
+              </label>
+              <input
+                id="branch-address"
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-phone" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Phone")}
+              </label>
+              <input
+                id="branch-phone"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-email" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Email")}
+              </label>
+              <input
+                id="branch-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-website" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Website URL")}
+              </label>
+              <input
+                id="branch-website"
+                type="url"
+                value={form.websiteUrl}
+                onChange={(e) =>
+                  setForm({ ...form, websiteUrl: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-delivery-hours" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Delivery hours")}
+              </label>
+              <input
+                id="branch-delivery-hours"
+                value={form.deliveryHours}
+                onChange={(e) =>
+                  setForm({ ...form, deliveryHours: e.target.value })
+                }
+                placeholder={t("e.g. 11:00 – 21:30")}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-telegram" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Telegram group ID")}
+              </label>
+              <input
+                id="branch-telegram"
+                value={form.telegramGroupId}
+                onChange={(e) =>
+                  setForm({ ...form, telegramGroupId: e.target.value })
+                }
+                placeholder={t("e.g. -1001234567890")}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+              <input
+                type="checkbox"
+                checked={form.isOpen}
+                onChange={(e) => setForm({ ...form, isOpen: e.target.checked })}
+                className="rounded border-outline-variant"
+              />
+              {t("Open")}
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+              <input
+                type="checkbox"
+                checked={form.isAcceptingOrders}
+                onChange={(e) =>
+                  setForm({ ...form, isAcceptingOrders: e.target.checked })
+                }
+                className="rounded border-outline-variant"
+              />
+              {t("Accepting orders")}
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+              <input
+                type="checkbox"
+                checked={form.deliveryEnabled}
+                onChange={(e) =>
+                  setForm({ ...form, deliveryEnabled: e.target.checked })
+                }
+                className="rounded border-outline-variant"
+              />
+              {t("Delivery enabled")}
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setModalOpen(false)}
+              disabled={saveMutation.isPending}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saveMutation.isPending}
+              disabled={saveMutation.isPending || !form.name.trim()}
+            >
+              {editing ? t("Save changes") : t("Create Branch")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deactivateTarget)}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={() => {
+          if (deactivateTarget) deactivateMutation.mutate(deactivateTarget.id);
+        }}
+        title={t("Deactivate branch?")}
+        description={
+          deactivateTarget
+            ? `${t("Deactivate")} "${deactivateTarget.name}"? ${t("Past orders are kept, but the branch is hidden from customers and staff who are not assigned to it.")}`
+            : undefined
+        }
+        confirmLabel={t("Deactivate")}
+        variant="danger"
+        loading={deactivateMutation.isPending}
+      />
     </div>
   );
 }

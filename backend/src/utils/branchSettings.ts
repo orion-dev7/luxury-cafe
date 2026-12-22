@@ -1,7 +1,9 @@
 import { IBranch } from '../models/Branch';
 
-// Maps a Branch document to the restaurant settings shape the public menu
-// and admin settings screens expect (frontend `RestaurantSettings`).
+/**
+ * Map a Branch document to the settings shape the public menu and admin
+ * settings screens expect (frontend `RestaurantSettings`).
+ */
 export const toRestaurantSettings = (branch: IBranch | any) => {
   const socialLink = (platform: string) =>
     branch.socialLinks?.find((link: any) => link.platform === platform)?.url;
@@ -10,15 +12,18 @@ export const toRestaurantSettings = (branch: IBranch | any) => {
     id: branch._id,
     name: branch.name,
     nameAm: branch.nameAm,
+    slug: branch.slug,
     description: branch.description,
     address: branch.address,
     phone: branch.phone,
+    email: branch.email,
     websiteUrl: branch.websiteUrl || socialLink('website'),
     facebookUrl: socialLink('facebook'),
     instagramUrl: socialLink('instagram'),
     operatingHours: branch.operatingHours,
     isOpen: branch.isOpen,
-    taxRate: branch.taxRate ?? 0,
+    isAcceptingOrders: branch.isAcceptingOrders,
+    taxRate: branch.taxRate ?? 15,
     bannerUrl: branch.bannerUrl || branch.settings?.bannerUrl || null,
     settings: {
       logoUrl: branch.settings?.logoUrl || null,
@@ -29,5 +34,10 @@ export const toRestaurantSettings = (branch: IBranch | any) => {
     },
     openingHours: branch.openingHours || [],
     socialLinks: branch.socialLinks || [],
+    paymentAccounts: branch.paymentAccounts || [],
+    deliveryEnabled: Boolean(branch.deliveryEnabled),
+    deliveryZones: branch.deliveryZones || [],
+    deliveryHours: branch.deliveryHours || '',
+    telegramGroupId: branch.telegramGroupId || '',
   };
 };

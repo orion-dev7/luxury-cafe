@@ -1,626 +1,759 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api/admin";
-import { useEffect, useRef, useState } from "react";
-import { Food } from "@/types";
+import { useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Plus,
-  UtensilsCrossed,
-  Pencil,
-  Trash2,
-  Upload,
-  Loader2,
-  X,
-  Check,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
-  Banknote,
-  Tag,
+  Pencil,
+  Plus,
+  Store,
+  Trash2,
+  UtensilsCrossed,
+  X,
 } from "lucide-react";
-import Image from "next/image";
-import ExportButton, { type ExportAction } from "@/components/admin/ExportButton";
-import MenuPrintSheet from "@/components/admin/MenuPrintSheet";
-import { toCSV, downloadCSV, dateStamp } from "@/lib/export/csv";
-import { printSelector, exportElementToPDF } from "@/lib/export/pdf";
+
+import { useBranch } from "@/contexts/BranchContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { adminApi, type FoodInput } from "@/lib/api/admin";
+import type { Category, Food } from "@/types";
+import { formatCurrency } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import ErrorState from "@/components/shared/ErrorState";
+import EmptyState from "@/components/shared/EmptyState";
+import Modal from "@/components/shared/Modal";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
+
+const MAX_IMAGES = 5;
+
+interface FoodFormState {
+  name: string;
+  nameAm: string;
+  categoryId: string;
+  description: string;
+  descriptionAm: string;
+  price: string;
+  isAvailable: boolean;
+  isPopular: boolean;
+  isChefRecommended: boolean;
+  isNewItem: boolean;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isHalal: boolean;
+  isSpicy: boolean;
+  containsNuts: boolean;
+  isGlutenFree: boolean;
+}
+
+const EMPTY_FORM: FoodFormState = {
+  name: "",
+  nameAm: "",
+  categoryId: "",
+  description: "",
+  descriptionAm: "",
+  price: "",
+  isAvailable: true,
+  isPopular: false,
+  isChefRecommended: false,
+  isNewItem: false,
+  isVegetarian: false,
+  isVegan: false,
+  isHalal: false,
+  isSpicy: false,
+  containsNuts: false,
+  isGlutenFree: false,
+};
+
+const FLAGS: Array<{ key: keyof FoodFormState; label: string }> = [
+  { key: "isAvailable", label: "Available" },
+  { key: "isPopular", label: "Popular" },
+  { key: "isChefRecommended", label: "Chef recommended" },
+  { key: "isNewItem", label: "New item" },
+  { key: "isVegetarian", label: "Vegetarian" },
+  { key: "isVegan", label: "Vegan" },
+  { key: "isHalal", label: "Halal" },
+  { key: "isSpicy", label: "Spicy" },
+  { key: "containsNuts", label: "Contains nuts" },
+  { key: "isGlutenFree", label: "Gluten free" },
+];
 
 export default function AdminFoodsPage() {
+  const { selectedBranch, branches } = useBranch();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingFood, setEditingFood] = useState<Partial<Food> | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  // Image handling is now driven from inside the modal
-  const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
-  const [imageFiles, setImageFiles] = useState<{file: File, preview: string}[]>([]);
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: foods, isLoading } = useQuery({
-    queryKey: ["adminFoods"],
-    queryFn: () => adminApi.getFoods(),
-  });
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Food | null>(null);
+  const [form, setForm] = useState<FoodFormState>(EMPTY_FORM);
+  const [keptUrls, setKeptUrls] = useState<string[]>([]);
+  const [originalUrls, setOriginalUrls] = useState<string[]>([]);
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<Food | null>(null);
 
-  const { data: categories } = useQuery({
-    queryKey: ["adminCategories"],
+  const categoriesQuery = useQuery({
+    queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
     queryFn: () => adminApi.getCategories(),
   });
 
+  const foodsQuery = useQuery({
+    queryKey: [
+      "adminFoods",
+      selectedBranch?.id ?? "all",
+      categoryFilter,
+    ],
+    queryFn: () =>
+      adminApi.getFoods(categoryFilter ? { categoryId: categoryFilter } : undefined),
+  });
+
+  const categories = useMemo<Category[]>(
+    () => categoriesQuery.data ?? [],
+    [categoriesQuery.data],
+  );
+  const foods = useMemo<Food[]>(
+    () => foodsQuery.data ?? [],
+    [foodsQuery.data],
+  );
+
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+
+  const branchName = useMemo(() => {
+    const map = new Map(branches.map((b) => [b.id, b.name]));
+    return (branchId: string) => map.get(branchId) ?? "";
+  }, [branches]);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
+    queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
+  };
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({
+      ...EMPTY_FORM,
+      categoryId: categoryFilter || categories[0]?.id || "",
+    });
+    setKeptUrls([]);
+    setOriginalUrls([]);
+    setNewFiles([]);
+    setModalOpen(true);
+  };
+
+  const openEdit = (food: Food) => {
+    setEditing(food);
+    setForm({
+      name: food.name,
+      nameAm: food.nameAm ?? "",
+      categoryId: food.categoryId,
+      description: food.description ?? "",
+      descriptionAm: food.descriptionAm ?? "",
+      price: String(food.price ?? ""),
+      isAvailable: food.isAvailable,
+      isPopular: food.isPopular,
+      isChefRecommended: food.isChefRecommended,
+      isNewItem: food.isNewItem,
+      isVegetarian: food.isVegetarian,
+      isVegan: food.isVegan,
+      isHalal: food.isHalal,
+      isSpicy: food.isSpicy,
+      containsNuts: food.containsNuts,
+      isGlutenFree: food.isGlutenFree,
+    });
+    setKeptUrls(food.imageUrls ?? []);
+    setOriginalUrls(food.imageUrls ?? []);
+    setNewFiles([]);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+    setNewFiles([]);
+    setKeptUrls([]);
+    setOriginalUrls([]);
+  };
+
   const saveMutation = useMutation({
-    mutationFn: async ({
-      food,
-      files,
-      existingUrls,
-    }: {
-      food: Partial<Food>;
-      files: File[];
-      existingUrls: string[];
-    }) => {
-      const saved = food.id
-        ? await adminApi.updateFood(food.id, food)
-        : await adminApi.createFood(food);
-
-      // Call upload if we have new files OR if we are updating an existing food (to sync deletions)
-      if (files.length > 0 || food.id) {
-        if (!food.id && files.length === 0) return saved; // no-op for new food without images
-
-        const formData = new FormData();
-        files.forEach((file) => formData.append("images", file));
-        existingUrls.forEach((url) => formData.append("existingImageUrls", url));
-        
-        await adminApi.uploadFoodImage(saved.id, formData);
+    mutationFn: async () => {
+      const price = Number(form.price);
+      if (!form.name.trim() || !form.categoryId || !Number.isFinite(price) || price < 0) {
+        throw new Error(t("Name, category and a valid price are required."));
       }
 
-      return saved;
+      const payload: FoodInput = {
+        name: form.name.trim(),
+        nameAm: form.nameAm.trim() || undefined,
+        categoryId: form.categoryId,
+        description: form.description.trim() || undefined,
+        descriptionAm: form.descriptionAm.trim() || undefined,
+        price,
+        isAvailable: form.isAvailable,
+        isPopular: form.isPopular,
+        isChefRecommended: form.isChefRecommended,
+        isNewItem: form.isNewItem,
+        isVegetarian: form.isVegetarian,
+        isVegan: form.isVegan,
+        isHalal: form.isHalal,
+        isSpicy: form.isSpicy,
+        containsNuts: form.containsNuts,
+        isGlutenFree: form.isGlutenFree,
+      };
+
+      let foodId: string;
+      if (editing) {
+        await adminApi.updateFood(editing.id, payload);
+        foodId = editing.id;
+      } else {
+        const created = await adminApi.createFood(payload);
+        foodId = created.id;
+      }
+
+      if (newFiles.length > 0) {
+        await adminApi.uploadFoodImages(
+          foodId,
+          newFiles,
+          editing ? keptUrls : [],
+        );
+      } else if (editing) {
+        const keptChanged =
+          keptUrls.length !== originalUrls.length ||
+          keptUrls.some((url, index) => url !== originalUrls[index]);
+        if (keptChanged) {
+          if (keptUrls.length === 0) {
+            if (originalUrls.length > 0) {
+              await adminApi.deleteFoodImages(foodId);
+            }
+          } else {
+            await adminApi.uploadFoodImages(foodId, [], keptUrls);
+          }
+        }
+      }
+
+      return foodId;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
-      setSaveError(null);
+      invalidate();
       closeModal();
+      toast({
+        title: editing ? t("Food updated") : t("Food created"),
+        type: "success",
+      });
     },
-    onError: (error) => {
-      console.error("Failed to save food item:", error);
-      setSaveError(error instanceof Error ? error.message : "Failed to save item.");
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not save food"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: (food: Food) =>
+      adminApi.toggleFoodAvailability(food.id, !food.isAvailable),
+    onSuccess: () => {
+      invalidate();
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not update availability"),
+        description: err.message,
+        type: "error",
+      });
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: adminApi.deleteFood,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["adminFoods"] }),
+    mutationFn: (id: string) => adminApi.deleteFood(id),
+    onSuccess: () => {
+      invalidate();
+      setDeleteTarget(null);
+      toast({ title: t("Food deleted"), type: "success" });
+    },
+    onError: (err: Error) => {
+      setDeleteTarget(null);
+      toast({
+        title: t("Could not delete food"),
+        description: err.message,
+        type: "error",
+      });
+    },
   });
 
-  const handleExport = async (action: ExportAction) => {
-    if (!foods) return;
-
-    if (action === "csv") {
-      const rows = foods.map((food) => ({
-        Category: categories?.find((c) => c.id === food.categoryId)?.name || "—",
-        Item: food.name,
-        Amharic: food.nameAm || "",
-        Description: food.description || "",
-        Price: food.price.toFixed(2),
-        Status: food.isAvailable ? "Available" : "Unavailable",
-      }));
-      downloadCSV(`menu-${dateStamp()}.csv`, toCSV(rows));
-    } else if (action === "pdf") {
-      const el = document.getElementById("menu-print-sheet");
-      if (!el) return;
-      await exportElementToPDF(el, `menu-${dateStamp()}.pdf`);
-    } else if (action === "print") {
-      await printSelector("#menu-print-sheet", "Menu");
-    }
-  };
-
-  const openModal = (food: Partial<Food> | null) => {
-    setEditingFood(
-      food ?? {
-        isAvailable: true,
-        price: 0,
-        categoryId: categories?.[0]?.id || "",
-      },
-    );
-    setExistingImageUrls(food?.imageUrls || (food?.imageUrl ? [food.imageUrl] : []));
-    setImageFiles([]);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditingFood(null);
-    setExistingImageUrls([]);
-    setImageFiles(prev => {
-      prev.forEach(p => URL.revokeObjectURL(p.preview));
-      return [];
-    });
-  };
-
-  const handleFileSelect = (files: FileList) => {
-    const newFiles = Array.from(files);
-    const spaceLeft = Math.max(0, 5 - (existingImageUrls.length + imageFiles.length));
-    
-    if (spaceLeft > 0) {
-      const added = newFiles.slice(0, spaceLeft).map(file => ({
-        file,
-        preview: URL.createObjectURL(file)
-      }));
-      setImageFiles(prev => [...prev, ...added]);
-    }
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const removeExistingImage = (index: number) => {
-    setExistingImageUrls(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const removeNewImage = (index: number) => {
-    setImageFiles(prev => {
-      const removed = prev[index];
-      if (removed) URL.revokeObjectURL(removed.preview);
-      return prev.filter((_, i) => i !== index);
-    });
-  };
-
-  // Clean up any blob preview URL when the modal closes/unmounts
-  useEffect(() => {
-    return () => {
-      imageFiles.forEach((prev) => {
-        URL.revokeObjectURL(prev.preview);
+  const handleFilesSelected = (files: FileList | null) => {
+    if (!files?.length) return;
+    const remaining = MAX_IMAGES - keptUrls.length - newFiles.length;
+    if (remaining <= 0) {
+      toast({
+        title: t("Image limit reached"),
+        description: t(`A food item can have up to ${MAX_IMAGES} images.`),
+        type: "warning",
       });
-    };
-  }, [imageFiles]);
+      return;
+    }
+    const picked = Array.from(files).slice(0, remaining);
+    setNewFiles((prev) => [...prev, ...picked]);
+  };
+
+  const totalImages = keptUrls.length + newFiles.length;
+  const canCreate = Boolean(selectedBranch) && categories.length > 0;
+  const submitDisabled =
+    saveMutation.isPending ||
+    !form.name.trim() ||
+    !form.categoryId ||
+    !form.price.trim() ||
+    Number(form.price) < 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-on-surface">
-            Food Items
+          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+            {t("Foods")}
           </h1>
-          <p className="text-xs text-on-surface-muted mt-1">
-            Manage your menu offerings, pricing, availability, and media.
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {t("Manage dishes, prices, availability and photos.")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <ExportButton onExport={handleExport} label="Export Menu" />
-          <button
-            onClick={() => openModal(null)}
-            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs"
+        <div className="flex flex-col items-end gap-1">
+          <Button
+            onClick={openCreate}
+            disabled={!canCreate}
+            icon={<Plus className="w-4 h-4" />}
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Food Item</span>
-          </button>
+            {t("New Food")}
+          </Button>
+          {!selectedBranch ? (
+            <p className="text-[11px] text-amber-600 font-medium">
+              {t("Select a specific branch first.")}
+            </p>
+          ) : categories.length === 0 && !categoriesQuery.isLoading ? (
+            <p className="text-[11px] text-amber-600 font-medium">
+              {t("Create a category first.")}
+            </p>
+          ) : null}
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-12 flex flex-col items-center justify-center text-center shadow-xs">
-          <LoadingSpinner size="md" label="Loading menu items…" className="mb-3" />
-          <p className="text-xs font-semibold text-on-surface">
-            Loading menu items
-          </p>
-          <p className="text-[11px] text-on-surface-muted mt-0.5">
-            Fetching the latest database records...
-          </p>
-        </div>
-      ) : !foods || foods.length === 0 ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-12 flex flex-col items-center justify-center text-center shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-surface-container-high flex items-center justify-center mb-3 text-on-surface-faint">
-            <UtensilsCrossed className="w-6 h-6" />
-          </div>
-          <h3 className="text-xs font-semibold text-on-surface">
-            No food items found
-          </h3>
-          <p className="text-[11px] text-on-surface-muted max-w-xs mt-1 mb-4">
-            Get started by adding your first dish or menu item.
-          </p>
+      {/* Category filter */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter("")}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            categoryFilter === ""
+              ? "bg-primary text-on-primary"
+              : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+          }`}
+        >
+          {t("All Categories")}
+        </button>
+        {categories.map((category) => (
           <button
-            onClick={() => openModal(null)}
-            className="inline-flex items-center space-x-2 px-3.5 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary transition-all shadow-xs"
+            key={category.id}
+            type="button"
+            onClick={() => setCategoryFilter(category.id)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              categoryFilter === category.id
+                ? "bg-primary text-on-primary"
+                : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+            }`}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Item</span>
+            {category.name}
           </button>
-        </div>
-      ) : (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-surface-container/50 border-b border-outline-variant/40">
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase">
-                    Item Details
-                  </th>
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase">
-                    Category
-                  </th>
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase">
-                    Price
-                  </th>
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase">
-                    Status
-                  </th>
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase">
-                    Image
-                  </th>
-                  <th className="py-3 px-4 text-[11px] font-semibold tracking-wider text-on-surface-muted uppercase text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-xs">
-                {foods.map((food) => {
-                  const categoryName =
-                    categories?.find((c) => c.id === food.categoryId)?.name ||
-                    "—";
+        ))}
+      </div>
 
-                  return (
-                    <tr
-                      key={food.id}
-                      className="hover:bg-surface-container/40 transition-colors group"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-on-surface">
-                          {food.name}
-                        </div>
-                        {food.description && (
-                          <div className="text-[11px] text-on-surface-muted truncate max-w-xs mt-0.5">
-                            {food.description}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface-muted text-[11px] font-medium border border-outline-variant/60">
-                          {categoryName}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 font-semibold text-on-surface">
-                        ETB {food.price.toFixed(2)}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
-                            food.isAvailable
-                              ? "bg-success-container text-on-success-container border-success/30"
-                              : "bg-danger-container text-on-danger-container border-danger/30"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              food.isAvailable
-                                ? "bg-success"
-                                : "bg-danger"
-                            }`}
-                          />
-                          <span>
-                            {food.isAvailable ? "Available" : "Unavailable"}
-                          </span>
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        {(food.imageUrls && food.imageUrls.length > 0) ? (
-                          <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container">
-                            <Image
-                              src={food.imageUrls[0]}
-                              alt={food.name}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
-                        ) : food.imageUrl ? (
-                          <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container">
-                            <Image
-                              src={food.imageUrl}
-                              alt={food.name}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="w-8 h-8 rounded-lg bg-surface-container-high border border-outline-variant/40 flex items-center justify-center text-on-surface-faint">
-                            <ImageIcon className="w-4 h-4" />
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center space-x-1">
-                          <button
-                            onClick={() => openModal(food)}
-                            className="p-1.5 text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors"
-                            title="Edit Item"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  `Are you sure you want to delete "${food.name}"?`,
-                                )
-                              ) {
-                                deleteMutation.mutate(food.id);
-                              }
-                            }}
-                            disabled={deleteMutation.isPending}
-                            className="p-1.5 text-on-surface-faint hover:text-danger hover:bg-danger-container rounded-lg transition-colors"
-                            title="Delete Item"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <UtensilsCrossed className="w-4 h-4 text-on-surface-faint" />
+            {foods.length} {t(foods.length === 1 ? "item" : "items")}
           </div>
         </div>
-      )}
 
-      {isModalOpen && (
-        <div className="modal-backdrop fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="modal-card bg-surface-container-lowest rounded-2xl border border-outline-variant/50 shadow-xl max-w-md w-full p-6 space-y-5">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-outline-variant/40">
-              <h2 className="text-base font-bold text-on-surface">
-                {editingFood?.id ? "Edit Food Item" : "Add Food Item"}
-              </h2>
-              <button
-                onClick={closeModal}
-                className="p-1 text-on-surface-faint hover:text-on-surface-muted rounded-lg hover:bg-surface-container-high transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        {(foodsQuery.isLoading || categoriesQuery.isLoading) && (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
+            <LoadingSpinner size="sm" label={t("Loading foods…")} />
+            {t("Loading foods…")}
+          </div>
+        )}
 
-            <div className="space-y-4 text-xs">
-              {/* Image picker */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-on-surface-muted">
-                  Item Images (Max 5)
-                </label>
-                <div className="flex flex-col space-y-3">
-                  {(existingImageUrls.length > 0 || imageFiles.length > 0) ? (
-                    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
-                      {existingImageUrls.map((src, i) => (
-                        <div key={`exist-${i}`} className="relative w-16 h-16 rounded-xl overflow-hidden border border-outline-variant/50 bg-surface-container shrink-0 group">
-                          <Image src={src} alt="Preview" fill className="object-cover" />
-                          <button type="button" onClick={() => removeExistingImage(i)} className="absolute top-1 right-1 bg-surface-container-lowest/90 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-xs">
-                            <X className="w-3 h-3 text-danger" />
-                          </button>
-                        </div>
-                      ))}
-                      {imageFiles.map((f, i) => (
-                        <div key={`new-${i}`} className="relative w-16 h-16 rounded-xl overflow-hidden border border-outline-variant/50 bg-surface-container shrink-0 group">
-                          <Image src={f.preview} alt="Preview" fill className="object-cover" />
-                          <button type="button" onClick={() => removeNewImage(i)} className="absolute top-1 right-1 bg-surface-container-lowest/90 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-xs">
-                            <X className="w-3 h-3 text-danger" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="w-16 h-16 rounded-xl border border-outline-variant/50 bg-surface-container flex items-center justify-center text-on-surface-faint">
-                      <ImageIcon className="w-6 h-6" />
-                    </div>
-                  )}
+        {foodsQuery.isError && !foodsQuery.isLoading && (
+          <ErrorState
+            title={t("Failed to load foods")}
+            onRetry={() => foodsQuery.refetch()}
+            className="py-8"
+          />
+        )}
 
-                  <div className="flex items-center space-x-3">
-                    {(existingImageUrls.length + imageFiles.length) < 5 && (
-                      <label className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-[11px] font-semibold text-on-surface-muted hover:bg-surface-container-high transition-colors w-fit">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Add Image</span>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => {
-                            if (e.target.files && e.target.files.length > 0) {
-                              handleFileSelect(e.target.files);
-                            }
-                          }}
-                          className="hidden"
+        {!foodsQuery.isLoading &&
+          !foodsQuery.isError &&
+          foods.length === 0 && (
+            <EmptyState
+              icon={<UtensilsCrossed className="w-7 h-7" />}
+              title={t("No food items yet")}
+              description={t("Add dishes to your menu so customers can order them.")}
+              className="py-10"
+            />
+          )}
+
+        {!foodsQuery.isLoading &&
+          !foodsQuery.isError &&
+          foods.length > 0 && (
+            <div className="divide-y divide-outline-variant/40">
+              {foods.map((food) => {
+                const image =
+                  food.imageUrls?.[0] || food.thumbnailUrl || undefined;
+                const category = categoryById.get(food.categoryId);
+                return (
+                  <div
+                    key={food.id}
+                    className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-surface-container overflow-hidden shrink-0 flex items-center justify-center text-on-surface-faint">
+                      {image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={image}
+                          alt={food.name}
+                          className="w-full h-full object-cover"
                         />
-                      </label>
-                    )}
+                      ) : (
+                        <ImageIcon className="w-5 h-5" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-on-surface flex flex-wrap items-center gap-2">
+                        {food.name}
+                        {!food.isAvailable && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700">
+                            {t("Sold out")}
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-on-surface-muted mt-0.5 flex flex-wrap items-center gap-2">
+                        <span>{category?.name ?? t("Uncategorised")}</span>
+                        <span className="font-bold text-on-surface">
+                          {formatCurrency(food.price)}
+                        </span>
+                        {!selectedBranch && branchName(food.branchId) && (
+                          <span className="inline-flex items-center gap-1 text-on-surface-faint">
+                            <Store className="w-3 h-3" />
+                            {branchName(food.branchId)}
+                          </span>
+                        )}
+                        {food.imageUrls?.length > 0 && (
+                          <span className="text-on-surface-faint">
+                            {food.imageUrls.length}{" "}
+                            {t(food.imageUrls.length === 1 ? "photo" : "photos")}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleMutation.mutate(food)}
+                        disabled={toggleMutation.isPending}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          food.isAvailable
+                            ? "text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
+                            : "text-on-surface-muted bg-surface-container hover:bg-surface-container-high"
+                        }`}
+                        title={
+                          food.isAvailable
+                            ? t("Mark as sold out")
+                            : t("Mark as available")
+                        }
+                      >
+                        {food.isAvailable ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                        {food.isAvailable ? t("Available") : t("Sold out")}
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEdit(food)}
+                        icon={<Pencil className="w-3.5 h-3.5" />}
+                      >
+                        {t("Edit")}
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(food)}
+                        className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                        aria-label={t("Delete")}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })}
+            </div>
+          )}
+      </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-on-surface-muted">
-                  Item Name
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="English Name"
-                    value={editingFood?.name || ""}
-                    onChange={(e) =>
-                      setEditingFood({ ...editingFood, name: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Amharic Name"
-                    value={editingFood?.nameAm || ""}
-                    onChange={(e) =>
-                      setEditingFood({ ...editingFood, nameAm: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all font-amharic"
-                  />
-                </div>
-              </div>
+      {/* Create / edit modal */}
+      <Modal
+        isOpen={modalOpen}
+        onClose={closeModal}
+        title={editing ? t("Edit Food") : t("New Food")}
+        size="lg"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!submitDisabled) saveMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="food-name" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Name")} *
+              </label>
+              <input
+                id="food-name"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="food-name-am" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Amharic name")}
+              </label>
+              <input
+                id="food-name-am"
+                value={form.nameAm}
+                onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="food-category" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Category")} *
+              </label>
+              <select
+                id="food-category"
+                required
+                value={form.categoryId}
+                onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="">{t("Select a category")}</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="food-price" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Price (ETB)")} *
+              </label>
+              <input
+                id="food-price"
+                type="number"
+                min={0}
+                step="0.01"
+                required
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-on-surface-muted">
-                    Price (ETB)
-                  </label>
-                  <div className="relative">
-                    <Banknote className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted" />
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={editingFood?.price || 0}
-                      onChange={(e) =>
-                        setEditingFood({
-                          ...editingFood,
-                          price: parseFloat(e.target.value) || 0,
-                        })
-                      }
-                      className="w-full pl-8 pr-3 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
-                    />
-                  </div>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="food-desc" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Description")}
+              </label>
+              <textarea
+                id="food-desc"
+                rows={2}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="food-desc-am" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Amharic description")}
+              </label>
+              <textarea
+                id="food-desc-am"
+                rows={2}
+                value={form.descriptionAm}
+                onChange={(e) =>
+                  setForm({ ...form, descriptionAm: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-on-surface-muted">
-                    Category
-                  </label>
-                  <div className="relative">
-                    <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-faint pointer-events-none" />
-                    <select
-                      value={editingFood?.categoryId || ""}
-                      onChange={(e) =>
-                        setEditingFood({
-                          ...editingFood,
-                          categoryId: e.target.value,
-                        })
-                      }
-                      className="w-full pl-8 pr-3 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all appearance-none"
-                    >
-                      {categories?.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-on-surface-muted">
-                  Description
-                </label>
-                <div className="flex gap-2">
-                  <textarea
-                    placeholder="English Description"
-                    value={editingFood?.description || ""}
-                    onChange={(e) =>
-                      setEditingFood({
-                        ...editingFood,
-                        description: e.target.value,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all resize-none"
-                    rows={3}
-                  />
-                  <textarea
-                    placeholder="Amharic Description"
-                    value={editingFood?.descriptionAm || ""}
-                    onChange={(e) =>
-                      setEditingFood({
-                        ...editingFood,
-                        descriptionAm: e.target.value,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-surface-container/40 border border-outline-variant/50 rounded-xl text-xs font-medium text-on-surface placeholder:text-on-surface-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all resize-none font-amharic"
-                    rows={3}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container/50 border border-outline-variant/40">
-                <div>
-                  <div className="text-xs font-semibold text-on-surface">
-                    Available Today
-                  </div>
-                  <div className="text-[11px] text-on-surface-muted">
-                    Toggle to immediately list or unlist from customer menu.
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditingFood({
-                      ...editingFood,
-                      isAvailable: !(editingFood?.isAvailable ?? true),
-                    })
+          {/* Flags */}
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {FLAGS.map((flag) => (
+              <label
+                key={flag.key}
+                className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(form[flag.key])}
+                  onChange={(e) =>
+                    setForm({ ...form, [flag.key]: e.target.checked })
                   }
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    (editingFood?.isAvailable ?? true)
-                      ? "bg-primary"
-                      : "bg-outline-variant/40"
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow-xs ring-0 transition duration-200 ease-in-out ${
-                      (editingFood?.isAvailable ?? true)
-                        ? "translate-x-4"
-                        : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </div>
+                  className="rounded border-outline-variant"
+                />
+                {t(flag.label)}
+              </label>
+            ))}
+          </div>
+
+          {/* Images */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-on-surface">
+                {t("Photos")}{" "}
+                <span className="font-normal text-on-surface-faint">
+                  ({totalImages}/{MAX_IMAGES})
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<ImageIcon className="w-3.5 h-3.5" />}
+                disabled={totalImages >= MAX_IMAGES}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {t("Add photos")}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  handleFilesSelected(e.target.files);
+                  e.target.value = "";
+                }}
+              />
             </div>
 
-            {saveError && (
-              <div className="px-4 py-2.5 mx-4 bg-danger-container text-on-danger-container border border-danger/30 rounded-xl text-xs font-semibold">
-                {saveError}
+            {totalImages === 0 ? (
+              <p className="text-[11px] text-on-surface-faint">
+                {t("No photos yet. The first photo is used on the menu card.")}
+              </p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {keptUrls.map((url) => (
+                  <div
+                    key={url}
+                    className="relative aspect-square rounded-lg overflow-hidden border border-outline-variant/50 bg-surface-container"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKeptUrls((prev) => prev.filter((u) => u !== url))
+                      }
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
+                      aria-label={t("Remove photo")}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {newFiles.map((file, index) => (
+                  <div
+                    key={`${file.name}-${index}`}
+                    className="relative aspect-square rounded-lg overflow-hidden border border-dashed border-primary/50 bg-primary-container/30 flex items-center justify-center p-1.5"
+                  >
+                    <span className="text-[9px] font-semibold text-on-surface-muted text-center line-clamp-3 break-all">
+                      {file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewFiles((prev) => prev.filter((_, i) => i !== index))
+                      }
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
+                      aria-label={t("Remove photo")}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-outline-variant/40">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="px-4 py-2 bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container rounded-xl text-xs font-semibold transition-all shadow-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  saveMutation.mutate({ 
-                    food: editingFood!, 
-                    files: imageFiles.map(f => f.file),
-                    existingUrls: existingImageUrls
-                  })
-                }
-                disabled={
-                  saveMutation.isPending ||
-                  !editingFood?.name ||
-                  !editingFood?.categoryId
-                }
-                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary disabled:opacity-50 transition-all shadow-xs"
-              >
-                {saveMutation.isPending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Check className="w-3.5 h-3.5" />
-                )}
-                <span>Save Item</span>
-              </button>
-            </div>
           </div>
-        </div>
-      )}
 
-      {foods && foods.length > 0 && (
-        <MenuPrintSheet foods={foods} categories={categories || []} />
-      )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={closeModal}
+              disabled={saveMutation.isPending}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saveMutation.isPending}
+              disabled={submitDisabled}
+            >
+              {editing ? t("Save changes") : t("Create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        title={t("Delete food item?")}
+        description={
+          deleteTarget
+            ? `${t("Delete")} "${deleteTarget.name}"? ${t("This cannot be undone.")}`
+            : undefined
+        }
+        confirmLabel={t("Delete")}
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }

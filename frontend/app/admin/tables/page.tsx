@@ -1,473 +1,519 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  LayoutGrid,
+  Pencil,
+  Plus,
+  Store,
+  Trash2,
+  Users,
+} from "lucide-react";
+
 import { useBranch } from "@/contexts/BranchContext";
-import { adminApi, type AdminOrder, type AdminOrderItem, type AdminServiceRequest } from "@/lib/api/admin";
-import { Table, TableStatus, type WaiterOrderItem } from "@/types";
-import TableCard from "@/components/admin/TableCard";
-import TableDetailModal from "@/components/admin/TableDetailModal";
-import TableStatusLegend from "@/components/admin/TableStatusLegend";
-import OrderBuilderModal from "@/components/admin/OrderBuilderModal";
-import ServiceRequestsPanel from "@/components/admin/ServiceRequestsPanel";
-import CreateTableModal from "@/components/admin/CreateTableModal";
-import WaiterOrderPanel from "@/components/admin/WaiterOrderPanel";
-import { LayoutGrid, Bell, Banknote, CheckCircle2, Plus } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { adminApi, type TableInput } from "@/lib/api/admin";
+import type { Table } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
-import PullToRefresh from "@/components/shared/PullToRefresh";
+import Modal from "@/components/shared/Modal";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/Toast";
 
-const STATUS_FILTERS: { label: string; value: TableStatus | "ALL" }[] = [
-  { label: "All", value: "ALL" },
-  { label: "Available", value: "AVAILABLE" },
-  { label: "Occupied", value: "OCCUPIED" },
-  { label: "Reserved", value: "RESERVED" },
-  { label: "Cleaning", value: "CLEANING" },
-];
+interface TableFormState {
+  tableNumber: string;
+  capacity: string;
+  isActive: boolean;
+}
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.05 },
-  },
+const EMPTY_FORM: TableFormState = {
+  tableNumber: "",
+  capacity: "4",
+  isActive: true,
 };
 
-// Resolve a possibly-populated reference (string | { id }) to its id.
-const refId = (val: string | { id?: string } | null | undefined): string | undefined => {
-  if (typeof val === "object" && val !== null) return val.id;
-  return val ?? undefined;
+interface BatchFormState {
+  startingNumber: string;
+  count: string;
+  capacity: string;
+}
+
+const EMPTY_BATCH: BatchFormState = {
+  startingNumber: "1",
+  count: "5",
+  capacity: "4",
 };
 
 export default function AdminTablesPage() {
+  const { selectedBranch, branches } = useBranch();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const { selectedBranch } = useBranch();
-  const branchId = selectedBranch?.id;
+  const { toast } = useToast();
 
-  const { data: userProfile } = useQuery({
-    queryKey: ["adminUser"],
-    queryFn: adminApi.getMe,
-  });
-
-  const isWaiter = userProfile?.role === "WAITER";
-
-  const [statusFilter, setStatusFilter] = useState<TableStatus | "ALL">("ALL");
-  const [viewMode, setViewMode] = useState<"ALL" | "MY">(isWaiter ? "MY" : "ALL");
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
-  const [isServiceRequestsOpen, setIsServiceRequestsOpen] = useState(false);
-  const [isCreateTableOpen, setIsCreateTableOpen] = useState(false);
-  const [orderBuilderTable, setOrderBuilderTable] = useState<{
-    id: string;
-    tableNumber: number;
-    branchId: string;
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Table | null>(null);
+  const [form, setForm] = useState<TableFormState>(EMPTY_FORM);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchForm, setBatchForm] = useState<BatchFormState>(EMPTY_BATCH);
+  const [batchResult, setBatchResult] = useState<{
+    created: number;
+    skipped: number[];
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Table | null>(null);
 
-  const { data: tables, isLoading: isLoadingTables } = useQuery({
-    queryKey: ["adminTables", branchId],
-    queryFn: () => adminApi.getTables(branchId),
-    enabled: !!branchId,
+  const { data: tables = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["adminTables", selectedBranch?.id ?? "all"],
+    queryFn: () => adminApi.getTables(),
   });
 
-  const { data: orders } = useQuery({
-    queryKey: ["adminOrders", branchId],
-    queryFn: () => adminApi.getOrders({ branchId, limit: 100 }).then((r) => r.data),
-    enabled: !!branchId,
-  });
+  const branchName = useMemo(() => {
+    const map = new Map(branches.map((b) => [b.id, b.name]));
+    return (branchId: string) => map.get(branchId) ?? "";
+  }, [branches]);
 
-  const { data: activeRequests } = useQuery({
-    queryKey: ["adminServiceRequests", branchId],
-    queryFn: () => adminApi.getServiceRequests(branchId),
-    enabled: !!branchId,
-  });
-
-  const pendingCount = (activeRequests || []).filter(
-    (r: AdminServiceRequest) => r.status === "PENDING" || r.status === "ACCEPTED"
-  ).length;
-
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["adminTables", branchId] });
-
-  const handlePullRefresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["adminTables", branchId] }),
-      queryClient.invalidateQueries({ queryKey: ["adminOrders", branchId] }),
-      queryClient.invalidateQueries({ queryKey: ["adminServiceRequests", branchId] }),
-    ]);
-    return undefined;
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["adminTables"] });
   };
 
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: TableStatus }) =>
-      adminApi.updateTableStatus(id, status),
-    onSuccess: invalidate,
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setModalOpen(true);
+  };
+
+  const openEdit = (table: Table) => {
+    setEditing(table);
+    setForm({
+      tableNumber: String(table.tableNumber),
+      capacity: String(table.capacity ?? 4),
+      isActive: table.isActive,
+    });
+    setModalOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload: TableInput = {
+        tableNumber: Number(form.tableNumber),
+        capacity: Number(form.capacity) || 4,
+        isActive: form.isActive,
+      };
+      return editing
+        ? adminApi.updateTable(editing.id, payload)
+        : adminApi.createTable(payload);
+    },
+    onSuccess: () => {
+      invalidate();
+      setModalOpen(false);
+      toast({
+        title: editing ? t("Table updated") : t("Table created"),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not save table"),
+        description: err.message,
+        type: "error",
+      });
+    },
   });
 
-  // Floor overview counts
-  const stats = (["AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING"] as TableStatus[]).map(
-    (status) => ({
-      status,
-      count: (tables || []).filter((t) => t.status === status).length,
-    }),
-  );
-
-  const floorOccupancy = !tables || tables.length === 0 ? 0 :
-    Math.round(
-      ((tables as Table[]).filter((t) => t.status === "OCCUPIED").length / tables.length) * 100,
-    );
-
-  // Build the enriched table shape shared by card + detail modal
-  const buildActiveOrder = (raw: AdminOrder | null | undefined) => {
-    if (!raw) return null;
-    return {
-      id: raw.id,
-      itemCount: (raw.items || []).reduce((s: number, i: AdminOrderItem) => s + i.quantity, 0),
-      total: raw.total || 0,
-      subtotal: raw.subtotal ?? undefined,
-      taxAmount: raw.tax ?? undefined,
-      openedAt: raw.createdAt,
-      items: (raw.items || []) as WaiterOrderItem[],
-      status: raw.status,
-      billRequested: raw.billRequested,
-      waiterName: typeof raw.waiterId === "object" ? raw.waiterId?.name : undefined,
-    };
-  };
-
-  const buildTable = (t: Table) => {
-    const tableRequests =
-      activeRequests?.filter(
-        (r) =>
-          ((r.tableId as unknown as { id?: string })?.id) === t.id &&
-          (r.status === "PENDING" || r.status === "ACCEPTED"),
-      ) || [];
-
-    const activeOrderRaw = orders?.find(
-      (o) =>
-        (refId(o.tableId) === t.id || o.tableId === t.id) &&
-        ["DRAFT", "OPEN", "SUBMITTED", "IN_PROGRESS", "SERVED"].includes(o.status),
-    );
-
-    const waiterRef = t.assignedWaiterId as unknown as
-      | string
-      | { id?: string; name?: string }
-      | undefined;
-
-    return {
-      id: t.id,
-      tableNumber: t.tableNumber,
-      capacity: t.capacity,
-      status: t.status as TableStatus,
-      branchId: t.branchId,
-      assignedWaiter: typeof waiterRef === "object" ? waiterRef?.name : undefined,
-      assignedWaiterId: typeof waiterRef === "object" ? waiterRef?.id || t.assignedWaiterId : waiterRef,
-      reservedForName: t.reservedForName,
-      reservedAt: t.reservedAt,
-      hasPendingServiceRequest: tableRequests.length > 0,
-      activeOrder: buildActiveOrder(activeOrderRaw),
-    };
-  };
-
-  // Calculate filtered tables
-  const filteredTables = (tables || []).filter((t) => {
-    const waiterRef = t.assignedWaiterId as unknown as string | { id?: string } | undefined;
-    if (viewMode === "MY" &&
-      (typeof waiterRef === "object" ? waiterRef?.id : waiterRef) !== userProfile?.id &&
-      t.assignedWaiterId !== userProfile?.id) {
-      return false;
-    }
-    if (statusFilter !== "ALL" && t.status !== statusFilter) {
-      return false;
-    }
-    return true;
+  const batchMutation = useMutation({
+    mutationFn: () =>
+      adminApi.createBatchTables({
+        startingNumber: Number(batchForm.startingNumber) || 1,
+        count: Number(batchForm.count) || 1,
+        capacity: Number(batchForm.capacity) || 4,
+      }),
+    onSuccess: (result) => {
+      invalidate();
+      setBatchResult({
+        created: result.created?.length ?? 0,
+        skipped: result.skipped ?? [],
+      });
+      toast({
+        title: t("Tables generated"),
+        description: `${result.created?.length ?? 0} ${t("created")}${
+          result.skipped?.length
+            ? `, ${result.skipped.length} ${t("skipped")}`
+            : ""
+        }`,
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not generate tables"),
+        description: err.message,
+        type: "error",
+      });
+    },
   });
 
-  const selectedTable = tables?.find((t) => t.id === selectedTableId) || null;
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => adminApi.deleteTable(id),
+    onSuccess: () => {
+      invalidate();
+      setDeleteTarget(null);
+      toast({ title: t("Table deleted"), type: "success" });
+    },
+    onError: (err: Error) => {
+      setDeleteTarget(null);
+      toast({
+        title: t("Could not delete table"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
 
-  const openOrderBuilder = (table: {
-    id: string;
-    tableNumber: number;
-    branchId: string;
-  }) => {
-    setOrderBuilderTable(table);
-    setSelectedTableId(null);
+  const openBatch = () => {
+    setBatchForm(EMPTY_BATCH);
+    setBatchResult(null);
+    setBatchOpen(true);
   };
 
-  // Waiter Shift Summary Calculations
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-
-  const waiterCashHeld = (orders || [])
-    .filter((o) =>
-      (refId(o.waiterId) === userProfile?.id || o.waiterId === userProfile?.id) &&
-      o.cashRemittanceStatus === "PENDING"
-    )
-    .reduce((sum: number, o) => sum + (o.total || 0), 0);
-
-  const waiterCashRemittedToday = (orders || [])
-    .filter((o) =>
-      (refId(o.waiterId) === userProfile?.id || o.waiterId === userProfile?.id) &&
-      o.cashRemittanceStatus === "REMITTED" &&
-      new Date(o.createdAt) >= todayStart
-    )
-    .reduce((sum: number, o) => sum + (o.total || 0), 0);
+  const canCreate = Boolean(selectedBranch);
 
   return (
-    <PullToRefresh onRefresh={handlePullRefresh}>
-      <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            Tables
+            {t("Tables")}
           </h1>
-          <p className="text-xs text-on-surface-muted mt-1">
-            Monitor and manage the restaurant floor in real time.
+          <p className="text-xs text-on-surface-muted font-medium mt-1">
+            {t("Table numbers link QR codes to dine-in orders.")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {(userProfile?.role === "OWNER" || userProfile?.role === "MANAGER") && (
-            <button
-              onClick={() => setIsCreateTableOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-primary text-on-primary rounded-xl text-xs font-bold hover:opacity-90 transition-colors shadow-sm"
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={openBatch}
+              disabled={!canCreate}
+              icon={<LayoutGrid className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Table</span>
-            </button>
-          )}
-          <button
-            onClick={() => setIsServiceRequestsOpen(true)}
-            className="relative inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container-lowest border border-outline-variant/30 text-on-surface rounded-xl text-xs font-bold hover:bg-surface-container transition-colors shadow-sm"
-          >
-            <Bell className="w-4 h-4 text-on-surface-muted" />
-            <span>Service Requests</span>
-            {pendingCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-danger opacity-75" />
-                <span className="relative inline-flex rounded-full h-4 w-4 bg-danger text-[9px] text-on-danger font-bold items-center justify-center">
-                  {pendingCount}
-                </span>
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Floor status strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 shadow-sm p-3.5 grid grid-cols-2 items-center gap-3">
-          <div>
-            <p className="text-[10px] font-bold text-on-surface-muted uppercase tracking-wider">Tables</p>
-            <p className="text-xl font-bold">{tables?.length || 0}</p>
+              {t("Generate Tables")}
+            </Button>
+            <Button
+              onClick={openCreate}
+              disabled={!canCreate}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              {t("New Table")}
+            </Button>
           </div>
-          <div className="text-right">
-            <p className="text-[10px] font-bold text-on-surface-muted uppercase tracking-wider">Occupancy</p>
-            <p className="text-xl font-bold text-primary flex items-baseline justify-end gap-0.5">
-              {floorOccupancy}
-              <span className="text-[10px] text-on-surface-muted">%</span>
+          {!canCreate && (
+            <p className="text-[11px] text-amber-600 font-medium">
+              {t("Select a specific branch first.")}
             </p>
-          </div>
-        </div>
-        {stats.map(({ status, count }) => {
-          const color =
-            status === "AVAILABLE"
-              ? "text-success bg-success-container/60 border-success/20"
-              : status === "OCCUPIED"
-                ? "text-accent bg-accent-container/60 border-accent/20"
-                : status === "RESERVED"
-                  ? "text-info bg-info-container/60 border-info/20"
-                  : "text-on-surface-muted bg-surface-container/60 border-outline-variant/20";
-          return (
-            <div
-              key={status}
-              className={`rounded-2xl border shadow-sm p-3.5 ${color}`}
-            >
-              <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">
-                {STATUS_FILTERS.find((f) => f.value === status)?.label ||
-                  status[0] + status.slice(1).toLowerCase()}
-              </p>
-              <p className="text-xl font-bold mt-0.5">{count}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      {isWaiter && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/20 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-on-surface-muted font-semibold mb-1 flex items-center gap-1.5">
-                <Banknote className="w-3.5 h-3.5" />
-                Cash Held (Pending Remittance)
-              </p>
-              <p className="text-2xl font-bold text-danger">
-                {(waiterCashHeld || 0).toLocaleString()} ETB
-              </p>
-            </div>
-          </div>
-          <div className="bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/20 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-on-surface-muted font-semibold mb-1 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Total Cash Remitted Today
-              </p>
-              <p className="text-2xl font-bold text-success">
-                {(waiterCashRemittedToday || 0).toLocaleString()} ETB
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Waiter's active orders panel */}
-      {isWaiter && (
-        <WaiterOrderPanel
-          onOpenOrder={(order) => {
-            if (order.tableId?.id && branchId) {
-              openOrderBuilder({
-                id: order.tableId.id,
-                tableNumber: order.tableId.tableNumber,
-                branchId,
-              });
-            }
-          }}
-        />
-      )}
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              onClick={() => setStatusFilter(f.value)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                statusFilter === f.value
-                  ? "bg-primary text-on-primary border-primary shadow-xs"
-                  : "bg-surface-container-lowest text-on-surface-muted border-outline-variant/40 hover:bg-surface-container"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <TableStatusLegend />
-
-        <div className="flex items-center p-1 bg-surface-container rounded-xl border border-outline-variant/30 w-fit">
-          <button
-            onClick={() => setViewMode("ALL")}
-            className={`px-4 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
-              viewMode === "ALL"
-                ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                : "text-on-surface-muted hover:text-on-surface"
-            }`}
-          >
-            All Tables
-          </button>
-          <button
-            onClick={() => setViewMode("MY")}
-            className={`px-4 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
-              viewMode === "MY"
-                ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                : "text-on-surface-muted hover:text-on-surface"
-            }`}
-          >
-            My Tables
-          </button>
+          )}
         </div>
       </div>
 
-      {isLoadingTables ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 p-12 flex items-center justify-center text-center shadow-xs">
-          <LoadingSpinner size="md" label="Loading tables…" />
+      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <LayoutGrid className="w-4 h-4 text-on-surface-faint" />
+            {tables.length} {t(tables.length === 1 ? "table" : "tables")}
+          </div>
         </div>
-      ) : filteredTables.length === 0 ? (
-        <EmptyState
-          icon={<LayoutGrid className="w-7 h-7" />}
-          title="No tables found"
-          description={
-            viewMode === "MY"
-              ? "You are not assigned to any tables matching this filter."
-              : "No tables match this filter for the selected branch."
-          }
-          illustration
-          className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 shadow-xs"
-        />
-      ) : (
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-        >
-          <AnimatePresence mode="popLayout">
-            {filteredTables.map((table) => {
-              const built = buildTable(table);
 
-              return (
-                <TableCard
-                  key={table.id}
-                  table={built}
-                  onView={() => setSelectedTableId(table.id)}
-                  onOpenTable={() => updateStatusMutation.mutate({ id: table.id, status: "OCCUPIED" })}
-                  onReserve={() => updateStatusMutation.mutate({ id: table.id, status: "RESERVED" })}
-                  onCancelReservation={() =>
-                    updateStatusMutation.mutate({ id: table.id, status: "AVAILABLE" })
-                  }
-                  onMarkAvailable={() => updateStatusMutation.mutate({ id: table.id, status: "AVAILABLE" })}
-                />
-              )
-            })}
-          </AnimatePresence>
-        </motion.div>
-      )}
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
+            <LoadingSpinner size="sm" label={t("Loading tables…")} />
+            {t("Loading tables…")}
+          </div>
+        )}
 
-      {selectedTable && (() => {
-        const built = buildTable(selectedTable);
-
-        return (
-          <TableDetailModal
-            table={built}
-            onClose={() => setSelectedTableId(null)}
-            onOpenTable={() => updateStatusMutation.mutate({ id: selectedTable.id, status: "OCCUPIED" })}
-            onCancelReservation={() =>
-              updateStatusMutation.mutate({ id: selectedTable.id, status: "AVAILABLE" })
-            }
-            onMarkAvailable={() => updateStatusMutation.mutate({ id: selectedTable.id, status: "AVAILABLE" })}
-            onManageOrder={() =>
-              openOrderBuilder({
-                id: selectedTable.id,
-                tableNumber: selectedTable.tableNumber,
-                branchId: selectedTable.branchId,
-              })
-            }
-            userRole={userProfile?.role || ""}
+        {isError && !isLoading && (
+          <ErrorState
+            title={t("Failed to load tables")}
+            onRetry={() => refetch()}
+            className="py-8"
           />
-        );
-      })()}
+        )}
 
-      {orderBuilderTable && (
-        <OrderBuilderModal
-          tableId={orderBuilderTable.id}
-          tableNumber={orderBuilderTable.tableNumber}
-          branchId={orderBuilderTable.branchId}
-          onClose={() => setOrderBuilderTable(null)}
-        />
-      )}
+        {!isLoading && !isError && tables.length === 0 && (
+          <EmptyState
+            icon={<LayoutGrid className="w-7 h-7" />}
+            title={t("No tables yet")}
+            description={t(
+              "Add tables one by one or generate them in a batch.",
+            )}
+            className="py-10"
+          />
+        )}
 
-      {isServiceRequestsOpen && branchId && (
-        <ServiceRequestsPanel
-          branchId={branchId}
-          onClose={() => setIsServiceRequestsOpen(false)}
-          userRole={userProfile?.role || ""}
-        />
-      )}
+        {!isLoading && !isError && tables.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4">
+            {[...tables]
+              .sort((a, b) => a.tableNumber - b.tableNumber)
+              .map((table) => (
+                <div
+                  key={table.id}
+                  className={`rounded-xl border p-4 flex items-start justify-between gap-3 ${
+                    table.isActive
+                      ? "border-outline-variant/50 bg-surface-container-lowest"
+                      : "border-outline-variant/40 bg-surface-container/50 opacity-75"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-base font-black text-on-surface">
+                      {t("Table")} {table.tableNumber}
+                    </p>
+                    <p className="text-[11px] text-on-surface-muted mt-1 inline-flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5" />
+                      {t("Seats")}: {table.capacity ?? 4}
+                    </p>
+                    <p className="text-[11px] text-on-surface-faint mt-0.5 flex items-center gap-1.5">
+                      {!table.isActive && (
+                        <span className="font-semibold text-amber-600">
+                          {t("Inactive")}
+                        </span>
+                      )}
+                      {!selectedBranch && branchName(table.branchId) && (
+                        <span className="inline-flex items-center gap-1">
+                          <Store className="w-3 h-3" />
+                          {branchName(table.branchId)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
 
-      {isCreateTableOpen && branchId && (
-        <CreateTableModal
-          branchId={branchId}
-          onClose={() => setIsCreateTableOpen(false)}
-        />
-      )}
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(table)}
+                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      aria-label={t("Edit")}
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(table)}
+                      className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                      aria-label={t("Delete")}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
       </div>
-    </PullToRefresh>
+
+      {/* Create / edit modal */}
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? t("Edit Table") : t("New Table")}
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!form.tableNumber.trim() || saveMutation.isPending) return;
+            saveMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label htmlFor="table-number" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Table number")} *
+            </label>
+            <input
+              id="table-number"
+              type="number"
+              min={1}
+              required
+              value={form.tableNumber}
+              onChange={(e) =>
+                setForm({ ...form, tableNumber: e.target.value })
+              }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="table-capacity" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Seats")}
+            </label>
+            <input
+              id="table-capacity"
+              type="number"
+              min={1}
+              value={form.capacity}
+              onChange={(e) =>
+                setForm({ ...form, capacity: e.target.value })
+              }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) =>
+                setForm({ ...form, isActive: e.target.checked })
+              }
+              className="rounded border-outline-variant"
+            />
+            {t("Active — customers can order for this table")}
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setModalOpen(false)}
+              disabled={saveMutation.isPending}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saveMutation.isPending}
+              disabled={saveMutation.isPending || !form.tableNumber.trim()}
+            >
+              {editing ? t("Save changes") : t("Create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Batch modal */}
+      <Modal
+        isOpen={batchOpen}
+        onClose={() => {
+          setBatchOpen(false);
+          setBatchResult(null);
+        }}
+        title={t("Generate Tables")}
+        description={t("Create a sequential range of tables for this branch.")}
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (batchMutation.isPending) return;
+            setBatchResult(null);
+            batchMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label htmlFor="batch-start" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Start at")}
+              </label>
+              <input
+                id="batch-start"
+                type="number"
+                min={1}
+                value={batchForm.startingNumber}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, startingNumber: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="batch-count" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Count")}
+              </label>
+              <input
+                id="batch-count"
+                type="number"
+                min={1}
+                max={100}
+                value={batchForm.count}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, count: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="batch-capacity" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Seats")}
+              </label>
+              <input
+                id="batch-capacity"
+                type="number"
+                min={1}
+                value={batchForm.capacity}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, capacity: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {batchResult && (
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container/50 p-3 text-xs space-y-1">
+              <p className="font-bold text-on-surface">
+                {batchResult.created} {t("tables created")}
+              </p>
+              {batchResult.skipped.length > 0 && (
+                <p className="text-on-surface-muted">
+                  {t("Already existed (skipped)")}:{" "}
+                  {batchResult.skipped.join(", ")}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setBatchOpen(false);
+                setBatchResult(null);
+              }}
+              disabled={batchMutation.isPending}
+            >
+              {t("Close")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={batchMutation.isPending}
+              disabled={batchMutation.isPending}
+            >
+              {t("Generate")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        title={t("Delete table?")}
+        description={
+          deleteTarget
+            ? `${t("Delete")} ${t("Table")} ${deleteTarget.tableNumber}? ${t("This cannot be undone.")}`
+            : undefined
+        }
+        confirmLabel={t("Delete")}
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
+    </div>
   );
 }

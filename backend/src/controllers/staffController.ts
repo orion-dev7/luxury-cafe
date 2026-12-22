@@ -1,169 +1,167 @@
 import { Request, Response } from 'express';
 import User, { UserRole } from '../models/User';
-import StaffBranch from '../models/StaffBranch';
-import { logActivity } from '../utils/activityLogger';
+import { accessibleBranchIds } from '../middlewares/authMiddleware';
 
-// @desc    Create a new staff member
-// @route   POST /api/admin/staff
-// @access  Private (Owner/Manager)
-export const createStaff = async (req: Request, res: Response) => {
+const idsOf = (value: unknown): string[] => {
+  if (!value) return [];
+  const arr = Array.isArray(value) ? value : [value];
+  return arr.map(String);
+};
+
+const isSubset = (requested: string[], allowed: string[]) =>
+  requested.every((id) => allowed.includes(id));
+
+// @desc    List staff the current user may see
+// @route   GET /api/admin/staff
+// @access  Private
+export const getStaff = async (req: Request, res: Response) => {
   try {
-    const { name, email, password, role, branchId } = req.body;
-    
-    // Logic for role creation authorization
-    if (req.user?.role === UserRole.MANAGER) {
-      // Managers can only create cashiers and waiters for their own branch
-      if (role === UserRole.OWNER || role === UserRole.MANAGER) {
-        return res.status(403).json({ success: false, message: 'Managers cannot create Owners or other Managers' });
-      }
-      if (branchId && branchId.toString() !== (req.branchId?.toString() || req.user.branchId?.toString())) {
-        return res.status(403).json({ success: false, message: 'Managers can only assign staff to their authorized branch' });
-      }
+    const filter: Record<string, unknown> = {};
+
+    if (req.branchId) {
+      filter.branchIds = req.branchId;
+    } else if (req.user!.role !== UserRole.OWNER) {
+      filter.branchIds = { $in: await accessibleBranchIds(req.user!) };
     }
 
-    const userExists = await User.findOne({ email });
-    if (userExists) {
-      return res.status(400).json({ success: false, message: 'User already exists' });
-    }
-
-    const assignedBranchId = req.user?.role === UserRole.MANAGER ? req.branchId : branchId;
-
-    const user = await User.create({
-      organizationId: req.user?.organizationId,
-      branchId: assignedBranchId,
-      name,
-      email,
-      passwordHash: password, // Will be hashed in pre-save hook
-      role,
-    });
-
-    // Create StaffBranch mapping only if branchId is provided
-    if (assignedBranchId) {
-      await StaffBranch.create({
-        userId: user._id,
-        branchId: assignedBranchId,
-        organizationId: req.user?.organizationId,
-        roleOverride: role,
-      });
-    }
-
-    await logActivity(req, "CREATE", "STAFF", user._id.toString(), `Created staff member ${name} (${role})`);
-
-    res.status(201).json({ 
-      success: true, 
-      data: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        branchId: user.branchId
-      }
-    });
-  } catch (error) {
-    console.error('Error creating staff:', error);
+    const staff = await User.find(filter).select('-passwordHash').sort({ createdAt: 1 });
+    res.status(200).json({ success: true, data: staff });
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Get all staff
-// @route   GET /api/admin/staff
-// @access  Private (Owner/Manager)
-export const getStaff = async (req: Request, res: Response) => {
+// @desc    Create an admin
+// @route   POST /api/admin/staff
+// @access  Private (OWNER/ADMIN)
+export const createStaff = async (req: Request, res: Response) => {
   try {
-    let filter: any = { organizationId: req.user?.organizationId };
-    
-    if (req.branchId) {
-      filter.branchId = req.branchId;
+    const { name, email, password, role = UserRole.ADMIN } = req.body;
+    const branchIds = idsOf(req.body.branchIds ?? req.body.branchId);
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ success: false, message: 'Name, email and password are required' });
     }
 
-    // Don't return password hashes
-    const staff = await User.find(filter).select('-passwordHash');
-    res.status(200).json({ success: true, data: staff });
-  } catch (error) {
+    if (req.user!.role === UserRole.ADMIN) {
+      if (role !== UserRole.ADMIN) {
+        return res.status(403).json({ success: false, message: 'Only the owner can create another owner' });
+      }
+      const allowed = (req.user!.branchIds || []).map(String);
+      if (!isSubset(branchIds, allowed)) {
+        return res.status(403).json({ success: false, message: 'You can only assign your own branches' });
+      }
+    }
+
+    if (await User.exists({ email: String(email).toLowerCase() })) {
+      return res.status(409).json({ success: false, message: 'A user with that email already exists' });
+    }
+
+    const user = await User.create({
+      name,
+      email,
+      passwordHash: password,
+      role,
+      branchIds,
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        branchIds: user.branchIds.map(String),
+      },
+    });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ success: false, message: 'A user with that email already exists' });
+    }
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
 // @desc    Update staff
 // @route   PUT /api/admin/staff/:id
-// @access  Private (Owner/Manager)
+// @access  Private (OWNER/ADMIN)
 export const updateStaff = async (req: Request, res: Response) => {
   try {
-    const { name, email, role, branchId } = req.body;
-    const staffId = req.params.id;
-
-    const userToUpdate = await User.findOne({ _id: staffId, organizationId: req.user?.organizationId });
-    if (!userToUpdate) {
+    const target = await User.findById(req.params.id);
+    if (!target) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
 
-    if (req.user?.role === UserRole.MANAGER) {
-      if (userToUpdate.role === UserRole.OWNER || userToUpdate.role === UserRole.MANAGER || role === UserRole.OWNER || role === UserRole.MANAGER) {
-        return res.status(403).json({ success: false, message: 'Managers cannot modify Owners or Managers' });
+    if (req.user!.role === UserRole.ADMIN) {
+      const allowed = (req.user!.branchIds || []).map(String);
+      const targetBranches = (target.branchIds || []).map(String);
+      if (target.role === UserRole.OWNER || !targetBranches.some((id: string) => allowed.includes(id))) {
+        return res.status(403).json({ success: false, message: 'You cannot modify this user' });
       }
-      const allowedBranch = req.branchId?.toString() || req.user.branchId?.toString();
-      if (userToUpdate.branchId?.toString() !== allowedBranch || (branchId && branchId.toString() !== allowedBranch)) {
-         return res.status(403).json({ success: false, message: 'Managers can only modify staff in their authorized branch' });
+      if (req.body.role && req.body.role !== UserRole.ADMIN) {
+        return res.status(403).json({ success: false, message: 'Only the owner can change roles' });
+      }
+      if (req.body.branchIds && !isSubset(idsOf(req.body.branchIds), allowed)) {
+        return res.status(403).json({ success: false, message: 'You can only assign your own branches' });
       }
     }
 
-    if (name) userToUpdate.name = name;
-    if (email) userToUpdate.email = email;
-    if (role) userToUpdate.role = role;
-    
-    // Explicitly handle branchId (allow unsetting it if explicitly passed as null, though frontend might omit it)
-    if (branchId !== undefined) {
-      userToUpdate.branchId = branchId === null || branchId === "" ? undefined : branchId;
+    if (req.body.name !== undefined) target.name = req.body.name;
+    if (req.body.email !== undefined) target.email = req.body.email;
+    if (req.body.role !== undefined) target.role = req.body.role;
+    if (req.body.branchIds !== undefined) {
+      target.branchIds = idsOf(req.body.branchIds) as any;
     }
+    if (req.body.isActive !== undefined) target.isActive = req.body.isActive;
+    if (req.body.password) target.passwordHash = req.body.password;
 
-    // Support password updates if provided
-    if (req.body.password) {
-      userToUpdate.passwordHash = req.body.password;
-    }
+    await target.save();
 
-    await userToUpdate.save();
-
-    await logActivity(req, "UPDATE", "STAFF", userToUpdate._id.toString(), `Updated staff member ${userToUpdate.name}`);
-
-    res.status(200).json({ success: true, data: userToUpdate });
+    res.status(200).json({
+      success: true,
+      data: {
+        id: target._id,
+        name: target.name,
+        email: target.email,
+        role: target.role,
+        branchIds: target.branchIds.map(String),
+        isActive: target.isActive,
+      },
+    });
   } catch (error: any) {
-    console.error('Update Staff Error:', error);
-    if (error.code === 11000) {
-      return res.status(400).json({ success: false, message: 'Email already exists' });
+    if (error?.code === 11000) {
+      return res.status(409).json({ success: false, message: 'A user with that email already exists' });
     }
-    res.status(500).json({ success: false, message: error.message || 'Server Error' });
+    res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
 // @desc    Delete staff
 // @route   DELETE /api/admin/staff/:id
-// @access  Private (Owner/Manager)
+// @access  Private (OWNER/ADMIN)
 export const deleteStaff = async (req: Request, res: Response) => {
   try {
-    const staffId = req.params.id;
-    const userToDelete = await User.findOne({ _id: staffId, organizationId: req.user?.organizationId });
-    
-    if (!userToDelete) {
+    if (String(req.params.id) === String(req.user!._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot delete your own account' });
+    }
+
+    const target = await User.findById(req.params.id);
+    if (!target) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
 
-    if (req.user?.role === UserRole.MANAGER) {
-      if (userToDelete.role === UserRole.OWNER || userToDelete.role === UserRole.MANAGER) {
-        return res.status(403).json({ success: false, message: 'Managers cannot delete Owners or Managers' });
-      }
-      const allowedBranch = req.branchId?.toString() || req.user.branchId?.toString();
-      if (userToDelete.branchId?.toString() !== allowedBranch) {
-         return res.status(403).json({ success: false, message: 'Managers can only delete staff in their authorized branch' });
+    if (req.user!.role === UserRole.ADMIN) {
+      const allowed = (req.user!.branchIds || []).map(String);
+      const targetBranches = (target.branchIds || []).map(String);
+      if (target.role === UserRole.OWNER || !targetBranches.some((id: string) => allowed.includes(id))) {
+        return res.status(403).json({ success: false, message: 'You cannot delete this user' });
       }
     }
 
-    await User.deleteOne({ _id: staffId });
-    await StaffBranch.deleteMany({ userId: staffId });
-
-    await logActivity(req, "DELETE", "STAFF", String(staffId), `Deleted staff member ${userToDelete.name}`);
-
+    await target.deleteOne();
     res.status(200).json({ success: true, message: 'Staff deleted successfully' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };

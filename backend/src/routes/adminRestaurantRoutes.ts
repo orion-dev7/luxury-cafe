@@ -1,4 +1,4 @@
-import express from 'express';
+import { Router } from 'express';
 import {
   getSettings,
   updateSettings,
@@ -7,27 +7,20 @@ import {
   uploadBanner,
   deleteBanner,
 } from '../controllers/restaurantController';
-import { protect, scopeToOrgAndBranch, authorize } from '../middlewares/authMiddleware';
+import { protect, scopeToBranch, authorize } from '../middlewares/authMiddleware';
 import { MENU_MANAGER_ROLES } from '../config/permissions';
 import { validate } from '../middlewares/validate';
 import upload from '../middlewares/uploadMiddleware';
 import { updateSettingsSchema } from '../validations';
 
-const router = express.Router();
+const router = Router();
 
-router.use(protect, scopeToOrgAndBranch); // All routes here require authentication + branch scope
-const manageMenu = authorize(...MENU_MANAGER_ROLES);
+router.use(protect, scopeToBranch, authorize(...MENU_MANAGER_ROLES));
 
-router.route('/')
-  .get(getSettings)
-  .patch(manageMenu, validate(updateSettingsSchema), updateSettings);
+router.route('/').get(getSettings).patch(validate(updateSettingsSchema), updateSettings);
 
-router.route('/logo')
-  .post(manageMenu, upload.single('logo'), uploadLogo)
-  .delete(manageMenu, deleteLogo);
+router.route('/logo').post(upload.single('logo'), uploadLogo).delete(deleteLogo);
 
-router.route('/banner')
-  .post(manageMenu, upload.single('banner'), uploadBanner)
-  .delete(manageMenu, deleteBanner);
+router.route('/banner').post(upload.single('banner'), uploadBanner).delete(deleteBanner);
 
 export default router;

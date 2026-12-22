@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Food, Promotion, RestaurantSettings } from "@/types";
+import type { Food, RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
-import { Plus, Percent, Star } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { FoodBadges } from "@/components/customer/DietaryBadge";
 import { formatCurrency } from "@/lib/format";
@@ -13,21 +13,19 @@ import { formatCurrency } from "@/lib/format";
 interface FoodCardProps {
   food: Food;
   settings?: RestaurantSettings;
-  promotion?: Promotion;
   onAddToCart?: (food: Food) => void;
   priority?: boolean;
 }
 
 export default function FoodCard({
   food,
-  promotion,
   onAddToCart,
   priority = false,
 }: FoodCardProps) {
   const { t, language } = useLanguage();
   const [imageLoaded, setImageLoaded] = useState(false);
 
-  const image = food.thumbnailUrl || food.imageUrl || food.imageUrls?.[0];
+  const image = food.imageUrls?.[0] || food.thumbnailUrl || undefined;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -77,19 +75,11 @@ export default function FoodCard({
             <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
               {food.isPopular && (
                 <span className="flex items-center gap-1 bg-accent text-accent-container backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md">
-                  <Star className="w-2.5 h-2.5 fill-current" /> {t("Popular", "ተወዳጅ")}
+                  <Star className="w-2.5 h-2.5 fill-current" />{" "}
+                  {t("Popular", "ተወዳጅ")}
                 </span>
               )}
               <div className="flex items-center gap-1.5 ml-auto">
-                {promotion?.discountPercentage && (
-                  <span className="inline-flex items-center gap-1 bg-danger text-white backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md">
-                    <Percent className="w-2.5 h-2.5" />
-                    {t(
-                      `${promotion.discountPercentage}% OFF`,
-                      `${promotion.discountPercentage}% ቅናሽ`,
-                    )}
-                  </span>
-                )}
                 {!food.isAvailable && (
                   <span className="bg-danger/90 text-on-danger px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
                     {t("Sold Out", "አልቋል")}
@@ -123,22 +113,9 @@ export default function FoodCard({
         </div>
 
         <div className="px-5 pb-5 pt-2 flex items-center justify-between border-t border-outline-variant/40 mt-auto">
-          {promotion?.discountPercentage ? (
-            <span className="flex flex-col">
-              <span className="text-xs text-outline line-through font-semibold">
-                {formatCurrency(food.price)}
-              </span>
-              <span className="font-black text-xl text-on-surface">
-                {formatCurrency(
-                  food.price * (1 - promotion.discountPercentage / 100),
-                )}
-              </span>
-            </span>
-          ) : (
-            <span className="font-black text-xl text-on-surface">
-              {formatCurrency(food.price)}
-            </span>
-          )}
+          <span className="font-black text-xl text-on-surface">
+            {formatCurrency(food.price)}
+          </span>
 
           {food.isAvailable ? (
             <button

@@ -1,43 +1,26 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
 import { adminApi } from "@/lib/api/admin";
-
-export interface Organization {
-  id: string;
-  name: string;
-  nameAm?: string;
-}
-
-export interface Branch {
-  id: string;
-  _id?: string;
-  organizationId: string;
-  name: string;
-  nameAm?: string;
-  address?: string;
-  phone?: string;
-  status?: "active" | "inactive";
-  isActive?: boolean;
-  settings?: {
-    logoUrl?: string;
-    primaryColor?: string;
-    secondaryColor?: string;
-    operatingHours?: string;
-  };
-}
+import type { Branch } from "@/types";
 
 interface BranchContextProps {
-  organization: Organization | null;
   branches: Branch[];
   selectedBranch: Branch | null;
   setSelectedBranch: (branchId: string) => void;
   refreshBranches: () => Promise<void>;
-  /** Whether the current user is allowed to switch branches */
+  /** Whether the current user is allowed to switch branches. */
   canSwitchBranch: boolean;
-  /** Whether to show "All Branches" option (Owner only) */
+  /** Whether to show "All Branches" option (OWNER only). */
   showAllBranchesOption: boolean;
-  /** Current user's role (e.g. OWNER, MANAGER, CASHIER, WAITER) */
+  /** Current user's role — OWNER or ADMIN. */
   userRole: string | null;
 }
 
@@ -53,18 +36,21 @@ export const useBranch = () => {
 
 interface BranchProviderProps {
   children: React.ReactNode;
-  /** User profile from the auth query — passed in by AdminShell */
+  /** User profile from the auth query — passed in by AdminShell. */
   userProfile?: {
     role: string;
-    branchId?: string;
-    assignedBranchIds?: string[];
+    branchIds?: string[];
   } | null;
 }
 
-export const BranchProvider = ({ children, userProfile }: BranchProviderProps) => {
-  const [organization, setOrganization] = useState<Organization | null>(null);
+export const BranchProvider = ({
+  children,
+  userProfile,
+}: BranchProviderProps) => {
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [selectedBranch, setSelectedBranchState] = useState<Branch | null>(null);
+  const [selectedBranch, setSelectedBranchState] = useState<Branch | null>(
+    null,
+  );
   const [loading, setLoading] = useState<boolean>(true);
   const selectedBranchRef = useRef<Branch | null>(null);
 
@@ -75,63 +61,50 @@ export const BranchProvider = ({ children, userProfile }: BranchProviderProps) =
 
   const role = userProfile?.role ?? null;
   const isOwner = role === "OWNER";
-  const isManager = role === "MANAGER";
   const userRole = role;
 
-  // Owners can freely switch and see "All Branches"
-  // Managers can switch between their assigned branches only
-  // Waiters/Cashiers are locked
-  const canSwitchBranch = isOwner || isManager;
+  // Owners can switch between any branches and see "All Branches".
+  // Admins can switch between their assigned branches.
+  const canSwitchBranch = isOwner || branches.length > 1;
   const showAllBranchesOption = isOwner;
 
   const loadData = useCallback(async () => {
     try {
-      const [orgs, branchesData] = await Promise.all([
-        adminApi.getOrganizations(),
-        adminApi.getBranches(),
-      ]);
+      const branchesData = await adminApi.getBranches();
+      const list = Array.isArray(branchesData) ? branchesData : [];
+      setBranches(list);
 
-      if (orgs && orgs.length > 0) {
-        setOrganization(orgs[0]);
-      }
+      if (list.length > 0 && !selectedBranchRef.current) {
+        const storedBranchId =
+          typeof window !== "undefined"
+            ? localStorage.getItem("selectedBranchId")
+            : null;
 
-      if (branchesData && branchesData.length > 0) {
-        setBranches(branchesData);
-
-        // Auto-select the correct branch based on role
-        if (!selectedBranchRef.current) {
-          const storedBranchId = typeof window !== "undefined" ? localStorage.getItem("selectedBranchId") : null;
-          
-          if (isOwner) {
-            // Owners can restore previous selection or default to null (All Branches)
-            if (storedBranchId) {
-              const restoredBranch = branchesData.find((b: Branch) => b.id === storedBranchId);
-              if (restoredBranch) {
-                commitSelectedBranch(restoredBranch);
-              } else {
-                commitSelectedBranch(null);
+        if (isOwner) {
+          // Owners default to All Branches unless a valid branch was saved.
+          if (storedBranchId) {
+            const restored = list.find((b) => b.id === storedBranchId);
+            if (restored) {
+              commitSelectedBranch(restored);
+            } else {
+              commitSelectedBranch(null);
+              if (typeof window !== "undefined") {
                 localStorage.removeItem("selectedBranchId");
               }
-            } else {
-              commitSelectedBranch(null); // Default to global for owners
-            }
-          } else if (userProfile?.branchId) {
-            // Non-owners default to their primary branch (and shouldn't be restoring global states)
-            const primaryBranch = branchesData.find(
-              (b: Branch) => b.id === userProfile.branchId || b._id === userProfile.branchId
-            );
-            
-            const branchToSet = primaryBranch || branchesData[0];
-            commitSelectedBranch(branchToSet);
-            if (branchToSet && typeof window !== "undefined") {
-              localStorage.setItem("selectedBranchId", branchToSet.id);
             }
           } else {
-            const branchToSet = branchesData[0];
-            commitSelectedBranch(branchToSet);
-            if (branchToSet && typeof window !== "undefined") {
-              localStorage.setItem("selectedBranchId", branchToSet.id);
-            }
+            commitSelectedBranch(null);
+          }
+        } else {
+          // Admins are scoped to their assigned branches; restore a saved one
+          // when still accessible, otherwise pick the first accessible branch.
+          const restored = storedBranchId
+            ? list.find((b) => b.id === storedBranchId)
+            : undefined;
+          const branchToSet = restored ?? list[0];
+          commitSelectedBranch(branchToSet);
+          if (branchToSet && typeof window !== "undefined") {
+            localStorage.setItem("selectedBranchId", branchToSet.id);
           }
         }
       }
@@ -140,11 +113,11 @@ export const BranchProvider = ({ children, userProfile }: BranchProviderProps) =
     } finally {
       setLoading(false);
     }
-  }, [userProfile, isOwner, commitSelectedBranch]);
+  }, [isOwner, commitSelectedBranch]);
 
   useEffect(() => {
     if (userProfile) {
-      // loadData only touches state after awaiting the API calls; the rule
+      // loadData only touches state after awaiting the API call; the rule
       // cannot see past its own await boundary.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       loadData();
@@ -152,10 +125,10 @@ export const BranchProvider = ({ children, userProfile }: BranchProviderProps) =
   }, [userProfile, loadData]);
 
   const handleSetSelectedBranch = (branchId: string) => {
-    if (!canSwitchBranch) return; // Locked roles can't switch
+    if (!canSwitchBranch) return;
 
     if (branchId === "") {
-      // "All Branches" — only Owners can do this
+      // "All Branches" — only owners can do this.
       if (showAllBranchesOption) {
         commitSelectedBranch(null);
         if (typeof window !== "undefined") {
@@ -181,7 +154,6 @@ export const BranchProvider = ({ children, userProfile }: BranchProviderProps) =
   return (
     <BranchContext.Provider
       value={{
-        organization,
         branches,
         selectedBranch,
         setSelectedBranch: handleSetSelectedBranch,
@@ -195,4 +167,3 @@ export const BranchProvider = ({ children, userProfile }: BranchProviderProps) =
     </BranchContext.Provider>
   );
 };
-

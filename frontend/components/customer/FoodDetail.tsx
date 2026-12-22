@@ -42,7 +42,11 @@ export default function FoodDetail({
   const [isLiked, setIsLiked] = useState(false);
   const [quantity, setQuantity] = useState(1);
 
-  const images = food.imageUrls ?? (food.imageUrl ? [food.imageUrl] : []);
+  const images = food.imageUrls?.length
+    ? food.imageUrls
+    : food.thumbnailUrl
+      ? [food.thumbnailUrl]
+      : [];
   const nextImage = () =>
     setCurrentImageIndex((prev) => (prev + 1) % images.length);
   const prevImage = () =>

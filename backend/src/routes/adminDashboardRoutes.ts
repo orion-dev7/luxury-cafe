@@ -1,15 +1,12 @@
 import { Router } from 'express';
-import { getDashboard, getBranchComparison } from '../controllers/dashboardController';
-import { protect, authorize, scopeToOrgAndBranch } from '../middlewares/authMiddleware';
-import { UserRole } from '../models/User';
+import { getDashboard } from '../controllers/dashboardController';
+import { protect, authorize, scopeToBranch } from '../middlewares/authMiddleware';
+import { ANALYTICS_ROLES } from '../config/permissions';
 
 const router = Router();
 
-router.use(protect);
-router.use(authorize(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER));
-router.use(scopeToOrgAndBranch);
+router.use(protect, authorize(...ANALYTICS_ROLES), scopeToBranch);
 
 router.get('/', getDashboard);
-router.get('/branch-stats', getBranchComparison);
 
 export default router;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paymentAccountSchema, deliveryZoneSchema } from './branch.schema';
 
 const openingHourSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -13,7 +14,6 @@ const socialLinkSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-// Update branch settings (Phase 1 moved restaurant branding onto Branch)
 export const updateSettingsSchema = z.object({
   name: z.string().max(200).optional(),
   nameAm: z.string().max(200).optional(),
@@ -23,14 +23,23 @@ export const updateSettingsSchema = z.object({
   phone: z.string().max(50).optional(),
   email: z.string().email().optional(),
   operatingHours: z.string().max(200).optional(),
+  taxRate: z.number().min(0).max(100).optional(),
   isOpen: z.boolean().optional(),
+  isAcceptingOrders: z.boolean().optional(),
   bannerUrl: z.string().url().optional(),
-  settings: z.object({
-    logoUrl: z.string().url().optional(),
-    primaryColor: z.string().optional(),
-    secondaryColor: z.string().optional(),
-    bannerUrl: z.string().url().optional(),
-  }).optional(),
+  settings: z
+    .object({
+      logoUrl: z.string().url().optional(),
+      primaryColor: z.string().optional(),
+      secondaryColor: z.string().optional(),
+      bannerUrl: z.string().url().optional(),
+    })
+    .optional(),
   openingHours: z.array(openingHourSchema).optional(),
   socialLinks: z.array(socialLinkSchema).optional(),
+  paymentAccounts: z.array(paymentAccountSchema).optional(),
+  deliveryEnabled: z.boolean().optional(),
+  deliveryZones: z.array(deliveryZoneSchema).optional(),
+  deliveryHours: z.string().max(200).optional(),
+  telegramGroupId: z.string().max(100).optional(),
 });

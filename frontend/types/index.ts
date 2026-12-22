@@ -1,7 +1,28 @@
-export * from "./inventory";
-export * from "./expense";
-export * from "./purchase";
-export * from "./report";
+/* ────────────────────────────────────────────────────────────────────────
+   Core domain types — Luxury Café multi-branch digital menu.
+
+   Products are simple ETB numbers (VAT-inclusive); integer santim is a
+   later-phase migration. Keep every shape aligned with the backend
+   controllers in `backend/src/controllers`.
+   ──────────────────────────────────────────────────────────────────────── */
+
+export type UserRole = "OWNER" | "ADMIN";
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  /** Branches this user may manage. Empty for an OWNER (all branches). */
+  branchIds: string[];
+}
+
+export interface AuthResponse {
+  admin: AdminUser;
+  token: string;
+}
+
+/* ─── Branch & settings ─────────────────────────────────────────────── */
 
 export interface OpeningHour {
   dayOfWeek: number;
@@ -16,188 +37,298 @@ export interface SocialLink {
   isActive: boolean;
 }
 
+export type PaymentProvider = "TELEBIRR" | "CBE" | "OTHER";
+
+export interface PaymentAccount {
+  provider: PaymentProvider;
+  accountName: string;
+  accountNumber: string;
+  isDefault?: boolean;
+  instructions?: string;
+}
+
+export interface DeliveryZone {
+  name: string;
+  fee: number;
+  minOrder: number;
+  isActive: boolean;
+}
+
+export interface PrintProfile {
+  paperWidth: number;
+  headerText?: string;
+  footerText?: string;
+  showLogo?: boolean;
+  itemNameLanguage?: "en" | "am";
+}
+
+export interface BranchSettings {
+  logoUrl?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string;
+  bannerUrl?: string | null;
+  printProfile?: PrintProfile | null;
+}
+
 export interface RestaurantSettings {
   id?: string;
   name: string;
   nameAm?: string;
+  slug?: string;
   description?: string;
   operatingHours?: string;
   address?: string;
   phone?: string;
   email?: string;
+  websiteUrl?: string;
   facebookUrl?: string;
   instagramUrl?: string;
-  websiteUrl?: string;
   isOpen?: boolean;
+  isAcceptingOrders?: boolean;
   taxRate?: number;
-  bannerUrl?: string;
+  bannerUrl?: string | null;
   openingHours?: OpeningHour[];
   socialLinks?: SocialLink[];
-  settings: {
-    logoUrl?: string;
-    primaryColor?: string;
-    secondaryColor?: string;
-    bannerUrl?: string;
-    printProfile?: {
-      paperWidth: number;
-      headerText?: string;
-      footerText?: string;
-      showLogo?: boolean;
-      itemNameLanguage?: "en" | "am";
-      kitchenCopies?: number;
-      autoPrintKitchen?: boolean;
-    };
-  };
+  paymentAccounts?: PaymentAccount[];
+  deliveryEnabled?: boolean;
+  deliveryZones?: DeliveryZone[];
+  deliveryHours?: string;
+  telegramGroupId?: string;
+  settings: BranchSettings;
 }
+
+export interface Branch {
+  id: string;
+  name: string;
+  nameAm?: string;
+  slug: string;
+  description?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  websiteUrl?: string;
+  taxRate: number;
+  operatingHours?: string;
+  isOpen: boolean;
+  isAcceptingOrders: boolean;
+  bannerUrl?: string | null;
+  settings?: BranchSettings;
+  openingHours?: OpeningHour[];
+  socialLinks?: SocialLink[];
+  paymentAccounts?: PaymentAccount[];
+  deliveryEnabled: boolean;
+  deliveryZones?: DeliveryZone[];
+  deliveryHours?: string;
+  telegramGroupId?: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PublicBranch {
+  id: string;
+  name: string;
+  nameAm?: string;
+  slug: string;
+  address?: string;
+  phone?: string;
+  bannerUrl?: string | null;
+  logoUrl?: string | null;
+  isOpen: boolean;
+  isAcceptingOrders: boolean;
+  deliveryEnabled: boolean;
+}
+
+/* ─── Menu ──────────────────────────────────────────────────────────── */
 
 export interface Category {
   id: string;
+  branchId: string;
   name: string;
   nameAm?: string;
   displayOrder: number;
   isActive: boolean;
-  foodsCount?: number;
-  availabilityTimes?: {
-    startTime: string;
-    endTime: string;
-  };
+  foods?: Food[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Food {
   id: string;
+  branchId: string;
   categoryId: string;
   name: string;
   nameAm?: string;
   description?: string;
   descriptionAm?: string;
   price: number;
-  imageUrl?: string;
-  imageUrls?: string[];
-  thumbnailUrl?: string;
-  dietarySummary?: string[];
+  imageUrls: string[];
   isAvailable: boolean;
-  isSpicy?: boolean;
-  isVegan?: boolean;
-  isVegetarian?: boolean;
-  isGlutenFree?: boolean;
-  isPopular?: boolean;
-  isNewItem?: boolean;
-  crossSellItemIds?: string[];
+  isPopular: boolean;
+  isChefRecommended: boolean;
+  isNewItem: boolean;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isHalal: boolean;
+  isSpicy: boolean;
+  containsNuts: boolean;
+  isGlutenFree: boolean;
+  /** Server-enriched first image for fast card rendering. */
+  thumbnailUrl?: string;
+  /** Server-enriched display-ready dietary labels. */
+  dietarySummary?: string[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface Promotion {
+export interface CompleteMenuResponse {
+  restaurant: RestaurantSettings;
+  categories: Category[];
+  foods: Food[];
+}
+
+/* ─── Orders & payments ─────────────────────────────────────────────── */
+
+export type OrderStatus =
+  | "AWAITING_PAYMENT"
+  | "PAID"
+  | "PREPARING"
+  | "READY"
+  | "OUT_FOR_DELIVERY"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export type PaymentStatus =
+  | "UNPAID"
+  | "SUBMITTED"
+  | "VERIFYING"
+  | "NEEDS_REVIEW"
+  | "PAID"
+  | "FAILED"
+  | "REFUNDED";
+
+export type OrderType = "DINE_IN" | "PICKUP" | "DELIVERY";
+
+export interface DeliveryAddress {
+  line1: string;
+  landmark?: string;
+  phone?: string;
+}
+
+export interface OrderStatusEvent {
+  status: OrderStatus;
+  at: string;
+  note?: string;
+  by?: string;
+}
+
+export interface AdminOrderItem {
   id: string;
-  title: string;
-  titleAm?: string;
-  description: string;
-  descriptionAm?: string;
-  imageUrl?: string;
-  discountPercentage?: number;
-  startDate?: string;
-  endDate?: string;
-  isActive: boolean;
+  orderId?: string;
   foodId?: string;
-}
-
-export interface PublicMenuResponse {
-  settings: RestaurantSettings;
-  categories: (Category & { foods: Food[] })[];
-  promotions: Promotion[];
-}
-
-export interface FoodDetail extends Food {
-  activePromotion?: Pick<
-    Promotion,
-    "id" | "title" | "titleAm" | "discountPercentage"
-  > | null;
-}
-
-export interface AnalyticsData {
-  totalScans: number;
-  totalFoodViews: number;
-  mostViewedFoods: {
-    foodId: string;
-    name: string;
-    views: number;
-  }[];
-  busyHours: {
-    hour: number;
-    count: number;
-  }[];
-}
-
-export interface CartItem {
-  food: Food;
-  quantity: number;
-  selectedOptions?: string[];
-}
-
-// NOTE (Phase 2): This OrderStatus/Order pair models the CUSTOMER-FACING
-// checkout order (see app/checkout, app/order/[orderId], lib/api/public.ts).
-// It does NOT match the Phase 2 admin waiter order workflow — see
-// WaiterOrder/WaiterOrderStatus below for that.
-export type OrderStatus = "Draft" | "Pending" | "Preparing" | "Ready" | "Completed";
-export type PaymentStatus = "Unpaid" | "Paid" | "Failed";
-
-export interface OrderItem {
-  foodId: string;
   name: string;
-  price: number;
+  nameAm?: string;
+  unitPrice: number;
   quantity: number;
+  subtotal: number;
+  notes?: string;
 }
 
-export interface Order {
+export interface AdminOrder {
   id: string;
+  branchId: string;
   orderNumber: string;
-  trackingCode?: string;
+  publicToken: string;
+  orderType: OrderType;
+  tableId?: string;
+  tableNumber?: number;
   customerName: string;
-  tableNumber: string;
-  items: OrderItem[];
-  totalAmount: number;
-  subtotal: number;
-  taxAmount: number;
+  customerPhone?: string;
+  deliveryAddress?: DeliveryAddress;
+  deliveryZoneName?: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  tx_ref?: string;
-  customerFeedback?: {
-    rating: number;
-    comment?: string;
-  };
-  createdAt: string;
-}
-
-// NOTE (Phase 2): This ServiceRequest is the CUSTOMER-FACING "call waiter"
-// signal (see components/customer/CallWaiterButton.tsx). It's minimal
-// (no request type, only Active/Resolved). Phase 2 Part 3 uses the richer
-// TableServiceRequest type below instead.
-export interface ServiceRequest {
-  id: string;
-  tableNumber: string;
-  status: "Active" | "Resolved";
-  createdAt: string;
-}
-
-/* ======================================================================
-   PHASE 2 — PART 1: TABLE MANAGEMENT
-   ====================================================================== */
-
-export type TableStatus = "AVAILABLE" | "OCCUPIED" | "RESERVED" | "CLEANING";
-
-/**
- * Lightweight, read-only order summary shown on a table card / table detail.
- * Computed from a WaiterOrder (see below) — not stored independently.
- */
-export interface TableOrderSummary {
-  id: string;
-  itemCount: number;
+  subtotal: number;
+  vat: number;
+  deliveryFee: number;
   total: number;
-  openedAt: string; // ISO timestamp
-  items?: WaiterOrderItem[];
-  status?: WaiterOrderStatus;
-  subtotal?: number;
-  taxAmount?: number;
-  billRequested?: boolean;
-  waiterName?: string;
+  notes?: string;
+  paymentReference?: string;
+  paymentMethod?: string;
+  paymentAccount?: string;
+  paidAt?: string;
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  expiresAt?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
+  statusHistory?: OrderStatusEvent[];
+  items: AdminOrderItem[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface PublicOrderItem {
+  id: string;
+  name: string;
+  nameAm?: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  notes?: string;
+}
+
+export interface PublicOrderBranch {
+  id: string;
+  name: string;
+  nameAm?: string;
+  phone?: string;
+  address?: string;
+  paymentAccounts: Array<{
+    provider: PaymentProvider;
+    accountName: string;
+    accountNumber: string;
+    isDefault?: boolean;
+    instructions?: string;
+  }>;
+}
+
+export interface PublicOrder {
+  id: string;
+  orderNumber: string;
+  publicToken: string;
+  orderType: OrderType;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  customerName: string;
+  customerPhone?: string;
+  tableNumber?: number;
+  deliveryAddress?: DeliveryAddress;
+  deliveryZoneName?: string;
+  subtotal: number;
+  vat: number;
+  deliveryFee: number;
+  total: number;
+  notes?: string;
+  expiresAt?: string;
+  createdAt: string;
+  branch: PublicOrderBranch;
+  items: PublicOrderItem[];
+}
+
+/* ─── Staff, tables, notifications ─────────────────────────────────── */
+
+export interface Staff {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  branchIds: string[];
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Table {
@@ -205,141 +336,104 @@ export interface Table {
   branchId: string;
   tableNumber: number;
   capacity: number;
-  status: TableStatus;
-  assignedWaiter?: string;
-  assignedWaiterId?: string;
-  reservedForName?: string;
-  reservedAt?: string;
-  activeOrder?: TableOrderSummary | null;
-  hasPendingServiceRequest?: boolean;
-}
-
-/* ======================================================================
-   PHASE 2 — PART 2: ORDERS & WAITER WORKFLOW
-   ====================================================================== */
-
-export type WaiterOrderStatus =
-  | "DRAFT"
-  | "OPEN"
-  | "SUBMITTED"
-  | "IN_PROGRESS"
-  | "SERVED"
-  | "COMPLETED"
-  | "CANCELLED";
-
-export interface WaiterOrderItem {
-  id: string;
-  foodId: string;
-  name: string;
-  price: number;
-  quantity: number;
-  notes?: string;
-  quickNotes?: string[];
-}
-
-export interface WaiterOrder {
-  id: string;
-  branchId: string;
-  tableId: string;
-  tableNumber: number;
-  status: WaiterOrderStatus;
-  assignedByCashier?: boolean;
-  trackingCode?: string;
-  customerName?: string;
-  customerPhone?: string;
-  items: WaiterOrderItem[];
-  subtotal: number;
-  taxAmount: number;
-  total: number;
-  createdAt: string;
-  submittedAt?: string;
-  servedAt?: string;
-  completedAt?: string;
-}
-
-/* ======================================================================
-   PHASE 2 — PART 3: SERVICE REQUESTS
-   ====================================================================== */
-
-export type ServiceRequestType = "CALL_WAITER" | "REQUEST_BILL" | "ASSISTANCE";
-export type TableServiceRequestStatus = "PENDING" | "ACCEPTED" | "RESOLVED";
-
-export interface TableServiceRequest {
-  id: string;
-  branchId: string;
-  tableId: string;
-  tableNumber: number;
-  type: ServiceRequestType;
-  status: TableServiceRequestStatus;
-  createdAt: string;
-}
-
-export interface Organization {
-  id: string;
-  name: string;
-  nameAm?: string;
-}
-
-export interface Branch {
-  id: string;
-  organizationId: string;
-  name: string;
-  nameAm?: string;
-  address?: string;
-  phone?: string;
-  status: "active" | "inactive";
-  isActive?: boolean;
-  settings?: {
-    logoUrl?: string;
-    primaryColor?: string;
-    secondaryColor?: string;
-    bannerUrl?: string;
-  };
-}
-
-export type UserRole =
-  | "OWNER"
-  | "MANAGER"
-  | "CASHIER"
-  | "WAITER";
-
-export interface AdminUser {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-}
-
-export interface Staff extends AdminUser {
-  branchId?: string;
   isActive: boolean;
   createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface ActivityLogEntry {
+export type NotificationType =
+  | "ORDER_PAID"
+  | "PAYMENT_NEEDS_REVIEW"
+  | "PAYMENT_FAILED"
+  | "ORDER_PREPARING"
+  | "ORDER_READY"
+  | "ORDER_OUT_FOR_DELIVERY"
+  | "ORDER_DELIVERED"
+  | "ORDER_CANCELLED"
+  | "SYSTEM";
+
+export interface NotificationItem {
   id: string;
-  userId: string;
-  action: "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "LOGOUT" | "STATUS_CHANGE";
-  entityType: string;
-  entityId: string;
-  description: string;
-  metadata?: Record<string, unknown>;
   branchId?: string;
+  userId?: string;
+  type: NotificationType | string;
+  title: string;
+  message: string;
+  data?: Record<string, unknown>;
+  isRead: boolean;
+  readAt?: string;
   createdAt: string;
-  user?: { id: string; name: string; role: UserRole };
 }
 
-export interface StaffActivityResponse {
-  logs: ActivityLogEntry[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    pages: number;
-  };
+export interface NotificationsResponse {
+  success: boolean;
+  data: NotificationItem[];
+  totalCount: number;
+  unreadCount: number;
+  pageSize: number;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: AdminUser;
+/* ─── Dashboard & reports ───────────────────────────────────────────── */
+
+export interface DashboardTopItem {
+  name: string;
+  quantity: number;
+  revenue: number;
+}
+
+export interface DashboardBranch {
+  id: string;
+  name: string;
+  nameAm?: string;
+  isOpen: boolean;
+  isAcceptingOrders: boolean;
+  deliveryEnabled: boolean;
+}
+
+export interface DashboardData {
+  todayOrders: number;
+  todayRevenue: number;
+  avgOrder: number;
+  activeOrders: number;
+  awaitingPayment: number;
+  needsReview: number;
+  topItems: DashboardTopItem[];
+  recentOrders: AdminOrder[];
+  branchCount: number;
+  branch: DashboardBranch | null;
+}
+
+export interface ReportSummary {
+  orderCount: number;
+  revenue: number;
+  vat: number;
+  deliveryFees: number;
+  avgOrder: number;
+  from: string;
+  to: string;
+}
+
+export interface ReportDayRow {
+  date: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface ReportTypeRow {
+  type: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface ReportItemRow {
+  name: string;
+  quantity: number;
+  revenue: number;
+}
+
+export interface ReportsData {
+  summary: ReportSummary;
+  byDay: ReportDayRow[];
+  byType: ReportTypeRow[];
+  topItems: ReportItemRow[];
 }

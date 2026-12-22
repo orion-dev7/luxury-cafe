@@ -1,24 +1,24 @@
 /**
- * Phase 20 — Create MongoDB compound indexes for hot query paths.
+ * Create declared MongoDB indexes for the kept models.
  *
- * Indexes are declared in models (Order, Food, InventoryItem). Mongoose does
- * NOT auto-create them when `autoIndex: false` (production), so run this once:
+ * Mongoose does NOT auto-create indexes when `autoIndex: false` (production),
+ * so run this once (idempotent, additive, safe to repeat):
  *
  *   npm run db:indexes
- *
- * It creates the declared indexes idempotently (safe to run repeatedly).
  */
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-import '../models/Order';
+import '../models/Branch';
+import '../models/User';
+import '../models/Category';
 import '../models/Food';
-import '../models/InventoryItem';
-import '../models/ActivityLog';
+import '../models/Table';
+import '../models/Order';
+import '../models/OrderItem';
 import '../models/Notification';
-import '../models/AnalyticsEvent';
 
 async function createIndexes(): Promise<void> {
   const uri = process.env.MONGODB_URI;
@@ -30,7 +30,7 @@ async function createIndexes(): Promise<void> {
   await mongoose.connect(uri, { autoIndex: false });
   console.log('Connected. Syncing indexes…');
 
-  const modelNames = ['Order', 'Food', 'InventoryItem', 'ActivityLog', 'Notification', 'AnalyticsEvent'];
+  const modelNames = ['Branch', 'User', 'Category', 'Food', 'Table', 'Order', 'OrderItem', 'Notification'];
   for (const name of modelNames) {
     const model = mongoose.models[name];
     if (!model) {
@@ -38,28 +38,9 @@ async function createIndexes(): Promise<void> {
       continue;
     }
     await model.createIndexes();
-    // createIndexes() resolves to void/empty in the installed mongoose —
-    // read the *actual* indexes back so the run self-confirms (read-only,
-    // additive, never drops; safe to re-run).
     const actual = await model.collection.getIndexes();
-    const paths = (spec: unknown): string => {
-      if (Array.isArray(spec)) {
-        // driver returns [name, [[field, dir], …] | [field, dir] | field]
-        return spec
-          .map((tuple) => String(Array.isArray(tuple) ? `${tuple[0]}:${tuple[1]}` : tuple))
-          .join(', ');
-      }
-      if (spec && typeof spec === 'object') {
-        return Object.entries(spec as Record<string, unknown>)
-          .map(([field, dir]) => `${field}:${dir}`)
-          .join(', ');
-      }
-      return String(spec);
-    };
-    const names = Object.entries(actual)
-      .filter(([name]) => name !== '_id_')
-      .map(([name, spec]) => `${name}(${paths(spec)})`);
-    console.log(`  ${model.collection.name}: ${names.length ? names.join(', ') : 'NO COMPOUND INDEXES PRESENT'}`);
+    const names = Object.keys(actual).filter((indexName) => indexName !== '_id_');
+    console.log(`  ${model.collection.name}: ${names.length ? names.join(', ') : 'no extra indexes'}`);
   }
 
   await mongoose.disconnect();

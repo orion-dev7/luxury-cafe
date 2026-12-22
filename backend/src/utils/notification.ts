@@ -3,10 +3,8 @@ import Notification, { NotificationType } from '../models/Notification';
 import { broadcastToAdmin } from '../controllers/sseController';
 
 interface CreateNotificationInput {
-  organizationId: mongoose.Types.ObjectId | string;
   branchId: mongoose.Types.ObjectId | string;
   userId?: mongoose.Types.ObjectId | string;
-  role?: string;
   type: NotificationType;
   title: string;
   message: string;
@@ -15,31 +13,22 @@ interface CreateNotificationInput {
 }
 
 /**
- * Create a notification record (optionally scoped to a user, a role, or both)
- * and broadcast it over SSE to all connected admin clients for the branch.
- * The SSE payload carries the notification so clients can render it live.
+ * Persist an in-dashboard notification and push it over SSE. Best-effort:
+ * notification failures must never fail the order/payment operation itself.
  */
 export const createNotification = async (input: CreateNotificationInput): Promise<any> => {
-  const { organizationId, branchId, userId, role, type, title, message, data = {}, session } = input;
+  const { branchId, userId, type, title, message, data = {}, session } = input;
 
-  const notification = await Notification.create([{
-    organizationId,
-    branchId,
-    userId: userId || undefined,
-    role: role || undefined,
-    type,
-    title,
-    message,
-    data,
-  }], session ? { session } : undefined);
+  const [created] = await Notification.create(
+    [{ branchId, userId: userId || undefined, type, title, message, data }],
+    session ? { session } : undefined
+  );
 
-  const created = notification[0];
-
-  // Best-effort SSE broadcast so connected admin clients show it instantly
   try {
+    // `type` is reserved for the SSE event name; the notification type travels as `notificationType`.
     broadcastToAdmin(String(branchId), 'notification', {
       id: created._id,
-      type,
+      notificationType: type,
       title,
       message,
       data,
@@ -47,7 +36,7 @@ export const createNotification = async (input: CreateNotificationInput): Promis
       createdAt: created.createdAt,
       userId: userId || undefined,
     });
-  } catch (_) {
+  } catch {
     /* SSE is best-effort */
   }
 

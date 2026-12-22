@@ -1,37 +1,40 @@
 import { Request, Response } from 'express';
 import Category from '../models/Category';
 import Food from '../models/Food';
+import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { isValidObjectId } from '../utils/validObjectId';
 
-// @desc    Get all categories for admin
+// @desc    List categories for the admin UI
 // @route   GET /api/admin/categories
 // @access  Private
 export const getAdminCategories = async (req: Request, res: Response) => {
   try {
-    const filter: any = {};
+    const filter: Record<string, unknown> = {};
     if (req.branchId) {
       filter.branchId = req.branchId;
+    } else {
+      filter.branchId = { $in: await accessibleBranchIds(req.user!) };
     }
 
-    const categories = await Category.find(filter).sort({ displayOrder: 1 });
+    const categories = await Category.find(filter).sort({ displayOrder: 1, name: 1 });
     res.status(200).json({ success: true, data: categories });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Get active categories for public
-// @route   GET /api/menu/categories
+// @desc    List active categories for the public menu
+// @route   GET /api/menu/categories?branchId=
 // @access  Public
 export const getPublicCategories = async (req: Request, res: Response) => {
   try {
-    const filter: any = { isActive: true };
+    const filter: Record<string, unknown> = { isActive: true };
     if (req.query.branchId && isValidObjectId(req.query.branchId)) {
       filter.branchId = req.query.branchId;
     }
-    const categories = await Category.find(filter).sort({ displayOrder: 1 });
+    const categories = await Category.find(filter).sort({ displayOrder: 1, name: 1 });
     res.status(200).json({ success: true, data: categories });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
@@ -41,80 +44,85 @@ export const getPublicCategories = async (req: Request, res: Response) => {
 // @access  Private
 export const createCategory = async (req: Request, res: Response) => {
   try {
-    const { name, displayOrder, isActive } = req.body;
-    
-    if (!name) {
-      return res.status(400).json({ success: false, message: 'Category name is required' });
+    if (!req.branchId) {
+      return res.status(400).json({ success: false, message: 'Select a branch first' });
     }
 
-    const branchId = req.branchId;
-    
-    if (!branchId) {
-      return res.status(400).json({ success: false, message: 'Branch ID is required' });
-    }
+    const category = await Category.create({
+      branchId: req.branchId,
+      name: req.body.name,
+      nameAm: req.body.nameAm,
+      displayOrder: req.body.displayOrder ?? 0,
+      isActive: req.body.isActive ?? true,
+    });
 
-    const category = await Category.create({ branchId, name, displayOrder, isActive });
     res.status(201).json({ success: true, data: category });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Get single category
+// @desc    Get a category
 // @route   GET /api/admin/categories/:categoryId
 // @access  Private
 export const getCategoryById = async (req: Request, res: Response) => {
   try {
-    const category = await Category.findOne({ _id: req.params.categoryId, branchId: req.branchId });
+    const category = await Category.findOne({
+      _id: req.params.categoryId,
+      ...(req.branchId ? { branchId: req.branchId } : {}),
+    });
     if (!category) {
       return res.status(404).json({ success: false, message: 'Category not found' });
     }
     res.status(200).json({ success: true, data: category });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Update category
+// @desc    Update a category
 // @route   PATCH /api/admin/categories/:categoryId
 // @access  Private
 export const updateCategory = async (req: Request, res: Response) => {
   try {
     const category = await Category.findOneAndUpdate(
-      { _id: req.params.categoryId, branchId: req.branchId },
+      { _id: req.params.categoryId, ...(req.branchId ? { branchId: req.branchId } : {}) },
       req.body,
       { returnDocument: 'after', runValidators: true }
     );
-    
     if (!category) {
       return res.status(404).json({ success: false, message: 'Category not found' });
     }
-    
     res.status(200).json({ success: true, data: category });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Delete category
+// @desc    Delete a category (only when empty)
 // @route   DELETE /api/admin/categories/:categoryId
 // @access  Private
 export const deleteCategory = async (req: Request, res: Response) => {
   try {
-    const category = await Category.findOne({ _id: req.params.categoryId, branchId: req.branchId });
+    const category = await Category.findOne({
+      _id: req.params.categoryId,
+      ...(req.branchId ? { branchId: req.branchId } : {}),
+    });
     if (!category) {
       return res.status(404).json({ success: false, message: 'Category not found' });
     }
 
-    // Optional: Check if category has foods before deleting
     const foodsCount = await Food.countDocuments({ categoryId: category._id });
     if (foodsCount > 0) {
-       return res.status(409).json({ success: false, message: 'Cannot delete category containing food items' });
+      return res.status(409).json({
+        success: false,
+        message: 'Move or delete the items in this category first',
+      });
     }
 
     await category.deleteOne();
     res.status(204).json({ success: true, data: null });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
@@ -125,20 +133,21 @@ export const deleteCategory = async (req: Request, res: Response) => {
 export const reorderCategories = async (req: Request, res: Response) => {
   try {
     const { order } = req.body;
-    
     if (!Array.isArray(order)) {
-      return res.status(400).json({ success: false, message: 'Invalid payload, expected array of orders' });
+      return res.status(400).json({ success: false, message: 'Invalid payload' });
     }
 
-    // We can run these concurrently
     await Promise.all(
-      order.map(async (item: { id: string; displayOrder: number }) => {
-        await Category.findByIdAndUpdate(item.id, { displayOrder: item.displayOrder });
-      })
+      order.map((item: { id: string; displayOrder: number }) =>
+        Category.findOneAndUpdate(
+          { _id: item.id, ...(req.branchId ? { branchId: req.branchId } : {}) },
+          { displayOrder: item.displayOrder }
+        )
+      )
     );
 
     res.status(200).json({ success: true, data: null });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
