@@ -249,6 +249,49 @@ export interface AdminOrderItem {
   notes?: string;
 }
 
+export type VerifyStatus =
+  | "PENDING"
+  | "VERIFIED"
+  | "NOT_FOUND"
+  | "MISMATCH"
+  | "ERROR";
+
+export interface SettlementMatch {
+  matched?: boolean;
+  confidence?: number;
+  ambiguous?: boolean;
+  reason?: string;
+}
+
+export interface PaymentAttemptEvidence {
+  id: string;
+  orderId?: string;
+  branchId?: string;
+  bank: string;
+  reference: string;
+  referenceRaw?: string;
+  phone?: string;
+  screenshotUrl?: string;
+  submittedBy?: "CUSTOMER" | "ADMIN";
+  idempotencyKey?: string;
+  verifyRequestId?: string;
+  verifyStatus: VerifyStatus;
+  verifyHttpStatus?: number;
+  reason?: string;
+  verifiedAmount?: number;
+  currency?: string;
+  senderName?: string;
+  receiverName?: string;
+  settlementMatch?: SettlementMatch;
+  rawSubmit?: Record<string, unknown>;
+  rawResult?: unknown;
+  reviewDecision?: "APPROVED" | "REJECTED" | "REFUNDED";
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+}
+
 export interface AdminOrder {
   id: string;
   branchId: string;
@@ -272,6 +315,12 @@ export interface AdminOrder {
   paymentMethod?: string;
   paymentAccount?: string;
   paidAt?: string;
+  paidAmount?: number;
+  refundedAmount?: number;
+  refundMethod?: string;
+  refundReference?: string;
+  refundNote?: string;
+  refundedAt?: string;
   reviewNote?: string;
   reviewedBy?: string;
   reviewedAt?: string;
@@ -280,6 +329,8 @@ export interface AdminOrder {
   cancelReason?: string;
   statusHistory?: OrderStatusEvent[];
   items: AdminOrderItem[];
+  paymentAttempts?: PaymentAttemptEvidence[];
+  latestAttempt?: PaymentAttemptEvidence | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -310,6 +361,15 @@ export interface PublicOrderBranch {
   }>;
 }
 
+export interface PublicPaymentAttempt {
+  id: string;
+  bank: string;
+  reference: string;
+  verifyStatus: VerifyStatus;
+  reason?: string;
+  createdAt: string;
+}
+
 export interface PublicOrder {
   id: string;
   orderNumber: string;
@@ -329,6 +389,7 @@ export interface PublicOrder {
   notes?: string;
   expiresAt?: string;
   createdAt: string;
+  latestPaymentAttempt?: PublicPaymentAttempt | null;
   branch: PublicOrderBranch;
   items: PublicOrderItem[];
 }

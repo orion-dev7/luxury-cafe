@@ -58,6 +58,13 @@ export interface IOrder extends Document {
   paymentMethod?: string;
   paymentAccount?: string;
   paidAt?: Date;
+  /** Amount Verify.ET/admin confirmed as received (may exceed total). */
+  paidAmount?: number;
+  refundedAmount?: number;
+  refundMethod?: string;
+  refundReference?: string;
+  refundNote?: string;
+  refundedAt?: Date;
   reviewNote?: string;
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
@@ -121,6 +128,12 @@ const orderSchema: Schema = new Schema(
     paymentMethod: { type: String },
     paymentAccount: { type: String },
     paidAt: { type: Date },
+    paidAmount: { type: Number, min: 0 },
+    refundedAmount: { type: Number, min: 0 },
+    refundMethod: { type: String, trim: true, maxlength: 40 },
+    refundReference: { type: String, trim: true, maxlength: 120 },
+    refundNote: { type: String, trim: true, maxlength: 300 },
+    refundedAt: { type: Date },
     reviewNote: { type: String },
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },

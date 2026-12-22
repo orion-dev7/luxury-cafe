@@ -54,6 +54,13 @@ export interface CreateOrderInput extends QuoteOrderInput {
   clientRequestId?: string;
 }
 
+export interface SubmitPaymentInput {
+  bank: string;
+  reference: string;
+  phone?: string;
+  screenshot?: File | null;
+}
+
 export interface MenuFetchResult {
   menu: CompleteMenuResponse | null;
   etag: string | null;
@@ -166,4 +173,17 @@ export const publicApi = {
   /** Customer order tracking by unguessable public token. */
   getOrder: (token: string) =>
     fetcher<PublicOrder>(`/api/public/orders/${encodeURIComponent(token)}`),
+
+  /** Submit a transaction reference (+ optional receipt screenshot) for verification. */
+  submitPayment: (token: string, input: SubmitPaymentInput) => {
+    const form = new FormData();
+    form.append("bank", input.bank);
+    form.append("reference", input.reference);
+    if (input.phone?.trim()) form.append("phone", input.phone.trim());
+    if (input.screenshot) form.append("screenshot", input.screenshot);
+    return fetcher<PublicOrder>(
+      `/api/public/orders/${encodeURIComponent(token)}/payment`,
+      { method: "POST", body: form },
+    );
+  },
 };

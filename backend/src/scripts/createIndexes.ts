@@ -19,6 +19,8 @@ import '../models/Table';
 import '../models/Order';
 import '../models/OrderItem';
 import '../models/Notification';
+import '../models/PaymentAttempt';
+import '../models/WebhookEvent';
 
 async function createIndexes(): Promise<void> {
   const uri = process.env.MONGODB_URI;
@@ -30,7 +32,18 @@ async function createIndexes(): Promise<void> {
   await mongoose.connect(uri, { autoIndex: false });
   console.log('Connected. Syncing indexes…');
 
-  const modelNames = ['Branch', 'User', 'Category', 'Food', 'Table', 'Order', 'OrderItem', 'Notification'];
+  const modelNames = [
+    'Branch',
+    'User',
+    'Category',
+    'Food',
+    'Table',
+    'Order',
+    'OrderItem',
+    'Notification',
+    'PaymentAttempt',
+    'WebhookEvent',
+  ];
   for (const name of modelNames) {
     const model = mongoose.models[name];
     if (!model) {

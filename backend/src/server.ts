@@ -6,6 +6,7 @@ import app from './app';
 import connectDB from './config/db';
 import { env } from './config/env';
 import { expireStaleOrders, startOrderExpiryJob } from './jobs/orderExpiry';
+import { startVerificationPoller } from './jobs/verificationPoller';
 
 const PORT = env.PORT;
 
@@ -22,6 +23,7 @@ const startServer = async () => {
     console.error('[jobs/orderExpiry] Initial sweep failed:', error);
   });
   startOrderExpiryJob();
+  startVerificationPoller();
 
   app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT} (${env.NODE_ENV})`);

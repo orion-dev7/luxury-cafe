@@ -26,6 +26,8 @@ import type {
 } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import PaymentInstructions from "@/components/customer/PaymentInstructions";
+import VerificationForm from "@/components/customer/VerificationForm";
 
 const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   UNPAID: "Unpaid",
@@ -101,6 +103,7 @@ export default function OrderTrackingPage({
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [showVerification, setShowVerification] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,12 +132,19 @@ export default function OrderTrackingPage({
     };
 
     fetchOrder();
-    const interval = setInterval(fetchOrder, 10_000);
+    const interval = setInterval(fetchOrder, 4_000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
   }, [token, refreshTick]);
+
+  const handlePaymentSubmitted = (updated: PublicOrder) => {
+    setOrder(updated);
+    setLastUpdated(new Date());
+    setShowVerification(false);
+    setRefreshTick((v) => v + 1);
+  };
 
   const menuHref = order?.branch?.slug
     ? `/b/${order.branch.slug}`
@@ -231,6 +241,23 @@ export default function OrderTrackingPage({
   const isAwaitingPayment = order.status === "AWAITING_PAYMENT";
   const isCancelled = order.status === "CANCELLED";
   const isExpired = order.status === "EXPIRED";
+  const canSubmitReference =
+    order.paymentStatus === "UNPAID" || order.paymentStatus === "FAILED";
+  const isReadyToPay = isAwaitingPayment && canSubmitReference;
+  const isLatePaymentCandidate = isExpired && canSubmitReference;
+  const isVerifying =
+    order.paymentStatus === "SUBMITTED" || order.paymentStatus === "VERIFYING";
+  const needsReview = order.paymentStatus === "NEEDS_REVIEW";
+  const paymentFailed = order.paymentStatus === "FAILED";
+  const isPaid = order.paymentStatus === "PAID";
+  const defaultAccount = order.branch?.paymentAccounts?.find((a) => a.isDefault);
+  const defaultBank =
+    defaultAccount?.provider === "CBE"
+      ? "cbe"
+      : defaultAccount?.provider === "TELEBIRR" || !defaultAccount
+        ? "telebirr"
+        : "cbe";
+  const latestAttempt = order.latestPaymentAttempt ?? null;
 
   return (
     <div className="min-h-screen bg-surface text-on-surface py-8 px-4 max-w-xl mx-auto font-sans space-y-5">
@@ -369,6 +396,92 @@ export default function OrderTrackingPage({
           </div>
         )}
 
+        {isVerifying && (
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 space-y-1.5">
+            <p className="text-sm font-bold text-sky-800 flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              {t("Verifying your payment", "ክፍያዎን በማረጋገጥ ላይ")}
+            </p>
+            <p className="text-xs text-sky-800/80 leading-relaxed">
+              {t(
+                "We received your transaction reference and are checking it automatically. This page updates on its own — no need to resubmit.",
+                "የግብይት ማጣቀሻዎን ተቀብለናል፣ በራስ-ሰር በመመርመር ላይ ነን። ይህ ገጽ በራሱ ይታደሳል — እንደገና ማስገባት አያስፈልግም።",
+              )}
+            </p>
+            {latestAttempt?.reference && (
+              <p className="text-[11px] font-semibold text-sky-700 font-mono">
+                {latestAttempt.reference}
+              </p>
+            )}
+          </div>
+        )}
+
+        {needsReview && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
+            <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              {t("Payment under review", "ክፍያ በመመርመር ላይ")}
+            </p>
+            <p className="text-xs text-amber-800/80 leading-relaxed">
+              {t(
+                "The branch is checking your payment manually. You will see the update here as soon as it is reviewed — the kitchen starts after approval.",
+                "ቅርንጫፉ ክፍያዎን በእጅ በመመርመር ላይ ነው። ሲጠናቀቅ ወዲያውኑ እዚህ ያያሉ — ከተፈቀደ በኋላ ብቻ ኩሽና ይጀምራል።",
+              )}
+            </p>
+            {latestAttempt?.reason && (
+              <p className="text-[11px] text-amber-800/80">
+                {latestAttempt.reason}
+              </p>
+            )}
+            {latestAttempt?.reference && (
+              <p className="text-[11px] font-semibold text-amber-700 font-mono">
+                {latestAttempt.reference}
+              </p>
+            )}
+          </div>
+        )}
+
+        {paymentFailed && !isCancelled && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-1.5">
+            <p className="text-sm font-bold text-rose-800 flex items-center gap-2">
+              <XCircle className="w-4 h-4" />
+              {t("Payment could not be verified", "ክፍያው ሊረጋገጥ አልቻለም")}
+            </p>
+            <p className="text-xs text-rose-800/80 leading-relaxed">
+              {latestAttempt?.reason ||
+                t(
+                  "Check the transaction reference on your receipt and try again.",
+                  "በደረሰኝዎ ላይ ያለውን የግብይት ማጣቀሻ ያረጋግጡና እንደገና ይሞክሩ።",
+                )}
+            </p>
+            {latestAttempt?.reference && (
+              <p className="text-[11px] font-semibold text-rose-700 font-mono">
+                {latestAttempt.reference}
+              </p>
+            )}
+          </div>
+        )}
+
+        {isPaid && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1">
+            <p className="text-sm font-bold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              {t("Payment confirmed", "ክፍያ ተረጋግጧል")}
+            </p>
+            <p className="text-xs text-emerald-800/80 leading-relaxed">
+              {t(
+                "Your payment was verified and your order is with the kitchen.",
+                "ክፍያዎ ተረጋግጧል እና ትዕዛዝዎ ወደ ኩሽና ተልኳል።",
+              )}
+            </p>
+            {latestAttempt?.reference && (
+              <p className="text-[11px] font-semibold text-emerald-700 font-mono">
+                {latestAttempt.reference}
+              </p>
+            )}
+          </div>
+        )}
+
         {isCancelled && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-1">
             <p className="text-sm font-bold text-rose-800 flex items-center gap-2">
@@ -389,7 +502,7 @@ export default function OrderTrackingPage({
           </div>
         )}
 
-        {isExpired && (
+        {isExpired && !needsReview && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
             <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
               <Clock className="w-4 h-4" />
@@ -460,6 +573,59 @@ export default function OrderTrackingPage({
         )}
       </div>
 
+      {/* Payment instructions / verification */}
+      {isReadyToPay &&
+        (showVerification ? (
+          <VerificationForm
+            token={order.publicToken || token}
+            orderNumber={order.orderNumber}
+            defaultBank={defaultBank}
+            onSubmitted={handlePaymentSubmitted}
+            onCancel={() => setShowVerification(false)}
+          />
+        ) : (
+          <PaymentInstructions
+            orderNumber={order.orderNumber}
+            amount={order.total}
+            branchName={order.branch?.name}
+            accounts={order.branch?.paymentAccounts ?? []}
+            onPaid={() => setShowVerification(true)}
+          />
+        ))}
+
+      {isLatePaymentCandidate &&
+        (showVerification ? (
+          <VerificationForm
+            token={order.publicToken || token}
+            orderNumber={order.orderNumber}
+            defaultBank={defaultBank}
+            onSubmitted={handlePaymentSubmitted}
+            onCancel={() => setShowVerification(false)}
+          />
+        ) : (
+          <section className="rounded-3xl border border-outline-variant bg-surface-container-low p-5 font-sans shadow-sm sm:p-6 space-y-2">
+            <p className="text-xs font-bold text-on-surface">
+              {t(
+                "Already sent a payment before the order expired?",
+                "ትዕዛዙ ከማለፉ በፊት ክፍያ ልከዋል?",
+              )}
+            </p>
+            <p className="text-[11px] leading-relaxed text-on-surface-muted">
+              {t(
+                "Submit the transaction reference and the branch will review it manually. Do not send a new payment for an expired order.",
+                "የግብይት ማጣቀሻውን ያስገቡ፤ ቅርንጫፉ በእጅ ይመረምረዋል። ጊዜው ላለፈው ትዕዛዝ አዲስ ክፍያ አይላኩ።",
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowVerification(true)}
+              className="mt-2 inline-flex items-center justify-center rounded-xl border border-outline-variant/60 px-4 py-2 text-xs font-bold text-on-surface hover:bg-surface-container"
+            >
+              {t("Submit transaction reference", "የግብይት ማጣቀሻ አስገባ")}
+            </button>
+          </section>
+        ))}
+
       {/* Items & totals */}
       <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-5 sm:p-6 space-y-3 text-xs">
         <div className="space-y-2">
@@ -516,8 +682,8 @@ export default function OrderTrackingPage({
       <p className="text-center text-[11px] text-on-surface-faint flex items-center justify-center gap-1.5">
         <RefreshCw className="w-3 h-3" />
         {lastUpdated
-          ? `${t("Auto-updates every 10s", "በየ10 ሰከንዱ በራስ-ሰር ይታደሳል")} · ${t("Last updated", "መጨረሻ የታደሰው")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-          : t("Auto-updates every 10s", "በየ10 ሰከንዱ በራስ-ሰር ይታደሳል")}
+          ? `${t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል")} · ${t("Last updated", "መጨረሻ የታደሰው")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          : t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል")}
       </p>
     </div>
   );

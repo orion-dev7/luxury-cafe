@@ -23,6 +23,7 @@ import adminNotificationRoutes from './routes/adminNotificationRoutes';
 import adminEventRoutes from './routes/adminEventRoutes';
 import publicMenuRoutes from './routes/publicMenuRoutes';
 import publicOrderRoutes from './routes/publicOrderRoutes';
+import webhookRoutes from './routes/webhookRoutes';
 
 const app: Express = express();
 
@@ -53,6 +54,14 @@ app.use(
           }
         : true,
   })
+);
+
+// Verify.ET webhook needs the exact raw body for HMAC verification, so it is
+// mounted with express.raw BEFORE the global JSON parser.
+app.use(
+  '/api/webhooks',
+  express.raw({ type: () => true, limit: '2mb' }),
+  webhookRoutes
 );
 
 app.use(express.json({ limit: '1mb' }));

@@ -27,6 +27,14 @@ export const publicPostLimiter = rateLimit({
   handler: (_req, res) => res.status(429).json(standardMessage(60)),
 });
 
+export const paymentSubmitLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json(standardMessage(60)),
+});
+
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 600,

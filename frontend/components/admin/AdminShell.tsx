@@ -173,6 +173,15 @@ function AdminShellInner({
     selectedBranch?.id,
   );
 
+  const { data: paymentSummary } = useQuery({
+    queryKey: ["adminPayments", selectedBranch?.id ?? "all", "summary"],
+    queryFn: () => adminApi.getPaymentsSummary(),
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+  const reviewCount = paymentSummary?.needsReviewCount ?? 0;
+  const reviewBadge = reviewCount > 99 ? "99+" : String(reviewCount);
+
   const role = (userProfile?.role ?? null) as UserRole | null;
 
   // A page-level data request came back 403 (role/branch drift) — surface an
@@ -417,6 +426,14 @@ function AdminShellInner({
                       }`}
                     />
                     <span>{t(item.label)}</span>
+                    {item.href === "/admin/payments" && reviewCount > 0 && (
+                      <span
+                        className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black leading-none text-white"
+                        aria-label={`${reviewCount} payments waiting for review`}
+                      >
+                        {reviewBadge}
+                      </span>
+                    )}
                   </Link>
                 </div>
               );
@@ -610,13 +627,18 @@ function AdminShellInner({
                 className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
               >
                 <span
-                  className={`flex items-center justify-center w-full rounded-full px-6 transition-all ${
+                  className={`relative flex items-center justify-center w-full rounded-full px-6 transition-all ${
                     isActive
                       ? "text-primary bg-primary-container py-1"
                       : "text-on-surface-faint py-0.5 hover:text-on-surface-muted"
                   }`}
                 >
                   <Icon className="w-[22px] h-[22px]" />
+                  {item.href === "/admin/payments" && reviewCount > 0 && (
+                    <span className="absolute right-3 top-0 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black leading-4 text-white">
+                      {reviewBadge}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={`text-[10px] font-semibold leading-none ${

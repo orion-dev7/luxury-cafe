@@ -55,6 +55,18 @@ export const errorHandler = (
     });
   }
 
+  // Upload errors (multer)
+  if (err.name === 'MulterError') {
+    const code = (err as any).code;
+    return res.status(400).json({
+      success: false,
+      message:
+        code === 'LIMIT_FILE_SIZE'
+          ? 'Screenshot must be 8 MB or smaller'
+          : 'Invalid upload',
+    });
+  }
+
   // JWT errors
   if (err.name === 'JsonWebTokenError') {
     return res.status(401).json({

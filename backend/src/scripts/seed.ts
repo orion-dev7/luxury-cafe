@@ -19,6 +19,8 @@ import Table from '../models/Table';
 import Order, { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import Notification, { NotificationType } from '../models/Notification';
+import PaymentAttempt from '../models/PaymentAttempt';
+import WebhookEvent from '../models/WebhookEvent';
 import { buildTableUrl, createTableToken } from '../services/tokens';
 
 const IMG = (id: string) =>
@@ -134,6 +136,8 @@ const seed = async () => {
     Order.deleteMany({}),
     OrderItem.deleteMany({}),
     Notification.deleteMany({}),
+    PaymentAttempt.deleteMany({}),
+    WebhookEvent.deleteMany({}),
   ]);
 
   const branches = await Branch.create(

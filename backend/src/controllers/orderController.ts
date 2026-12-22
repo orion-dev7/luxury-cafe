@@ -18,6 +18,10 @@ import { broadcastToAdmin } from './sseController';
 import { priceOrder, PricingError } from '../services/pricing';
 import { hashToken } from '../services/tokens';
 import { markOrderExpired } from '../services/orderLifecycle';
+import {
+  loadLatestAttempt,
+  serializePublicOrder,
+} from '../services/orderView';
 
 /**
  * Statuses visible to staff on the kitchen/order board. Unpaid orders
@@ -63,51 +67,6 @@ const attachItems = async (orders: any[]) => {
     items: byOrder.get(String(order._id)) || [],
   }));
 };
-
-const sanitizePublicOrder = (order: any, items: any[], branch: any) => ({
-  id: order._id,
-  orderNumber: order.orderNumber,
-  publicToken: order.publicToken,
-  orderType: order.orderType,
-  status: order.status,
-  paymentStatus: order.paymentStatus,
-  customerName: order.customerName,
-  customerPhone: order.customerPhone,
-  tableNumber: order.tableNumber,
-  deliveryAddress: order.deliveryAddress,
-  deliveryZoneName: order.deliveryZoneName,
-  subtotal: order.subtotal,
-  vat: order.vat,
-  deliveryFee: order.deliveryFee,
-  total: order.total,
-  notes: order.notes,
-  expiresAt: order.expiresAt,
-  createdAt: order.createdAt,
-  branch: {
-    id: branch?._id,
-    name: branch?.name,
-    nameAm: branch?.nameAm,
-    slug: branch?.slug,
-    phone: branch?.phone,
-    address: branch?.address,
-    paymentAccounts: (branch?.paymentAccounts || []).map((account: any) => ({
-      provider: account.provider,
-      accountName: account.accountName,
-      accountNumber: account.accountNumber,
-      isDefault: account.isDefault,
-      instructions: account.instructions,
-    })),
-  },
-  items: items.map((item) => ({
-    id: item._id,
-    name: item.name,
-    nameAm: item.nameAm,
-    unitPrice: item.unitPrice,
-    quantity: item.quantity,
-    subtotal: item.subtotal,
-    notes: item.notes,
-  })),
-});
 
 const findBranchForPublic = async (input: {
   branchId?: string;
@@ -207,10 +166,13 @@ const sendPublicOrder = async (
   statusCode = 200
 ) => {
   const order = typeof orderDoc.toObject === 'function' ? orderDoc.toObject() : orderDoc;
-  const items = await loadItemsForResponse(order._id);
+  const [items, latestAttempt] = await Promise.all([
+    loadItemsForResponse(order._id),
+    loadLatestAttempt(order._id),
+  ]);
   return res.status(statusCode).json({
     success: true,
-    data: sanitizePublicOrder(order, items, branch),
+    data: serializePublicOrder(order, items, branch, latestAttempt),
   });
 };
 
@@ -466,14 +428,15 @@ export const getPublicOrder = async (req: Request, res: Response) => {
       await order.save();
     }
 
-    const [items, branch] = await Promise.all([
+    const [items, branch, latestAttempt] = await Promise.all([
       OrderItem.find({ orderId: order._id }).lean(),
       Branch.findById(order.branchId).lean(),
+      loadLatestAttempt(order._id),
     ]);
 
     res.status(200).json({
       success: true,
-      data: sanitizePublicOrder(order.toObject(), items, branch),
+      data: serializePublicOrder(order.toObject(), items, branch, latestAttempt),
     });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });

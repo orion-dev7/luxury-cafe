@@ -197,10 +197,23 @@ export interface PaymentsResponse {
   awaiting: AdminOrder[];
 }
 
+export interface PaymentsSummary {
+  needsReviewCount: number;
+  queueCount: number;
+  awaitingCount: number;
+}
+
 export interface ApprovePaymentInput {
   note?: string;
   reference?: string;
   account?: string;
+}
+
+export interface RefundPaymentInput {
+  note: string;
+  amount?: number;
+  method?: string;
+  reference?: string;
 }
 
 /* ─── Notifications ─────────────────────────────────────────────────── */
@@ -502,6 +515,9 @@ export const adminApi = {
   /* Payments — manual review queue */
   getPayments: () => fetcher<PaymentsResponse>("/api/admin/payments"),
 
+  getPaymentsSummary: () =>
+    fetcher<PaymentsSummary>("/api/admin/payments/summary"),
+
   approvePayment: (orderId: string, data?: ApprovePaymentInput) =>
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/approve`, {
       method: "POST",
@@ -514,10 +530,10 @@ export const adminApi = {
       body: JSON.stringify({ note }),
     }),
 
-  refundPayment: (orderId: string, note: string) =>
+  refundPayment: (orderId: string, data: RefundPaymentInput | string) =>
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/refund`, {
       method: "POST",
-      body: JSON.stringify({ note }),
+      body: JSON.stringify(typeof data === "string" ? { note: data } : data),
     }),
 
   /* Dashboard */

@@ -1,0 +1,73 @@
+import PaymentAttempt from '../models/PaymentAttempt';
+
+/** Latest payment attempt for an order (may be null for unpaid orders). */
+export const loadLatestAttempt = async (orderId: unknown) =>
+  PaymentAttempt.findOne({ orderId }).sort({ createdAt: -1 }).lean();
+
+/**
+ * Customer-facing summary of the latest payment attempt. Never exposes raw
+ * Verify.ET payloads, settlement-match internals, or admin audit notes.
+ */
+export const sanitizePublicAttempt = (attempt: any) =>
+  attempt
+    ? {
+        id: attempt._id,
+        bank: attempt.bank,
+        reference: attempt.referenceRaw || attempt.reference,
+        verifyStatus: attempt.verifyStatus,
+        reason: attempt.reason,
+        createdAt: attempt.createdAt,
+      }
+    : null;
+
+/** Sanitized public order payload returned to the customer's browser. */
+export const serializePublicOrder = (
+  order: any,
+  items: any[],
+  branch: any,
+  latestAttempt?: any
+) => ({
+  id: order._id,
+  orderNumber: order.orderNumber,
+  publicToken: order.publicToken,
+  orderType: order.orderType,
+  status: order.status,
+  paymentStatus: order.paymentStatus,
+  customerName: order.customerName,
+  customerPhone: order.customerPhone,
+  tableNumber: order.tableNumber,
+  deliveryAddress: order.deliveryAddress,
+  deliveryZoneName: order.deliveryZoneName,
+  subtotal: order.subtotal,
+  vat: order.vat,
+  deliveryFee: order.deliveryFee,
+  total: order.total,
+  notes: order.notes,
+  expiresAt: order.expiresAt,
+  createdAt: order.createdAt,
+  latestPaymentAttempt: sanitizePublicAttempt(latestAttempt),
+  branch: {
+    id: branch?._id,
+    name: branch?.name,
+    nameAm: branch?.nameAm,
+    slug: branch?.slug,
+    phone: branch?.phone,
+    address: branch?.address,
+    paymentAccounts: (branch?.paymentAccounts || []).map((account: any) => ({
+      provider: account.provider,
+      accountName: account.accountName,
+      accountNumber: account.accountNumber,
+      isDefault: account.isDefault,
+      instructions: account.instructions,
+    })),
+  },
+  items: items.map((item) => ({
+    id: item._id,
+    name: item.name,
+    nameAm: item.nameAm,
+    unitPrice: item.unitPrice,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    notes: item.notes,
+  })),
+});

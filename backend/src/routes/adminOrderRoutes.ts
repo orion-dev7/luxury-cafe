@@ -7,10 +7,21 @@ import {
   cancelOrder,
   devMarkOrderPaid,
 } from '../controllers/orderController';
+import {
+  approvePayment,
+  rejectPayment,
+  refundPayment,
+} from '../controllers/paymentController';
 import { protect, authorize, scopeToBranch } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validate';
 import { ORDER_ADMIN_ROLES } from '../config/permissions';
-import { updateOrderStatusSchema, cancelOrderSchema } from '../validations';
+import {
+  updateOrderStatusSchema,
+  cancelOrderSchema,
+  approvePaymentSchema,
+  rejectPaymentSchema,
+  refundPaymentSchema,
+} from '../validations';
 
 const router = Router();
 
@@ -22,5 +33,21 @@ router.get('/:id', getOrder);
 router.post('/:id/mark-paid', devMarkOrderPaid);
 router.patch('/:id/status', validate(updateOrderStatusSchema), updateOrderStatus);
 router.post('/:id/cancel', validate(cancelOrderSchema), cancelOrder);
+// Plan-compatible aliases; the admin UI uses /api/admin/payments/:orderId/*.
+router.post(
+  '/:orderId/payment/approve',
+  validate(approvePaymentSchema),
+  approvePayment
+);
+router.post(
+  '/:orderId/payment/reject',
+  validate(rejectPaymentSchema),
+  rejectPayment
+);
+router.post(
+  '/:orderId/payment/refund',
+  validate(refundPaymentSchema),
+  refundPayment
+);
 
 export default router;
