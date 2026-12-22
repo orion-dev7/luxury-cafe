@@ -311,6 +311,19 @@ body {
     width: 100% !important;
   }
 
+  /* Table QR sheet: A4 grid, each card kept whole */
+  @page qr-sheet {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  .qr-sheet-print {
+    page: qr-sheet;
+  }
+  .qr-sheet-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   /* Thermal 80mm receipts */
   @page thermal {
     size: 80mm 297mm;

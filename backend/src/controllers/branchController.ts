@@ -1,6 +1,9 @@
 import { Request, Response } from 'express';
 import Branch from '../models/Branch';
+import Category from '../models/Category';
+import Food from '../models/Food';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
+import { invalidateMenuCache } from '../services/menuCache';
 
 const slugify = (value: string) =>
   value
@@ -66,6 +69,7 @@ export const createBranch = async (req: Request, res: Response) => {
       taxRate: req.body.taxRate ?? 15,
     });
 
+    invalidateMenuCache(branch._id);
     res.status(201).json({ success: true, data: branch });
   } catch (error: any) {
     if (error?.code === 11000) {
@@ -88,6 +92,9 @@ export const updateBranch = async (req: Request, res: Response) => {
 
     if (payload.slug) {
       payload.slug = slugify(payload.slug);
+      if (!payload.slug) {
+        return res.status(400).json({ success: false, message: 'A branch slug is required' });
+      }
     }
 
     const branch = await Branch.findByIdAndUpdate(req.params.id, payload, {
@@ -99,6 +106,7 @@ export const updateBranch = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
 
+    invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: branch });
   } catch (error: any) {
     if (error?.code === 11000) {
@@ -121,8 +129,128 @@ export const deleteBranch = async (req: Request, res: Response) => {
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+    invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: branch });
   } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Copy the menu (categories + foods) from another branch
+// @route   POST /api/admin/branches/:id/copy-menu
+// @access  Private (OWNER / assigned ADMIN)
+export const copyMenu = async (req: Request, res: Response) => {
+  try {
+    const targetId = String(req.params.id);
+    const sourceId = String(req.body.sourceBranchId);
+    const replaceExisting = Boolean(req.body.replaceExisting);
+
+    if (targetId === sourceId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Choose a different source branch',
+      });
+    }
+
+    const ids = (await accessibleBranchIds(req.user!)).map(String);
+    if (!ids.includes(targetId) || !ids.includes(sourceId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized for one of the branches',
+      });
+    }
+
+    const [target, source] = await Promise.all([
+      Branch.findOne({ _id: targetId, isActive: true }),
+      Branch.findOne({ _id: sourceId, isActive: true }),
+    ]);
+    if (!target || !source) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+
+    const existingCount = await Category.countDocuments({ branchId: target._id });
+    if (existingCount > 0 && !replaceExisting) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'This branch already has a menu. Confirm replacing it or remove its categories first.',
+      });
+    }
+
+    if (existingCount > 0) {
+      await Promise.all([
+        Food.deleteMany({ branchId: target._id }),
+        Category.deleteMany({ branchId: target._id }),
+      ]);
+    }
+
+    const sourceCategories = await Category.find({ branchId: source._id }).sort({
+      displayOrder: 1,
+      name: 1,
+    });
+    const sourceFoods = await Food.find({ branchId: source._id }).sort({
+      sortOrder: 1,
+      name: 1,
+    });
+
+    const categoryIdMap = new Map<string, unknown>();
+    let copiedCategories = 0;
+    let copiedFoods = 0;
+
+    for (const sourceCategory of sourceCategories) {
+      const category = await Category.create({
+        branchId: target._id,
+        name: sourceCategory.name,
+        nameAm: sourceCategory.nameAm,
+        displayOrder: sourceCategory.displayOrder,
+        isActive: sourceCategory.isActive,
+      });
+      categoryIdMap.set(String(sourceCategory._id), category._id);
+      copiedCategories += 1;
+    }
+
+    const foodsToCreate = sourceFoods
+      .filter((food) => categoryIdMap.has(String(food.categoryId)))
+      .map((food: any) => ({
+        branchId: target._id,
+        categoryId: categoryIdMap.get(String(food.categoryId)),
+        name: food.name,
+        nameAm: food.nameAm,
+        description: food.description,
+        descriptionAm: food.descriptionAm,
+        price: food.price,
+        imageUrls: food.imageUrls || [],
+        sortOrder: food.sortOrder ?? 0,
+        isAvailable: food.isAvailable,
+        isSoldOut: Boolean(food.isSoldOut),
+        isPopular: food.isPopular,
+        isChefRecommended: food.isChefRecommended,
+        isNewItem: food.isNewItem,
+        isVegetarian: food.isVegetarian,
+        isVegan: food.isVegan,
+        isHalal: food.isHalal,
+        isSpicy: food.isSpicy,
+        containsNuts: food.containsNuts,
+        isGlutenFree: food.isGlutenFree,
+      }));
+
+    if (foodsToCreate.length > 0) {
+      const createdFoods = await Food.insertMany(foodsToCreate);
+      copiedFoods = createdFoods.length;
+    }
+
+    invalidateMenuCache(target._id);
+    res.status(200).json({
+      success: true,
+      data: {
+        targetBranchId: String(target._id),
+        sourceBranchId: String(source._id),
+        copiedCategories,
+        copiedFoods,
+      },
+    });
+  } catch (error) {
+    console.error('Copy menu error:', error);
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };

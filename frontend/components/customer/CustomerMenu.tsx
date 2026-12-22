@@ -76,6 +76,11 @@ interface CustomerMenuProps {
   categories: Category[];
   foods: Food[];
   branchId?: string;
+  updatedAt?: string;
+  /** Table number resolved from a QR token, when present. */
+  initialTableNumber?: number;
+  /** A QR token was supplied but is invalid or has been rotated. */
+  tableTokenInvalid?: boolean;
 }
 
 interface FlightItem {
@@ -90,16 +95,25 @@ export default function CustomerMenu({
   categories,
   foods,
   branchId,
+  updatedAt,
+  initialTableNumber,
+  tableTokenInvalid = false,
 }: CustomerMenuProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const { t, language } = useLanguage();
-  const { addToCart, branchId: cartBranchId, setBranchId } = useCart();
+  const {
+    addToCart,
+    branchId: cartBranchId,
+    setBranchId,
+    tableNumber,
+    setTableNumber,
+  } = useCart();
   const online = useOnline();
 
   const [cachedMenu] = useState<MenuCache | null>(() => {
-    if (typeof window === "undefined") return null;
-    const cache = loadMenuFromCache();
+    if (typeof window === "undefined" || !branchId) return null;
+    const cache = loadMenuFromCache(branchId, updatedAt);
     return cache.foods.length > 0 ? cache : null;
   });
 
@@ -111,12 +125,24 @@ export default function CustomerMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
-  // Persist the last good menu payload for offline fallback.
+  // A valid table QR pre-fills the table number for dine-in ordering.
   useEffect(() => {
-    if (foods.length > 0) {
-      saveMenuToCache({ settings, categories, foods });
+    if (
+      initialTableNumber != null &&
+      String(initialTableNumber) !== tableNumber
+    ) {
+      setTableNumber(String(initialTableNumber));
     }
-  }, [settings, categories, foods]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTableNumber]);
+
+  // Persist the last good menu payload for offline fallback, versioned by
+  // branch + updatedAt.
+  useEffect(() => {
+    if (foods.length > 0 && branchId) {
+      saveMenuToCache({ branchId, updatedAt, settings, categories, foods });
+    }
+  }, [branchId, updatedAt, settings, categories, foods]);
 
   const usingCachedMenu =
     !online && foods.length === 0 && !!cachedMenu && cachedMenu.foods.length > 0;
@@ -236,6 +262,18 @@ export default function CustomerMenu({
                 "ከመስመር ውጭ ነዎት — የተቀመጠውን ምናሌ እያሳየን ነው።",
               )}
             </span>
+          </p>
+        </div>
+      )}
+
+      {/* Invalid / rotated table QR notice */}
+      {tableTokenInvalid && (
+        <div className="bg-warning/10 border-b border-warning/20 py-2.5 px-4 text-center">
+          <p className="text-xs font-semibold text-warning">
+            {t(
+              "This table QR code is invalid or has been replaced. Ask a staff member for the current QR code.",
+              "ይህ የጠረጴዛ QR ኮድ ትክክል አይደለም ወይም ተቀይሯል። እባክዎ አሁን ያለውን QR ኮድ ከሰራተኛ ይጠይቁ።",
+            )}
           </p>
         </div>
       )}

@@ -47,7 +47,7 @@ function BranchPicker({ branches }: { branches: PublicBranch[] }) {
         {branches.map((branch) => (
           <Link
             key={branch.id}
-            href={`/?branchId=${branch.id}`}
+            href={`/b/${branch.slug}`}
             className="group flex flex-col sm:flex-row sm:items-center gap-4 rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-5 shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
           >
             <div className="relative w-full sm:w-36 h-32 sm:h-24 rounded-2xl overflow-hidden bg-surface-container shrink-0 flex items-center justify-center">
@@ -180,6 +180,7 @@ export default async function Page({
       categories={menu.categories}
       foods={menu.foods}
       branchId={branch.id}
+      updatedAt={menu.updatedAt}
     />
   );
 }

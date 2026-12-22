@@ -1,4 +1,4 @@
-import { fetcher } from "./client";
+import { ApiError, fetcher, mapObjectId, resolveApiBaseUrl } from "./client";
 import type {
   Category,
   CompleteMenuResponse,
@@ -6,6 +6,7 @@ import type {
   OrderType,
   PublicBranch,
   PublicOrder,
+  ResolvedTable,
   RestaurantSettings,
 } from "@/types";
 
@@ -39,12 +40,71 @@ export interface CreateOrderInput {
   notes?: string;
 }
 
+export interface MenuFetchResult {
+  menu: CompleteMenuResponse | null;
+  etag: string | null;
+  notModified: boolean;
+}
+
+/** Fetch the branch menu with ETag support (returns notModified on 304). */
+export async function fetchMenu(
+  params?: { branchId?: string; slug?: string },
+  options?: { ifNoneMatch?: string },
+): Promise<MenuFetchResult> {
+  const headers = new Headers();
+  if (options?.ifNoneMatch) headers.set("If-None-Match", options.ifNoneMatch);
+
+  const response = await fetch(
+    `${resolveApiBaseUrl()}/api/menu${toQuery({
+      branchId: params?.branchId,
+      slug: params?.slug,
+    })}`,
+    { headers, cache: "no-store" },
+  );
+
+  if (response.status === 304) {
+    return {
+      menu: null,
+      etag: response.headers.get("etag"),
+      notModified: true,
+    };
+  }
+
+  if (!response.ok) {
+    let message = "Could not load the menu";
+    try {
+      const errorData = await response.json();
+      if (typeof errorData?.message === "string") message = errorData.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(message, response.status);
+  }
+
+  const json = await response.json();
+  const menu = mapObjectId(
+    json && typeof json === "object" && "data" in json ? json.data : json,
+  ) as CompleteMenuResponse;
+
+  return {
+    menu,
+    etag: response.headers.get("etag"),
+    notModified: false,
+  };
+}
+
 export const publicApi = {
   getBranches: () => fetcher<PublicBranch[]>("/api/menu/branches"),
 
-  getMenu: (params?: { branchId?: string; slug?: string }) =>
-    fetcher<CompleteMenuResponse>(
-      `/api/menu${toQuery({ branchId: params?.branchId, slug: params?.slug })}`,
+  getMenu: async (params?: { branchId?: string; slug?: string }) => {
+    const result = await fetchMenu(params);
+    return result.menu as CompleteMenuResponse;
+  },
+
+  /** Resolve a table QR token (from /b/<slug>?t=<token>) to a branch table. */
+  resolveTable: (slug: string, token: string) =>
+    fetcher<ResolvedTable>(
+      `/api/menu/table${toQuery({ slug, t: token })}`,
     ),
 
   getRestaurant: (branchId?: string) =>

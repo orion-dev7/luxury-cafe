@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Eye,
   EyeOff,
+  GripVertical,
   Image as ImageIcon,
   Pencil,
   Plus,
@@ -37,6 +38,7 @@ interface FoodFormState {
   descriptionAm: string;
   price: string;
   isAvailable: boolean;
+  isSoldOut: boolean;
   isPopular: boolean;
   isChefRecommended: boolean;
   isNewItem: boolean;
@@ -56,6 +58,7 @@ const EMPTY_FORM: FoodFormState = {
   descriptionAm: "",
   price: "",
   isAvailable: true,
+  isSoldOut: false,
   isPopular: false,
   isChefRecommended: false,
   isNewItem: false,
@@ -69,6 +72,7 @@ const EMPTY_FORM: FoodFormState = {
 
 const FLAGS: Array<{ key: keyof FoodFormState; label: string }> = [
   { key: "isAvailable", label: "Available" },
+  { key: "isSoldOut", label: "Sold out" },
   { key: "isPopular", label: "Popular" },
   { key: "isChefRecommended", label: "Chef recommended" },
   { key: "isNewItem", label: "New item" },
@@ -95,6 +99,8 @@ export default function AdminFoodsPage() {
   const [originalUrls, setOriginalUrls] = useState<string[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<Food | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const categoriesQuery = useQuery({
     queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
@@ -157,6 +163,7 @@ export default function AdminFoodsPage() {
       descriptionAm: food.descriptionAm ?? "",
       price: String(food.price ?? ""),
       isAvailable: food.isAvailable,
+      isSoldOut: Boolean(food.isSoldOut),
       isPopular: food.isPopular,
       isChefRecommended: food.isChefRecommended,
       isNewItem: food.isNewItem,
@@ -196,6 +203,7 @@ export default function AdminFoodsPage() {
         descriptionAm: form.descriptionAm.trim() || undefined,
         price,
         isAvailable: form.isAvailable,
+        isSoldOut: form.isSoldOut,
         isPopular: form.isPopular,
         isChefRecommended: form.isChefRecommended,
         isNewItem: form.isNewItem,
@@ -257,8 +265,15 @@ export default function AdminFoodsPage() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: (food: Food) =>
-      adminApi.toggleFoodAvailability(food.id, !food.isAvailable),
+    mutationFn: (food: Food) => {
+      const orderable = food.isAvailable && !food.isSoldOut;
+      return orderable
+        ? adminApi.toggleFoodAvailability(food.id, { isSoldOut: true })
+        : adminApi.toggleFoodAvailability(food.id, {
+            isAvailable: true,
+            isSoldOut: false,
+          });
+    },
     onSuccess: () => {
       invalidate();
     },
@@ -270,6 +285,48 @@ export default function AdminFoodsPage() {
       });
     },
   });
+
+  const reorderMutation = useMutation({
+    mutationFn: (order: Array<{ id: string; sortOrder: number }>) =>
+      adminApi.reorderFoods(order),
+    onSuccess: () => invalidate(),
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not reorder items"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const canReorder = Boolean(selectedBranch && categoryFilter);
+
+  const handleDropOnFood = (target: Food) => {
+    if (!draggedId || draggedId === target.id) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const list = [...foods].sort(
+      (a, b) =>
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        a.name.localeCompare(b.name),
+    );
+    const from = list.findIndex((food) => food.id === draggedId);
+    const to = list.findIndex((food) => food.id === target.id);
+    if (from < 0 || to < 0) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    setDraggedId(null);
+    setDragOverId(null);
+    reorderMutation.mutate(
+      list.map((food, i) => ({ id: food.id, sortOrder: i })),
+    );
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.deleteFood(id),
@@ -373,11 +430,16 @@ export default function AdminFoodsPage() {
       </div>
 
       <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <UtensilsCrossed className="w-4 h-4 text-on-surface-faint" />
             {foods.length} {t(foods.length === 1 ? "item" : "items")}
           </div>
+          {selectedBranch && !categoryFilter && foods.length > 1 && (
+            <span className="text-[11px] text-on-surface-faint font-medium">
+              {t("Select a category to drag-reorder items.")}
+            </span>
+          )}
         </div>
 
         {(foodsQuery.isLoading || categoriesQuery.isLoading) && (
@@ -414,11 +476,48 @@ export default function AdminFoodsPage() {
                 const image =
                   food.imageUrls?.[0] || food.thumbnailUrl || undefined;
                 const category = categoryById.get(food.categoryId);
+                const orderable = food.isAvailable && !food.isSoldOut;
                 return (
                   <div
                     key={food.id}
-                    className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+                    draggable={canReorder}
+                    onDragStart={(e) => {
+                      if (!canReorder) return;
+                      setDraggedId(food.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", food.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!canReorder || !draggedId || draggedId === food.id) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverId !== food.id) setDragOverId(food.id);
+                    }}
+                    onDrop={(e) => {
+                      if (!canReorder) return;
+                      e.preventDefault();
+                      handleDropOnFood(food);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    className={`flex flex-wrap items-center gap-3 px-5 py-3.5 transition-colors ${
+                      draggedId === food.id ? "opacity-50" : ""
+                    } ${
+                      dragOverId === food.id
+                        ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                        : ""
+                    }`}
                   >
+                    {canReorder && (
+                      <span
+                        className="cursor-grab active:cursor-grabbing text-on-surface-faint hover:text-on-surface shrink-0"
+                        title={t("Drag to reorder")}
+                      >
+                        <GripVertical className="w-4 h-4" />
+                      </span>
+                    )}
                     <div className="w-12 h-12 rounded-xl bg-surface-container overflow-hidden shrink-0 flex items-center justify-center text-on-surface-faint">
                       {image ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -435,9 +534,14 @@ export default function AdminFoodsPage() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-on-surface flex flex-wrap items-center gap-2">
                         {food.name}
-                        {!food.isAvailable && (
+                        {food.isSoldOut && (
                           <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700">
                             {t("Sold out")}
+                          </span>
+                        )}
+                        {!food.isAvailable && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
+                            {t("Hidden")}
                           </span>
                         )}
                       </p>
@@ -467,22 +571,22 @@ export default function AdminFoodsPage() {
                         onClick={() => toggleMutation.mutate(food)}
                         disabled={toggleMutation.isPending}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                          food.isAvailable
+                          orderable
                             ? "text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
                             : "text-on-surface-muted bg-surface-container hover:bg-surface-container-high"
                         }`}
                         title={
-                          food.isAvailable
+                          orderable
                             ? t("Mark as sold out")
                             : t("Mark as available")
                         }
                       >
-                        {food.isAvailable ? (
+                        {orderable ? (
                           <Eye className="w-3.5 h-3.5" />
                         ) : (
                           <EyeOff className="w-3.5 h-3.5" />
                         )}
-                        {food.isAvailable ? t("Available") : t("Sold out")}
+                        {orderable ? t("Available") : t("Sold out")}
                       </button>
                       <Button
                         variant="ghost"

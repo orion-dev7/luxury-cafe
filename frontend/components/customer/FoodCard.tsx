@@ -26,11 +26,12 @@ export default function FoodCard({
   const [imageLoaded, setImageLoaded] = useState(false);
 
   const image = food.imageUrls?.[0] || food.thumbnailUrl || undefined;
+  const soldOut = !food.isAvailable || Boolean(food.isSoldOut);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (food.isAvailable && onAddToCart) {
+    if (!soldOut && onAddToCart) {
       onAddToCart(food);
     }
   };
@@ -38,9 +39,9 @@ export default function FoodCard({
   return (
     <motion.div whileHover={{ y: -4 }} whileTap={{ scale: 0.98 }}>
       <Link
-        href={`/food/${food.id}`}
+        href={`/food/${food.id}?branchId=${food.branchId}`}
         className={`group relative h-full w-full bg-surface-container-lowest rounded-3xl border border-outline-variant/60 overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-xl hover:border-primary/40 ${
-          !food.isAvailable ? "opacity-75 grayscale-[20%]" : ""
+          soldOut ? "opacity-75 grayscale-[20%]" : ""
         }`}
       >
         <div className="flex flex-col flex-1">
@@ -80,7 +81,7 @@ export default function FoodCard({
                 </span>
               )}
               <div className="flex items-center gap-1.5 ml-auto">
-                {!food.isAvailable && (
+                {soldOut && (
                   <span className="bg-danger/90 text-on-danger px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
                     {t("Sold Out", "አልቋል")}
                   </span>
@@ -117,7 +118,7 @@ export default function FoodCard({
             {formatCurrency(food.price)}
           </span>
 
-          {food.isAvailable ? (
+          {!soldOut ? (
             <button
               data-add-cart
               onClick={handleAddToCart}

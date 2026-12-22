@@ -6,6 +6,9 @@ import {
   createBatchTables,
   updateTable,
   deleteTable,
+  rotateTableToken,
+  getTableQrPng,
+  getTableQrSheet,
 } from '../controllers/tableController';
 import { protect, authorize, scopeToBranch } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validate';
@@ -23,6 +26,11 @@ router.use(protect, scopeToBranch, authorize(...MENU_MANAGER_ROLES));
 router.route('/').get(getTables).post(validate(createTableSchema), createTable);
 
 router.post('/batch', validate(createBatchTablesSchema), createBatchTables);
+
+router.get('/qr-sheet', getTableQrSheet);
+
+router.get('/:id/qr', getTableQrPng);
+router.post('/:id/rotate-token', rotateTableToken);
 
 router
   .route('/:id')

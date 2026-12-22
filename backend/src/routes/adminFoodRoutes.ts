@@ -8,12 +8,19 @@ import {
   changeFoodAvailability,
   uploadFoodImage,
   deleteFoodImage,
+  reorderFoods,
 } from '../controllers/foodController';
 import { protect, scopeToBranch, authorize } from '../middlewares/authMiddleware';
 import { MENU_MANAGER_ROLES } from '../config/permissions';
 import { validate } from '../middlewares/validate';
 import upload from '../middlewares/uploadMiddleware';
-import { createFoodSchema, updateFoodSchema, toggleAvailabilitySchema, foodQuerySchema } from '../validations';
+import {
+  createFoodSchema,
+  updateFoodSchema,
+  toggleAvailabilitySchema,
+  reorderFoodsSchema,
+  foodQuerySchema,
+} from '../validations';
 
 const router = Router();
 
@@ -23,6 +30,8 @@ router
   .route('/')
   .get(validate(foodQuerySchema, 'query'), getAdminFoods)
   .post(validate(createFoodSchema), createFood);
+
+router.patch('/reorder', validate(reorderFoodsSchema), reorderFoods);
 
 router
   .route('/:foodId')

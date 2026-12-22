@@ -9,6 +9,7 @@ export {
   createFoodSchema,
   updateFoodSchema,
   toggleAvailabilitySchema,
+  reorderFoodsSchema,
   foodQuerySchema,
 } from './food.schema';
 export {
@@ -22,5 +23,5 @@ export {
   updateTableSchema,
 } from './table.schema';
 export { createStaffSchema, updateStaffSchema } from './staff.schema';
-export { createBranchSchema, updateBranchSchema } from './branch.schema';
+export { createBranchSchema, updateBranchSchema, copyMenuSchema } from './branch.schema';
 export { updateSettingsSchema } from './restaurant.schema';

@@ -163,7 +163,9 @@ export interface Food {
   descriptionAm?: string;
   price: number;
   imageUrls: string[];
+  sortOrder?: number;
   isAvailable: boolean;
+  isSoldOut?: boolean;
   isPopular: boolean;
   isChefRecommended: boolean;
   isNewItem: boolean;
@@ -185,6 +187,18 @@ export interface CompleteMenuResponse {
   restaurant: RestaurantSettings;
   categories: Category[];
   foods: Food[];
+  updatedAt?: string;
+}
+
+export interface ResolvedTable {
+  branchId: string;
+  branchSlug: string;
+  branchName: string;
+  branchNameAm?: string;
+  tableId: string;
+  tableNumber: number;
+  label?: string;
+  capacity?: number;
 }
 
 /* ─── Orders & payments ─────────────────────────────────────────────── */
@@ -335,10 +349,35 @@ export interface Table {
   id: string;
   branchId: string;
   tableNumber: number;
+  label?: string;
   capacity: number;
   isActive: boolean;
+  /** Whether a QR token is stored (raw token is never exposed). */
+  hasToken?: boolean;
+  lastTokenRotatedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface TableQrSheetItem {
+  id: string;
+  tableNumber: number;
+  label?: string;
+  capacity: number;
+  isActive: boolean;
+  url: string;
+  qrDataUrl: string;
+}
+
+export interface TableQrSheet {
+  branch: {
+    id: string;
+    name: string;
+    nameAm?: string;
+    slug: string;
+  };
+  generatedAt: string;
+  tables: TableQrSheetItem[];
 }
 
 export type NotificationType =

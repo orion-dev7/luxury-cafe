@@ -20,6 +20,7 @@ import type {
   SocialLink,
   Staff,
   Table,
+  TableQrSheet,
   UserRole,
 } from "@/types";
 
@@ -115,7 +116,9 @@ export interface FoodInput {
   descriptionAm?: string;
   price: number;
   imageUrls?: string[];
+  sortOrder?: number;
   isAvailable?: boolean;
+  isSoldOut?: boolean;
   isPopular?: boolean;
   isChefRecommended?: boolean;
   isNewItem?: boolean;
@@ -160,6 +163,7 @@ export interface SettingsInput {
 
 export interface TableInput {
   tableNumber: number;
+  label?: string;
   capacity?: number;
   isActive?: boolean;
 }
@@ -256,6 +260,21 @@ export const adminApi = {
   deleteBranch: (id: string) =>
     fetcher<Branch>(`/api/admin/branches/${id}`, { method: "DELETE" }),
 
+  copyBranchMenu: (
+    targetBranchId: string,
+    sourceBranchId: string,
+    replaceExisting = false,
+  ) =>
+    fetcher<{
+      targetBranchId: string;
+      sourceBranchId: string;
+      copiedCategories: number;
+      copiedFoods: number;
+    }>(`/api/admin/branches/${targetBranchId}/copy-menu`, {
+      method: "POST",
+      body: JSON.stringify({ sourceBranchId, replaceExisting }),
+    }),
+
   /* Staff */
   getStaff: () => fetcher<Staff[]>("/api/admin/staff"),
 
@@ -317,14 +336,25 @@ export const adminApi = {
   deleteFood: (id: string) =>
     fetcher<null>(`/api/admin/foods/${id}`, { method: "DELETE" }),
 
-  toggleFoodAvailability: (id: string, isAvailable: boolean) =>
-    fetcher<{ id: string; isAvailable: boolean }>(
+  toggleFoodAvailability: (
+    id: string,
+    input: boolean | { isAvailable?: boolean; isSoldOut?: boolean },
+  ) =>
+    fetcher<{ id: string; isAvailable: boolean; isSoldOut: boolean }>(
       `/api/admin/foods/${id}/availability`,
       {
         method: "PATCH",
-        body: JSON.stringify({ isAvailable }),
+        body: JSON.stringify(
+          typeof input === "boolean" ? { isAvailable: input } : input,
+        ),
       },
     ),
+
+  reorderFoods: (order: Array<{ id: string; sortOrder: number }>) =>
+    fetcher<null>("/api/admin/foods/reorder", {
+      method: "PATCH",
+      body: JSON.stringify({ order }),
+    }),
 
   uploadFoodImages: (foodId: string, files: File[], existingImageUrls: string[]) => {
     const form = new FormData();
@@ -395,6 +425,44 @@ export const adminApi = {
 
   deleteTable: (id: string) =>
     fetcher<unknown>(`/api/admin/tables/${id}`, { method: "DELETE" }),
+
+  rotateTableToken: (id: string) =>
+    fetcher<Table>(`/api/admin/tables/${id}/rotate-token`, {
+      method: "POST",
+    }),
+
+  getTableQrSheet: () => fetcher<TableQrSheet>("/api/admin/tables/qr-sheet"),
+
+  getTableQrBlob: async (id: string): Promise<Blob> => {
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
+    const branchId =
+      typeof window !== "undefined"
+        ? localStorage.getItem("selectedBranchId")
+        : null;
+
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (branchId) headers.set("x-branch-id", branchId);
+
+    const response = await fetch(
+      `${resolveApiBaseUrl()}/api/admin/tables/${id}/qr`,
+      { headers, cache: "no-store" },
+    );
+
+    if (!response.ok) {
+      let message = "Could not generate the QR code";
+      try {
+        const data = await response.json();
+        if (typeof data?.message === "string") message = data.message;
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new ApiError(message, response.status);
+    }
+
+    return response.blob();
+  },
 
   /* Orders (paid order board only — unpaid orders are never listed) */
   getOrders: (params?: OrderQueryParams) =>

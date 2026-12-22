@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   FolderTree,
+  GripVertical,
   Pencil,
   Plus,
   Store,
@@ -48,6 +49,8 @@ export default function AdminCategoriesPage() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const { data: categories = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
@@ -140,14 +143,23 @@ export default function AdminCategoriesPage() {
     },
   });
 
-  const moveCategory = (category: Category, direction: -1 | 1) => {
-    const list = categories
-      .filter((c) => c.branchId === category.branchId)
+  const orderedForBranch = (branchId: string) =>
+    categories
+      .filter((c) => c.branchId === branchId)
       .sort(
         (a, b) =>
           (a.displayOrder ?? 0) - (b.displayOrder ?? 0) ||
           a.name.localeCompare(b.name),
       );
+
+  const saveOrder = (list: Category[]) => {
+    reorderMutation.mutate(
+      list.map((item, i) => ({ id: item.id, displayOrder: i })),
+    );
+  };
+
+  const moveCategory = (category: Category, direction: -1 | 1) => {
+    const list = orderedForBranch(category.branchId);
     const index = list.findIndex((c) => c.id === category.id);
     const swapIndex = index + direction;
     if (index < 0 || swapIndex < 0 || swapIndex >= list.length) return;
@@ -157,10 +169,31 @@ export default function AdminCategoriesPage() {
       reordered[swapIndex],
       reordered[index],
     ];
-    reorderMutation.mutate(
-      reordered.map((item, i) => ({ id: item.id, displayOrder: i + 1 })),
-    );
+    saveOrder(reordered);
   };
+
+  const handleDropOnCategory = (target: Category) => {
+    if (!draggedId || draggedId === target.id) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const list = orderedForBranch(target.branchId);
+    const from = list.findIndex((c) => c.id === draggedId);
+    const to = list.findIndex((c) => c.id === target.id);
+    if (from < 0 || to < 0) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    setDraggedId(null);
+    setDragOverId(null);
+    saveOrder(list);
+  };
+
+  const canDrag = Boolean(selectedBranch);
 
   const canCreate = Boolean(selectedBranch);
   const submitDisabled = !form.name.trim() || saveMutation.isPending;
@@ -195,7 +228,7 @@ export default function AdminCategoriesPage() {
       {!selectedBranch && (
         <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-xs text-on-surface-muted">
           {t(
-            "You are viewing All Branches. Select one branch in the switcher to add or edit its categories.",
+            "You are viewing All Branches. Select one branch in the switcher to add, edit or reorder its categories.",
           )}
         </div>
       )}
@@ -238,8 +271,44 @@ export default function AdminCategoriesPage() {
             {categories.map((category) => (
               <div
                 key={category.id}
-                className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+                draggable={canDrag}
+                onDragStart={(e) => {
+                  if (!canDrag) return;
+                  setDraggedId(category.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", category.id);
+                }}
+                onDragOver={(e) => {
+                  if (!canDrag || !draggedId || draggedId === category.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverId !== category.id) setDragOverId(category.id);
+                }}
+                onDrop={(e) => {
+                  if (!canDrag) return;
+                  e.preventDefault();
+                  handleDropOnCategory(category);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                className={`flex flex-wrap items-center gap-3 px-5 py-3.5 transition-colors ${
+                  draggedId === category.id ? "opacity-50" : ""
+                } ${
+                  dragOverId === category.id
+                    ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                    : ""
+                }`}
               >
+                {selectedBranch && (
+                  <span
+                    className="cursor-grab active:cursor-grabbing text-on-surface-faint hover:text-on-surface"
+                    title={t("Drag to reorder")}
+                  >
+                    <GripVertical className="w-4 h-4" />
+                  </span>
+                )}
                 {selectedBranch && (
                   <div className="flex flex-col gap-0.5">
                     <button

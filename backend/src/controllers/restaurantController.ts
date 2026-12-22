@@ -3,6 +3,7 @@ import Branch from '../models/Branch';
 import cloudinary from '../utils/cloudinary';
 import { toRestaurantSettings } from '../utils/branchSettings';
 import { isValidObjectId } from '../utils/validObjectId';
+import { invalidateMenuCache } from '../services/menuCache';
 
 const getCloudinaryPublicId = (url: string) => {
   const parts = url.split('/');
@@ -80,6 +81,7 @@ export const updateSettings = async (req: Request, res: Response) => {
     }
 
     await branch.save();
+    invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: toRestaurantSettings(branch) });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -109,6 +111,7 @@ export const uploadLogo = async (req: Request, res: Response) => {
 
     branch.settings.logoUrl = req.file.path;
     await branch.save();
+    invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: { logoUrl: branch.settings.logoUrl } });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -136,6 +139,7 @@ export const deleteLogo = async (req: Request, res: Response) => {
 
     branch.settings.logoUrl = undefined;
     await branch.save();
+    invalidateMenuCache(branch._id);
     res.status(204).json({ success: true, data: null });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -167,6 +171,7 @@ export const uploadBanner = async (req: Request, res: Response) => {
     branch.bannerUrl = req.file.path;
     branch.settings.bannerUrl = req.file.path;
     await branch.save();
+    invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: { bannerUrl: branch.bannerUrl } });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -197,6 +202,7 @@ export const deleteBanner = async (req: Request, res: Response) => {
     branch.bannerUrl = undefined;
     branch.settings.bannerUrl = undefined;
     await branch.save();
+    invalidateMenuCache(branch._id);
     res.status(204).json({ success: true, data: null });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });

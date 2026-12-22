@@ -15,6 +15,7 @@ import { env } from '../config/env';
 import { createNotification } from '../utils/notification';
 import { NotificationType } from '../models/Notification';
 import { broadcastToAdmin } from './sseController';
+import { priceOrder, PricingError } from '../services/pricing';
 
 const PUBLIC_STATUSES = [
   OrderStatus.PAID,
@@ -31,8 +32,6 @@ const ACTIVE_STATUSES = [
   OrderStatus.READY,
   OrderStatus.OUT_FOR_DELIVERY,
 ];
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
@@ -163,10 +162,7 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       resolvedTableNumber = table.tableNumber;
     }
 
-    // Delivery validation: address + configured active zone.
-    let deliveryFee = 0;
-    let resolvedZoneName: string | undefined;
-
+    // Delivery address validation; zone/fee/min-order are checked by pricing.
     if (orderType === OrderType.DELIVERY) {
       if (!branch.deliveryEnabled) {
         return res.status(409).json({ success: false, message: 'Delivery is not available at this branch' });
@@ -174,63 +170,34 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       if (!deliveryAddress?.line1) {
         return res.status(400).json({ success: false, message: 'A delivery address is required' });
       }
-
-      const zone = (branch.deliveryZones || []).find(
-        (z: any) => z.isActive && z.name === deliveryZoneName
-      );
-      if (!zone) {
-        return res.status(400).json({ success: false, message: 'Choose a valid delivery zone' });
-      }
-      deliveryFee = zone.fee || 0;
-      resolvedZoneName = zone.name;
     }
 
     // Price from the database — never trust client prices.
     const foodIds = (items || []).map((item: any) => item.foodId);
-    const foods = await Food.find({ _id: { $in: foodIds }, branchId: branch._id });
-    const foodById = new Map(foods.map((food) => [String(food._id), food]));
+    const foods = await Food.find({ _id: { $in: foodIds } }).lean();
 
-    const pricedItems = (items || []).map((item: any) => {
-      const food = foodById.get(String(item.foodId));
-      if (!food) {
-        throw new Error('One of the items is not on this branch’s menu');
-      }
-      if (!food.isAvailable) {
-        throw new Error(`${food.name} is sold out`);
-      }
-      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
-      return {
-        food,
-        quantity,
-        notes: typeof item.notes === 'string' ? item.notes.slice(0, 300) : undefined,
-      };
-    });
-
-    if (pricedItems.length === 0) {
-      return res.status(400).json({ success: false, message: 'Add at least one item' });
-    }
-
-    const subtotal = round2(
-      pricedItems.reduce(
-        (sum: number, item: { food: { price: number }; quantity: number }) =>
-          sum + item.food.price * item.quantity,
-        0
-      )
-    );
-
-    if (orderType === OrderType.DELIVERY) {
-      const zone = (branch.deliveryZones || []).find((z: any) => z.name === resolvedZoneName);
-      if (zone?.minOrder && subtotal < zone.minOrder) {
-        return res.status(400).json({
+    let pricing;
+    try {
+      pricing = priceOrder({
+        branch: branch as any,
+        foods: foods as any,
+        items: items || [],
+        orderType,
+        deliveryZoneName,
+      });
+    } catch (error) {
+      if (error instanceof PricingError) {
+        return res.status(error.status).json({
           success: false,
-          message: `Minimum order for ${zone.name} is ${zone.minOrder} ETB`,
+          message: error.message,
+          code: error.code,
         });
       }
+      throw error;
     }
 
-    const taxRate = branch.taxRate ?? 15;
-    const vat = round2((subtotal * taxRate) / (100 + taxRate));
-    const total = round2(subtotal + deliveryFee);
+    const { subtotal, vat, deliveryFee, total } = pricing;
+    const resolvedZoneName = pricing.zoneName;
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + env.ORDER_EXPIRY_MINUTES * 60 * 1000);
@@ -275,14 +242,14 @@ export const createPublicOrder = async (req: Request, res: Response) => {
     }
 
     await OrderItem.insertMany(
-      pricedItems.map((item: { food: any; quantity: number; notes?: string }) => ({
+      pricing.items.map((item) => ({
         orderId: order._id,
-        foodId: item.food._id,
-        name: item.food.name,
-        nameAm: item.food.nameAm,
-        unitPrice: item.food.price,
+        foodId: item.foodId,
+        name: item.name,
+        nameAm: item.nameAm,
+        unitPrice: item.unitPrice,
         quantity: item.quantity,
-        subtotal: round2(item.food.price * item.quantity),
+        subtotal: item.subtotal,
         notes: item.notes,
       }))
     );
@@ -294,11 +261,12 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       data: sanitizePublicOrder(order.toObject(), createdItems, branch),
     });
   } catch (error: any) {
-    if (typeof error?.message === 'string' && error.message.includes('menu')) {
-      return res.status(400).json({ success: false, message: error.message });
-    }
-    if (typeof error?.message === 'string' && error.message.includes('sold out')) {
-      return res.status(409).json({ success: false, message: error.message });
+    if (error instanceof PricingError) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+        code: error.code,
+      });
     }
     console.error('Create public order error:', error);
     res.status(500).json({ success: false, message: 'Server Error' });

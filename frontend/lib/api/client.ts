@@ -1,4 +1,3 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
 
 export class ApiError extends Error {
   status: number;
@@ -9,7 +8,21 @@ export class ApiError extends Error {
   }
 }
 
-function mapObjectId<T>(value: T): T {
+export function resolveApiBaseUrl(): string {
+  let baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
+
+  // Auto-resolve localhost to the actual IP if accessed from another device (e.g., phone)
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname !== "localhost" &&
+    baseUrl.includes("localhost")
+  ) {
+    baseUrl = baseUrl.replace("localhost", window.location.hostname);
+  }
+  return baseUrl;
+}
+
+export function mapObjectId<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => mapObjectId(v)) as T;
   if (value !== null && typeof value === "object") {
     const newObj: Record<string, unknown> = {};
@@ -50,16 +63,7 @@ export async function fetcher<T>(
     headers.set("x-branch-id", selectedBranchId);
   }
 
-  let baseUrl = API_BASE_URL;
-
-  // Auto-resolve localhost to the actual IP if accessed from another device (e.g., phone)
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname !== "localhost" &&
-    baseUrl.includes("localhost")
-  ) {
-    baseUrl = baseUrl.replace("localhost", window.location.hostname);
-  }
+  const baseUrl = resolveApiBaseUrl();
 
   const fetchOptions: RequestInit = {
     ...options,

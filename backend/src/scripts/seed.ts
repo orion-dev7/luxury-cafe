@@ -19,6 +19,7 @@ import Table from '../models/Table';
 import Order, { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import Notification, { NotificationType } from '../models/Notification';
+import { buildTableUrl, createTableToken } from '../services/tokens';
 
 const IMG = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
@@ -166,6 +167,7 @@ const seed = async () => {
   );
 
   let foodCounter = 0;
+  let demoBoleTableUrl = '';
   for (const branch of branches) {
     for (let c = 0; c < CATEGORY_TEMPLATES.length; c++) {
       const template = CATEGORY_TEMPLATES[c];
@@ -178,7 +180,7 @@ const seed = async () => {
       });
 
       await Food.insertMany(
-        template.foods.map((food) => {
+        template.foods.map((food, index) => {
           foodCounter += 1;
           return {
             branchId: branch._id,
@@ -188,7 +190,9 @@ const seed = async () => {
             description: food.description,
             price: food.price,
             imageUrls: [food.image],
+            sortOrder: index,
             isAvailable: true,
+            isSoldOut: false,
             isPopular: Boolean(food.isPopular),
             isChefRecommended: Boolean(food.isChefRecommended),
             isVegetarian: Boolean(food.isVegetarian),
@@ -201,14 +205,22 @@ const seed = async () => {
       );
     }
 
-    await Table.insertMany(
-      Array.from({ length: 6 }, (_, i) => ({
-        branchId: branch._id,
-        tableNumber: i + 1,
-        capacity: i < 2 ? 2 : 4,
-        isActive: true,
-      }))
-    );
+    const tableBundles = Array.from({ length: 6 }, () => createTableToken());
+    const tableTokens = tableBundles.map((bundle, i) => ({
+      branchId: branch._id,
+      tableNumber: i + 1,
+      label: `Table ${i + 1}`,
+      capacity: i < 2 ? 2 : 4,
+      isActive: true,
+      tokenHash: bundle.tokenHash,
+      tokenCipher: bundle.tokenCipher,
+      lastTokenRotatedAt: new Date(),
+    }));
+    await Table.insertMany(tableTokens);
+
+    if (String(branch.slug) === 'bole') {
+      demoBoleTableUrl = buildTableUrl(branch.slug, tableBundles[0].token);
+    }
   }
 
   // Demo orders: one paid + active per branch, and one needing payment review.
@@ -344,6 +356,9 @@ const seed = async () => {
   console.log(`  categories: ${CATEGORY_TEMPLATES.length * branches.length}`);
   console.log(`  foods: ${foodCounter}`);
   console.log(`  tables: ${6 * branches.length}`);
+  if (demoBoleTableUrl) {
+    console.log(`  Demo QR URL (Bole table 1): ${demoBoleTableUrl}`);
+  }
   console.log('\nLogin credentials:');
   console.log('  OWNER    owner@luxurycafe.et / Owner123!');
   console.log('  ADMIN    bole@luxurycafe.et / Admin123!');

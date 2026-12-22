@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Download,
   LayoutGrid,
   Pencil,
   Plus,
+  Printer,
+  QrCode,
+  RefreshCw,
   Store,
   Trash2,
   Users,
@@ -14,7 +18,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type TableInput } from "@/lib/api/admin";
-import type { Table } from "@/types";
+import type { Table, TableQrSheet } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
@@ -25,12 +29,14 @@ import { useToast } from "@/components/shared/Toast";
 
 interface TableFormState {
   tableNumber: string;
+  label: string;
   capacity: string;
   isActive: boolean;
 }
 
 const EMPTY_FORM: TableFormState = {
   tableNumber: "",
+  label: "",
   capacity: "4",
   isActive: true,
 };
@@ -63,6 +69,13 @@ export default function AdminTablesPage() {
     skipped: number[];
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Table | null>(null);
+  const [rotateTarget, setRotateTarget] = useState<Table | null>(null);
+  const [qrTarget, setQrTarget] = useState<Table | null>(null);
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const [sheetData, setSheetData] = useState<TableQrSheet | null>(null);
 
   const { data: tables = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["adminTables", selectedBranch?.id ?? "all"],
@@ -78,6 +91,12 @@ export default function AdminTablesPage() {
     queryClient.invalidateQueries({ queryKey: ["adminTables"] });
   };
 
+  useEffect(() => {
+    return () => {
+      if (qrUrl) URL.revokeObjectURL(qrUrl);
+    };
+  }, [qrUrl]);
+
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
@@ -88,6 +107,7 @@ export default function AdminTablesPage() {
     setEditing(table);
     setForm({
       tableNumber: String(table.tableNumber),
+      label: table.label ?? "",
       capacity: String(table.capacity ?? 4),
       isActive: table.isActive,
     });
@@ -98,6 +118,7 @@ export default function AdminTablesPage() {
     mutationFn: () => {
       const payload: TableInput = {
         tableNumber: Number(form.tableNumber),
+        label: form.label.trim() || undefined,
         capacity: Number(form.capacity) || 4,
         isActive: form.isActive,
       };
@@ -154,6 +175,30 @@ export default function AdminTablesPage() {
     },
   });
 
+  const rotateMutation = useMutation({
+    mutationFn: (id: string) => adminApi.rotateTableToken(id),
+    onSuccess: () => {
+      invalidate();
+      setRotateTarget(null);
+      if (qrTarget) closeQr();
+      toast({
+        title: t("QR code rotated"),
+        description: t(
+          "The previous QR code for this table no longer works. Print and place the new one.",
+        ),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      setRotateTarget(null);
+      toast({
+        title: t("Could not rotate QR code"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.deleteTable(id),
     onSuccess: () => {
@@ -177,6 +222,49 @@ export default function AdminTablesPage() {
     setBatchOpen(true);
   };
 
+  function closeQr() {
+    setQrTarget(null);
+    setQrUrl(null);
+    setQrLoading(false);
+  }
+
+  const openQr = async (table: Table) => {
+    setQrTarget(table);
+    setQrUrl(null);
+    setQrLoading(true);
+    try {
+      const blob = await adminApi.getTableQrBlob(table.id);
+      setQrUrl(URL.createObjectURL(blob));
+    } catch (err) {
+      toast({
+        title: t("Could not generate QR code"),
+        description: err instanceof Error ? err.message : undefined,
+        type: "error",
+      });
+      setQrTarget(null);
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+  const openQrSheet = async () => {
+    if (!selectedBranch) return;
+    setSheetLoading(true);
+    try {
+      const data = await adminApi.getTableQrSheet();
+      setSheetData(data);
+      setSheetOpen(true);
+    } catch (err) {
+      toast({
+        title: t("Could not load QR sheet"),
+        description: err instanceof Error ? err.message : undefined,
+        type: "error",
+      });
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
   const canCreate = Boolean(selectedBranch);
 
   return (
@@ -191,7 +279,16 @@ export default function AdminTablesPage() {
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={openQrSheet}
+              disabled={!canCreate || sheetLoading}
+              loading={sheetLoading}
+              icon={<Printer className="w-4 h-4" />}
+            >
+              {t("Print QR Sheet")}
+            </Button>
             <Button
               variant="secondary"
               onClick={openBatch}
@@ -267,6 +364,11 @@ export default function AdminTablesPage() {
                     <p className="text-base font-black text-on-surface">
                       {t("Table")} {table.tableNumber}
                     </p>
+                    {table.label && (
+                      <p className="text-[11px] font-semibold text-primary mt-0.5">
+                        {table.label}
+                      </p>
+                    )}
                     <p className="text-[11px] text-on-surface-muted mt-1 inline-flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5" />
                       {t("Seats")}: {table.capacity ?? 4}
@@ -287,6 +389,24 @@ export default function AdminTablesPage() {
                   </div>
 
                   <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openQr(table)}
+                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      aria-label={t("Show QR code")}
+                      title={t("Show QR code")}
+                    >
+                      <QrCode className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRotateTarget(table)}
+                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      aria-label={t("Rotate QR token")}
+                      title={t("Rotate QR token")}
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEdit(table)}
@@ -338,6 +458,19 @@ export default function AdminTablesPage() {
               onChange={(e) =>
                 setForm({ ...form, tableNumber: e.target.value })
               }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="table-label" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Label (optional)")}
+            </label>
+            <input
+              id="table-label"
+              value={form.label}
+              maxLength={80}
+              placeholder={t("e.g. Window, Terrace, VIP")}
+              onChange={(e) => setForm({ ...form, label: e.target.value })}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
@@ -497,6 +630,169 @@ export default function AdminTablesPage() {
           </div>
         </form>
       </Modal>
+
+      {/* QR preview modal */}
+      <Modal
+        isOpen={Boolean(qrTarget)}
+        onClose={closeQr}
+        title={`${t("Table")} ${qrTarget?.tableNumber ?? ""} ${t("QR code")}`}
+        description={
+          qrTarget
+            ? [qrTarget.label, selectedBranch?.name ?? branchName(qrTarget.branchId)]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
+        size="sm"
+      >
+        <div className="space-y-4 text-center">
+          {qrLoading || !qrUrl ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-muted">
+              <LoadingSpinner size="sm" label={t("Generating QR code…")} />
+              {t("Generating QR code…")}
+            </div>
+          ) : (
+            <div className="mx-auto w-full max-w-xs rounded-2xl border border-outline-variant/50 bg-white p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrUrl}
+                alt={`${t("Table")} ${qrTarget?.tableNumber ?? ""} QR`}
+                className="w-full h-auto"
+              />
+              <p className="mt-2 text-xs font-bold text-on-surface">
+                {t("Scan to view the menu & order")}
+              </p>
+              <p className="text-[11px] text-on-surface-muted">
+                {t("Table")} {qrTarget?.tableNumber}
+                {qrTarget?.label ? ` · ${qrTarget.label}` : ""}
+              </p>
+            </div>
+          )}
+
+          <p className="text-[11px] text-on-surface-muted leading-relaxed">
+            {t(
+              "Customers who scan this code see the branch menu with this table selected. Rotating the token invalidates this QR code.",
+            )}
+          </p>
+
+          <div className="flex flex-wrap justify-center gap-2">
+            {qrUrl && (
+              <a
+                href={qrUrl}
+                download={`table-${qrTarget?.tableNumber ?? ""}-qr.png`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant/60 px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t("Download PNG")}
+              </a>
+            )}
+            {qrTarget && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRotateTarget(qrTarget)}
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                {t("Rotate token")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Printable QR sheet overlay */}
+      {sheetOpen && sheetData && (
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-white text-black">
+          <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3">
+            <div className="text-sm font-bold">
+              {t("QR Sheet")} — {sheetData.branch.name}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {t("Print")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                className="rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700"
+              >
+                {t("Close")}
+              </button>
+            </div>
+          </div>
+
+          <div className="print-isolated qr-sheet-print mx-auto max-w-5xl p-6">
+            <div className="mb-6 text-center">
+              <h1 className="text-2xl font-black">
+                {sheetData.branch.name}
+              </h1>
+              {sheetData.branch.nameAm && (
+                <p className="text-sm text-neutral-600">
+                  {sheetData.branch.nameAm}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-neutral-500">
+                {t("Scan the QR code on your table to view the menu and order.")}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {sheetData.tables
+                .filter((item) => item.isActive)
+                .sort((a, b) => a.tableNumber - b.tableNumber)
+                .map((item) => (
+                  <div
+                    key={item.id}
+                    className="qr-sheet-card flex break-inside-avoid flex-col items-center rounded-2xl border border-neutral-300 p-5 text-center"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.qrDataUrl}
+                      alt={`Table ${item.tableNumber} QR`}
+                      className="h-44 w-44"
+                    />
+                    <p className="mt-3 text-lg font-black">
+                      {t("Table")} {item.tableNumber}
+                    </p>
+                    {item.label && (
+                      <p className="text-xs font-semibold text-neutral-600">
+                        {item.label}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] text-neutral-500">
+                      {t("Scan to view menu & order")}
+                    </p>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={Boolean(rotateTarget)}
+        onClose={() => setRotateTarget(null)}
+        onConfirm={() => {
+          if (rotateTarget) rotateMutation.mutate(rotateTarget.id);
+        }}
+        title={t("Rotate QR token?")}
+        description={
+          rotateTarget
+            ? `${t("Rotate")} ${t("Table")} ${rotateTarget.tableNumber}? ${t(
+                "The table's existing printed QR code will stop working immediately. You will need to print and place the new code.",
+              )}`
+            : undefined
+        }
+        confirmLabel={t("Rotate token")}
+        variant="danger"
+        loading={rotateMutation.isPending}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

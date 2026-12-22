@@ -11,7 +11,9 @@ export const createFoodSchema = z.object({
   descriptionAm: z.string().max(1000).optional(),
   price: z.number().min(0, 'Price must be non-negative'),
   imageUrls: z.array(z.string().url()).optional().default([]),
+  sortOrder: z.number().int().min(0).optional(),
   isAvailable: z.boolean().optional().default(true),
+  isSoldOut: z.boolean().optional().default(false),
   isPopular: z.boolean().optional().default(false),
   isChefRecommended: z.boolean().optional().default(false),
   isNewItem: z.boolean().optional().default(false),
@@ -29,8 +31,26 @@ export const updateFoodSchema = createFoodSchema.partial();
 
 // ─── Toggle Availability ────────────────────────────────────────────────────
 
-export const toggleAvailabilitySchema = z.object({
-  isAvailable: z.boolean({ message: 'isAvailable boolean is required' }),
+export const toggleAvailabilitySchema = z
+  .object({
+    isAvailable: z.boolean().optional(),
+    isSoldOut: z.boolean().optional(),
+  })
+  .refine((data) => data.isAvailable !== undefined || data.isSoldOut !== undefined, {
+    message: 'isAvailable or isSoldOut boolean is required',
+  });
+
+// ─── Reorder foods ──────────────────────────────────────────────────────────
+
+export const reorderFoodsSchema = z.object({
+  order: z
+    .array(
+      z.object({
+        id: mongoId,
+        sortOrder: z.number().int().min(0),
+      })
+    )
+    .min(1, 'Order array must not be empty'),
 });
 
 // ─── Query: categoryId filter ───────────────────────────────────────────────

@@ -3,8 +3,14 @@ import mongoose, { Document, Schema } from 'mongoose';
 export interface ITable extends Document {
   branchId: mongoose.Types.ObjectId;
   tableNumber: number;
+  label?: string;
   capacity: number;
   isActive: boolean;
+  /** SHA-256 hash of the table's QR token (never expose). */
+  tokenHash?: string;
+  /** AES-256-GCM encrypted raw token so the admin can render the QR (never expose). */
+  tokenCipher?: string;
+  lastTokenRotatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +27,11 @@ const tableSchema: Schema = new Schema(
       required: true,
       min: 1,
     },
+    label: {
+      type: String,
+      trim: true,
+      maxlength: 80,
+    },
     capacity: {
       type: Number,
       required: true,
@@ -31,6 +42,15 @@ const tableSchema: Schema = new Schema(
       type: Boolean,
       default: true,
     },
+    tokenHash: {
+      type: String,
+    },
+    tokenCipher: {
+      type: String,
+    },
+    lastTokenRotatedAt: {
+      type: Date,
+    },
   },
   {
     timestamps: true,
@@ -40,5 +60,6 @@ const tableSchema: Schema = new Schema(
 );
 
 tableSchema.index({ branchId: 1, tableNumber: 1 }, { unique: true });
+tableSchema.index({ tokenHash: 1 }, { unique: true, sparse: true });
 
 export default mongoose.models.Table || mongoose.model<ITable>('Table', tableSchema);

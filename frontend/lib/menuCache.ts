@@ -1,8 +1,10 @@
 import { Category, Food, RestaurantSettings } from "@/types";
 
-const CACHE_KEY = "digital_menu_cache";
+const CACHE_PREFIX = "digital_menu_cache_v2:";
 
 export interface MenuCache {
+  branchId: string;
+  updatedAt?: string;
   settings: RestaurantSettings;
   categories: Category[];
   foods: Food[];
@@ -10,30 +12,57 @@ export interface MenuCache {
 }
 
 const EMPTY: MenuCache = {
+  branchId: "",
   settings: { name: "", settings: {} },
   categories: [],
   foods: [],
   savedAt: 0,
 };
 
-export function saveMenuToCache(
-  data: Pick<MenuCache, "settings" | "categories" | "foods">,
-) {
+const cacheKey = (branchId: string) => `${CACHE_PREFIX}${branchId}`;
+
+/**
+ * Save the branch menu under a key versioned by branch id + `updatedAt`.
+ * Each branch has its own slot so an offline customer keeps the branch they
+ * were viewing.
+ */
+export function saveMenuToCache(data: {
+  branchId: string;
+  updatedAt?: string;
+  settings: RestaurantSettings;
+  categories: Category[];
+  foods: Food[];
+}) {
+  if (!data.branchId) return;
   try {
     const cache: MenuCache = { ...data, savedAt: Date.now() };
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    window.localStorage.setItem(cacheKey(data.branchId), JSON.stringify(cache));
   } catch {
     // storage quota/unavailable — cache silently skipped
   }
 }
 
-export function loadMenuFromCache(): MenuCache {
-  if (typeof window === "undefined") return EMPTY;
+/**
+ * Load the cached menu for a branch. When `updatedAt` is provided, a cached
+ * copy from a different menu version is treated as stale (miss).
+ */
+export function loadMenuFromCache(
+  branchId: string,
+  updatedAt?: string,
+): MenuCache {
+  if (typeof window === "undefined" || !branchId) return EMPTY;
   try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
+    const raw = window.localStorage.getItem(cacheKey(branchId));
     if (!raw) return EMPTY;
     const parsed = JSON.parse(raw) as Partial<MenuCache>;
+    if (parsed.branchId && parsed.branchId !== branchId) return EMPTY;
+    if (updatedAt && parsed.updatedAt && parsed.updatedAt !== updatedAt) {
+      return EMPTY;
+    }
     return {
+      branchId,
+      updatedAt:
+        typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
       settings: parsed.settings ?? EMPTY.settings,
       categories: Array.isArray(parsed.categories) ? parsed.categories : [],
       foods: Array.isArray(parsed.foods) ? parsed.foods : [],
@@ -44,10 +73,10 @@ export function loadMenuFromCache(): MenuCache {
   }
 }
 
-export function hasMenuCache(): boolean {
-  if (typeof window === "undefined") return false;
+export function hasMenuCache(branchId: string): boolean {
+  if (typeof window === "undefined" || !branchId) return false;
   try {
-    return !!window.localStorage.getItem(CACHE_KEY);
+    return !!window.localStorage.getItem(cacheKey(branchId));
   } catch {
     return false;
   }

@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Clock,
+  Copy,
   MapPin,
   Pencil,
   Phone,
@@ -69,6 +70,9 @@ export default function AdminBranchesPage() {
   const [editing, setEditing] = useState<Branch | null>(null);
   const [form, setForm] = useState<BranchFormState>(EMPTY_FORM);
   const [deactivateTarget, setDeactivateTarget] = useState<Branch | null>(null);
+  const [copyTarget, setCopyTarget] = useState<Branch | null>(null);
+  const [copySourceId, setCopySourceId] = useState("");
+  const [copyReplace, setCopyReplace] = useState(false);
 
   const openCreate = () => {
     setEditing(null);
@@ -140,6 +144,38 @@ export default function AdminBranchesPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not save branch"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
+  const openCopy = (branch: Branch) => {
+    const other = branches.find((b) => b.id !== branch.id && b.isActive);
+    setCopyTarget(branch);
+    setCopySourceId(other?.id ?? "");
+    setCopyReplace(false);
+  };
+
+  const copyMutation = useMutation({
+    mutationFn: () => {
+      if (!copyTarget || !copySourceId) {
+        throw new Error(t("Choose a source branch"));
+      }
+      return adminApi.copyBranchMenu(copyTarget.id, copySourceId, copyReplace);
+    },
+    onSuccess: async (result) => {
+      await invalidateAll();
+      setCopyTarget(null);
+      toast({
+        title: t("Menu copied"),
+        description: `${result.copiedCategories} ${t("categories")} · ${result.copiedFoods} ${t("items")}`,
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not copy menu"),
         description: err.message,
         type: "error",
       });
@@ -282,25 +318,39 @@ export default function AdminBranchesPage() {
                 </div>
               </div>
 
-              {isOwner && branch.isActive && (
-                <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-outline-variant/40 bg-surface-container/30">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openEdit(branch)}
-                    icon={<Pencil className="w-3.5 h-3.5" />}
-                  >
-                    {t("Edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeactivateTarget(branch)}
-                    icon={<Trash2 className="w-3.5 h-3.5" />}
-                    className="text-rose-600"
-                  >
-                    {t("Deactivate")}
-                  </Button>
+              {branch.isActive && (isOwner || branches.length > 1) && (
+                <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-outline-variant/40 bg-surface-container/30">
+                  {branches.some((b) => b.id !== branch.id && b.isActive) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openCopy(branch)}
+                      icon={<Copy className="w-3.5 h-3.5" />}
+                    >
+                      {t("Copy menu")}
+                    </Button>
+                  )}
+                  {isOwner && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEdit(branch)}
+                        icon={<Pencil className="w-3.5 h-3.5" />}
+                      >
+                        {t("Edit")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeactivateTarget(branch)}
+                        icon={<Trash2 className="w-3.5 h-3.5" />}
+                        className="text-rose-600"
+                      >
+                        {t("Deactivate")}
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -524,6 +574,93 @@ export default function AdminBranchesPage() {
               disabled={saveMutation.isPending || !form.name.trim()}
             >
               {editing ? t("Save changes") : t("Create Branch")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(copyTarget)}
+        onClose={() => setCopyTarget(null)}
+        title={t("Copy menu from another branch")}
+        description={
+          copyTarget
+            ? `${t("Copy categories and items into")} "${copyTarget.name}".`
+            : undefined
+        }
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!copySourceId || copyMutation.isPending) return;
+            copyMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label
+              htmlFor="copy-source"
+              className="block text-xs font-semibold text-on-surface mb-1"
+            >
+              {t("Source branch")}
+            </label>
+            <select
+              id="copy-source"
+              value={copySourceId}
+              onChange={(e) => setCopySourceId(e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="">{t("Select a branch")}</option>
+              {branches
+                .filter((b) => b.isActive && b.id !== copyTarget?.id)
+                .map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <label className="flex items-start gap-2 text-xs text-on-surface">
+            <input
+              type="checkbox"
+              checked={copyReplace}
+              onChange={(e) => setCopyReplace(e.target.checked)}
+              className="mt-0.5 rounded border-outline-variant"
+            />
+            <span>
+              {t(
+                "Replace the existing menu in this branch (categories and items are removed first).",
+              )}
+            </span>
+          </label>
+
+          {copyReplace && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+              {t(
+                "Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Tables and settings are not changed.",
+              )}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCopyTarget(null)}
+              disabled={copyMutation.isPending}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={copyMutation.isPending}
+              disabled={copyMutation.isPending || !copySourceId}
+            >
+              {t("Copy menu")}
             </Button>
           </div>
         </form>

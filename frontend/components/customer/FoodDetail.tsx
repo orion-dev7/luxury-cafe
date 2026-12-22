@@ -53,6 +53,8 @@ export default function FoodDetail({
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
 
   const suggestions = relatedFoods.filter((item) => item.id !== food.id);
+  const soldOut = !food.isAvailable || Boolean(food.isSoldOut);
+  const backHref = food.branchId ? `/?branchId=${food.branchId}` : "/";
 
   const handleShare = async () => {
     if (navigator.share) {
@@ -69,7 +71,7 @@ export default function FoodDetail({
   };
 
   const handleAddToCart = () => {
-    if (food.isAvailable) {
+    if (!soldOut) {
       addToCart(food, quantity);
     }
   };
@@ -79,7 +81,7 @@ export default function FoodDetail({
       {/* Floating Action Bar */}
       <div className="fixed top-4 left-4 right-4 z-40 max-w-7xl mx-auto flex items-center justify-between pointer-events-none">
         <Link
-          href="/"
+          href={backHref}
           className="pointer-events-auto p-3.5 rounded-full bg-surface/80 hover:bg-surface text-on-surface backdrop-blur-xl shadow-md border border-outline-variant/30 transition-transform active:scale-95"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -170,12 +172,12 @@ export default function FoodDetail({
             <FoodBadges food={food} size="md" />
             <span
               className={`px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
-                food.isAvailable
+                !soldOut
                   ? "bg-success/10 text-success border-success/20"
                   : "bg-danger/10 text-danger border-danger/20"
               }`}
             >
-              {food.isAvailable ? t("In Stock", "አለ") : t("Sold Out", "አልቋል")}
+              {!soldOut ? t("In Stock", "አለ") : t("Sold Out", "አልቋል")}
             </span>
           </div>
 
@@ -239,17 +241,17 @@ export default function FoodDetail({
               <div className="flex flex-wrap gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold ${
-                    food.isAvailable
+                    !soldOut
                       ? "bg-success-container text-on-success-container border-success/30"
                       : "bg-danger-container text-on-danger-container border-danger/30"
                   }`}
                 >
-                  {food.isAvailable ? (
+                  {!soldOut ? (
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   ) : (
                     <XCircle className="w-3.5 h-3.5" />
                   )}
-                  {food.isAvailable
+                  {!soldOut
                     ? t("Ready to order", "አሁን ማዘዝ ይቻላል")
                     : t("Out of stock", "አልተገኘም")}
                 </span>
@@ -265,7 +267,7 @@ export default function FoodDetail({
                   {t("Availability", "ሁኔታ")}
                 </span>
                 <span className="text-sm font-bold text-on-surface mt-0.5">
-                  {food.isAvailable
+                  {!soldOut
                     ? t("Ready to order", "አሁን ማዘዝ ይቻላል")
                     : t("Out of stock", "አልተገኘም")}
                 </span>
@@ -368,7 +370,7 @@ export default function FoodDetail({
           {/* Add to Cart CTA Button */}
           <button
             onClick={handleAddToCart}
-            disabled={!food.isAvailable}
+            disabled={soldOut}
             className="flex-1 max-w-md py-4 px-6 bg-primary text-on-primary rounded-full font-bold text-base shadow-lg flex items-center justify-between disabled:opacity-50 active:scale-98 transition-transform cursor-pointer"
           >
             <div className="flex items-center gap-2">

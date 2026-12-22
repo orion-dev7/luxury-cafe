@@ -61,3 +61,8 @@ export const createBranchSchema = z.object({
 });
 
 export const updateBranchSchema = createBranchSchema.partial();
+
+export const copyMenuSchema = z.object({
+  sourceBranchId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid source branch id'),
+  replaceExisting: z.boolean().optional().default(false),
+});

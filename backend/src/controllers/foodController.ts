@@ -5,6 +5,7 @@ import cloudinary from '../utils/cloudinary';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { enrichFoodsForMenu, enrichFoodForMenu } from '../utils/menuEnrichment';
 import { isValidObjectId } from '../utils/validObjectId';
+import { invalidateMenuCache } from '../services/menuCache';
 
 const getCloudinaryPublicId = (url: string) => {
   const parts = url.split('/');
@@ -13,22 +14,37 @@ const getCloudinaryPublicId = (url: string) => {
   return `digital-menu-system/${publicId}`;
 };
 
+const branchScope = async (req: Request): Promise<Record<string, unknown>> =>
+  req.branchId
+    ? { branchId: req.branchId }
+    : { branchId: { $in: await accessibleBranchIds(req.user!) } };
+
+/** Destroy a Cloudinary asset only when no other food still references the URL. */
+async function destroyImageIfUnused(url: string, exceptFoodId?: unknown) {
+  try {
+    const other = await Food.exists({
+      imageUrls: url,
+      ...(exceptFoodId ? { _id: { $ne: exceptFoodId } } : {}),
+    } as Record<string, unknown>);
+    if (!other) {
+      await cloudinary.uploader.destroy(getCloudinaryPublicId(url));
+    }
+  } catch (err) {
+    console.error('Error deleting image from Cloudinary', err);
+  }
+}
+
 // @desc    List foods for the admin UI
 // @route   GET /api/admin/foods
 // @access  Private
 export const getAdminFoods = async (req: Request, res: Response) => {
   try {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { ...(await branchScope(req)) };
     if (req.query.categoryId && isValidObjectId(req.query.categoryId)) {
       filter.categoryId = req.query.categoryId;
     }
-    if (req.branchId) {
-      filter.branchId = req.branchId;
-    } else {
-      filter.branchId = { $in: await accessibleBranchIds(req.user!) };
-    }
 
-    const foods = await Food.find(filter).sort({ createdAt: -1 });
+    const foods = await Food.find(filter).sort({ sortOrder: 1, name: 1, createdAt: 1 });
     res.status(200).json({ success: true, data: foods });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -52,7 +68,22 @@ export const createFood = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Invalid category for this branch' });
     }
 
-    const food = await Food.create({ ...req.body, branchId: req.branchId });
+    let sortOrder = req.body.sortOrder;
+    if (sortOrder === undefined) {
+      const last = await Food.findOne({ branchId: req.branchId, categoryId: category._id })
+        .sort({ sortOrder: -1 })
+        .select('sortOrder')
+        .lean();
+      sortOrder = (last?.sortOrder ?? -1) + 1;
+    }
+
+    const food = await Food.create({
+      ...req.body,
+      branchId: req.branchId,
+      categoryId: category._id,
+      sortOrder,
+    });
+    invalidateMenuCache(req.branchId);
     res.status(201).json({ success: true, data: food });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -66,7 +97,7 @@ export const getFoodById = async (req: Request, res: Response) => {
   try {
     const food = await Food.findOne({
       _id: req.params.foodId,
-      ...(req.branchId ? { branchId: req.branchId } : {}),
+      ...(await branchScope(req)),
     });
     if (!food) {
       return res.status(404).json({ success: false, message: 'Food not found' });
@@ -82,24 +113,34 @@ export const getFoodById = async (req: Request, res: Response) => {
 // @access  Private
 export const updateFood = async (req: Request, res: Response) => {
   try {
+    const existing = await Food.findOne({
+      _id: req.params.foodId,
+      ...(await branchScope(req)),
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Food not found' });
+    }
+
     if (req.body.categoryId) {
       const category = await Category.findOne({
         _id: req.body.categoryId,
-        ...(req.branchId ? { branchId: req.branchId } : {}),
+        branchId: existing.branchId,
       });
       if (!category) {
         return res.status(400).json({ success: false, message: 'Invalid category for this branch' });
       }
     }
 
+    const payload = { ...req.body };
+    delete payload.branchId;
+    delete payload._id;
+
     const food = await Food.findOneAndUpdate(
-      { _id: req.params.foodId, ...(req.branchId ? { branchId: req.branchId } : {}) },
-      req.body,
+      { _id: existing._id },
+      payload,
       { returnDocument: 'after', runValidators: true }
     );
-    if (!food) {
-      return res.status(404).json({ success: false, message: 'Food not found' });
-    }
+    invalidateMenuCache(existing.branchId);
     res.status(200).json({ success: true, data: food });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -113,21 +154,20 @@ export const deleteFood = async (req: Request, res: Response) => {
   try {
     const food = await Food.findOne({
       _id: req.params.foodId,
-      ...(req.branchId ? { branchId: req.branchId } : {}),
+      ...(await branchScope(req)),
     });
     if (!food) {
       return res.status(404).json({ success: false, message: 'Food not found' });
     }
 
-    for (const url of food.imageUrls || []) {
-      try {
-        await cloudinary.uploader.destroy(getCloudinaryPublicId(url));
-      } catch (err) {
-        console.error('Error deleting image from Cloudinary', err);
-      }
+    const branchId = food.branchId;
+    const imageUrls = [...(food.imageUrls || [])];
+    await food.deleteOne();
+    for (const url of imageUrls) {
+      await destroyImageIfUnused(url, food._id);
     }
 
-    await food.deleteOne();
+    invalidateMenuCache(branchId);
     res.status(204).json({ success: true, data: null });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -139,21 +179,67 @@ export const deleteFood = async (req: Request, res: Response) => {
 // @access  Private
 export const changeFoodAvailability = async (req: Request, res: Response) => {
   try {
-    const { isAvailable } = req.body;
-    if (typeof isAvailable !== 'boolean') {
-      return res.status(400).json({ success: false, message: 'isAvailable boolean is required' });
+    const { isAvailable, isSoldOut } = req.body;
+    if (typeof isAvailable !== 'boolean' && typeof isSoldOut !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'isAvailable or isSoldOut boolean is required' });
     }
 
+    const update: Record<string, boolean> = {};
+    if (typeof isAvailable === 'boolean') update.isAvailable = isAvailable;
+    if (typeof isSoldOut === 'boolean') update.isSoldOut = isSoldOut;
+
     const food = await Food.findOneAndUpdate(
-      { _id: req.params.foodId, ...(req.branchId ? { branchId: req.branchId } : {}) },
-      { isAvailable },
+      { _id: req.params.foodId, ...(await branchScope(req)) },
+      update,
       { returnDocument: 'after' }
     );
     if (!food) {
       return res.status(404).json({ success: false, message: 'Food not found' });
     }
 
-    res.status(200).json({ success: true, data: { id: food._id, isAvailable: food.isAvailable } });
+    invalidateMenuCache(food.branchId);
+    res.status(200).json({
+      success: true,
+      data: {
+        id: food._id,
+        isAvailable: food.isAvailable,
+        isSoldOut: Boolean((food as any).isSoldOut),
+      },
+    });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Reorder foods within their branch/category
+// @route   PATCH /api/admin/foods/reorder
+// @access  Private
+export const reorderFoods = async (req: Request, res: Response) => {
+  try {
+    const { order } = req.body;
+    if (!Array.isArray(order)) {
+      return res.status(400).json({ success: false, message: 'Invalid payload' });
+    }
+
+    const scope = await branchScope(req);
+    const ids = order.map((item: { id: string }) => item.id);
+    const foods = await Food.find({ _id: { $in: ids }, ...scope }).select('branchId');
+    if (foods.length !== new Set(ids).size) {
+      return res.status(400).json({
+        success: false,
+        message: 'One or more items are not in this branch',
+      });
+    }
+
+    await Promise.all(
+      order.map((item: { id: string; sortOrder: number }) =>
+        Food.findOneAndUpdate({ _id: item.id, ...scope }, { sortOrder: item.sortOrder })
+      )
+    );
+
+    if (req.branchId) invalidateMenuCache(req.branchId);
+    else invalidateMenuCache();
+    res.status(200).json({ success: true, data: null });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
@@ -166,7 +252,7 @@ export const uploadFoodImage = async (req: Request, res: Response) => {
   try {
     const food = await Food.findOne({
       _id: req.params.foodId,
-      ...(req.branchId ? { branchId: req.branchId } : {}),
+      ...(await branchScope(req)),
     });
     if (!food) {
       return res.status(404).json({ success: false, message: 'Food not found' });
@@ -182,17 +268,15 @@ export const uploadFoodImage = async (req: Request, res: Response) => {
     }
 
     const urlsToDelete = (food.imageUrls || []).filter((url) => !keptUrls.includes(url));
-    for (const url of urlsToDelete) {
-      try {
-        await cloudinary.uploader.destroy(getCloudinaryPublicId(url));
-      } catch (err) {
-        console.error('Error deleting old image', err);
-      }
-    }
 
     food.imageUrls = [...keptUrls, ...files.map((file) => file.path)];
     await food.save();
 
+    for (const url of urlsToDelete) {
+      await destroyImageIfUnused(url, food._id);
+    }
+
+    invalidateMenuCache(food.branchId);
     res.status(200).json({ success: true, data: { id: food._id, imageUrls: food.imageUrls } });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -206,22 +290,21 @@ export const deleteFoodImage = async (req: Request, res: Response) => {
   try {
     const food = await Food.findOne({
       _id: req.params.foodId,
-      ...(req.branchId ? { branchId: req.branchId } : {}),
+      ...(await branchScope(req)),
     });
     if (!food || !food.imageUrls?.length) {
       return res.status(404).json({ success: false, message: 'Food or images not found' });
     }
 
-    for (const url of food.imageUrls) {
-      try {
-        await cloudinary.uploader.destroy(getCloudinaryPublicId(url));
-      } catch (err) {
-        console.error('Error deleting image from Cloudinary', err);
-      }
-    }
-
+    const urls = [...food.imageUrls];
     food.imageUrls = [];
     await food.save();
+
+    for (const url of urls) {
+      await destroyImageIfUnused(url, food._id);
+    }
+
+    invalidateMenuCache(food.branchId);
     res.status(204).json({ success: true, data: null });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -236,7 +319,10 @@ export const deleteFoodImage = async (req: Request, res: Response) => {
 export const getPublicFoods = async (req: Request, res: Response) => {
   try {
     const filter: Record<string, unknown> = {};
-    if (req.query.availability === 'true') filter.isAvailable = true;
+    if (req.query.availability === 'true') {
+      filter.isAvailable = true;
+      filter.isSoldOut = { $ne: true };
+    }
     if (req.query.categoryId && isValidObjectId(req.query.categoryId)) {
       filter.categoryId = req.query.categoryId;
     }
@@ -251,7 +337,7 @@ export const getPublicFoods = async (req: Request, res: Response) => {
       ];
     }
 
-    const foods = await Food.find(filter).sort({ isPopular: -1, createdAt: -1 }).lean();
+    const foods = await Food.find(filter).sort({ sortOrder: 1, name: 1 }).lean();
     res.status(200).json({ success: true, data: enrichFoodsForMenu(foods) });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });

@@ -9,7 +9,9 @@ export interface IFood extends Document {
   descriptionAm?: string;
   price: number;
   imageUrls: string[];
+  sortOrder: number;
   isAvailable: boolean;
+  isSoldOut: boolean;
   isPopular: boolean;
   isChefRecommended: boolean;
   isNewItem: boolean; // mapped from isNew to avoid mongoose keyword conflicts
@@ -61,9 +63,17 @@ const FoodSchema: Schema = new Schema(
       type: [String],
       default: [],
     },
+    sortOrder: {
+      type: Number,
+      default: 0,
+    },
     isAvailable: {
       type: Boolean,
       default: true,
+    },
+    isSoldOut: {
+      type: Boolean,
+      default: false,
     },
     isPopular: {
       type: Boolean,
@@ -108,6 +118,7 @@ const FoodSchema: Schema = new Schema(
 );
 
 // Phase 20 query-performance indexes
+FoodSchema.index({ branchId: 1, categoryId: 1, sortOrder: 1 });
 FoodSchema.index({ branchId: 1, isAvailable: 1, categoryId: 1 });
 FoodSchema.index({ branchId: 1, categoryId: 1 });
 
