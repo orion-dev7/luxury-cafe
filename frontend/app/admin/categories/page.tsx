@@ -28,6 +28,7 @@ import { useToast } from "@/components/shared/Toast";
 interface CategoryFormState {
   name: string;
   nameAm: string;
+  nameOm: string;
   displayOrder: string;
   isActive: boolean;
 }
@@ -35,6 +36,7 @@ interface CategoryFormState {
 const EMPTY_FORM: CategoryFormState = {
   name: "",
   nameAm: "",
+  nameOm: "",
   displayOrder: "0",
   isActive: true,
 };
@@ -58,9 +60,12 @@ export default function AdminCategoriesPage() {
   });
 
   const branchName = useMemo(() => {
-    const map = new Map(branches.map((b) => [b.id, b.name]));
-    return (branchId: string) => map.get(branchId) ?? "";
-  }, [branches]);
+    const map = new Map(branches.map((b) => [b.id, b]));
+    return (branchId: string) => {
+      const branch = map.get(branchId);
+      return branch ? t(branch.name, branch.nameAm, branch.nameOm) : "";
+    };
+  }, [branches, t]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
@@ -78,6 +83,7 @@ export default function AdminCategoriesPage() {
     setForm({
       name: category.name,
       nameAm: category.nameAm ?? "",
+      nameOm: category.nameOm ?? "",
       displayOrder: String(category.displayOrder ?? 0),
       isActive: category.isActive,
     });
@@ -89,6 +95,7 @@ export default function AdminCategoriesPage() {
       const payload: CategoryInput = {
         name: form.name.trim(),
         nameAm: form.nameAm.trim() || undefined,
+        nameOm: form.nameOm.trim() || undefined,
         displayOrder: Number(form.displayOrder) || 0,
         isActive: form.isActive,
       };
@@ -238,7 +245,11 @@ export default function AdminCategoriesPage() {
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <FolderTree className="w-4 h-4 text-on-surface-faint" />
             {categories.length}{" "}
-            {t(categories.length === 1 ? "category" : "categories")}
+            {t(
+              categories.length === 1 ? "category" : "categories",
+              categories.length === 1 ? "ምድብ" : "ምድቦች",
+              categories.length === 1 ? "ramaddii" : "ramaddiiwwan",
+            )}
           </div>
         </div>
 
@@ -340,6 +351,11 @@ export default function AdminCategoriesPage() {
                         {category.nameAm}
                       </span>
                     )}
+                    {category.nameOm && (
+                      <span className="text-xs font-medium text-on-surface-faint">
+                        {category.nameOm}
+                      </span>
+                    )}
                     {!category.isActive && (
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
                         {t("Hidden")}
@@ -416,6 +432,17 @@ export default function AdminCategoriesPage() {
               id="cat-name-am"
               value={form.nameAm}
               onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="cat-name-om" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Afaan Oromoo name")}
+            </label>
+            <input
+              id="cat-name-om"
+              value={form.nameOm}
+              onChange={(e) => setForm({ ...form, nameOm: e.target.value })}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>

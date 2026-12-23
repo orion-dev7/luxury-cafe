@@ -29,55 +29,65 @@ export const BANK_OPTIONS = [
   { value: "coopayebirr", label: "Coopay Birr" },
 ] as const;
 
-const BANK_HINTS: Record<string, { en: string; am: string; placeholder: string }> = {
+const BANK_HINTS: Record<string, { en: string; am: string; om: string; placeholder: string }> = {
   telebirr: {
     en: "Use the transaction number from your Telebirr confirmation SMS (letters and digits).",
     am: "ከቴሌብር ማረጋገጫ SMSዎ የግብይት ቁጥሩን ይጠቀሙ (ፊደሎችና ቁጥሮች)።",
+    om: "Lakkoofsa daldalaa SMS mirkaneessaa Telebirr kee irraa fayyadami (qubee fi lakkoofsa).",
     placeholder: "e.g. TB1234567890",
   },
   cbe: {
     en: "Use the FT / transaction reference printed on your CBE receipt or SMS.",
     am: "በCBE ደረሰኝ ወይም SMS ላይ ያለውን የFT / ግብይት ማጣቀሻ ይጠቀሙ።",
+    om: "Malaqa FT / daldalaa waraqaa qabaa CBE yookaan SMS irraa barreeffame fayyadami.",
     placeholder: "e.g. FT241234ABCD",
   },
   cbebirr: {
     en: "Use the transaction number from your CBE Birr SMS.",
     am: "ከCBE Birr SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
+    om: "Lakkoofsa daldalaa SMS CBE Birr kee irraa fayyadami.",
     placeholder: "e.g. 1234567890",
   },
   mpesa: {
     en: "Use the M-Pesa transaction code from your confirmation SMS.",
     am: "ከማረጋገጫ SMSዎ የM-Pesa የግብይት ኮድ ይጠቀሙ።",
+    om: "Koodii daldalaa M-Pesa SMS mirkaneessaa kee irraa fayyadami.",
     placeholder: "e.g. QK12ABC34D",
   },
   boa: {
     en: "Use the transaction reference from your BOA receipt or SMS.",
     am: "ከBOA ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
+    om: "Malaqa daldalaa waraqaa qabaa BOA yookaan SMS irraa fayyadami.",
     placeholder: "e.g. FT24XXXXXX",
   },
   dashen: {
     en: "Use the transaction reference from your Dashen Bank receipt or SMS.",
     am: "ከዳሽን ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
+    om: "Malaqa daldalaa waraqaa qabaa Banki Dashen yookaan SMS irraa fayyadami.",
     placeholder: "e.g. FT24XXXXXX",
   },
   awash: {
     en: "Use the transaction reference from your Awash Bank receipt or SMS.",
     am: "ከአዋሽ ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
+    om: "Malaqa daldalaa waraqaa qabaa Banki Awash yookaan SMS irraa fayyadami.",
     placeholder: "e.g. FT24XXXXXX",
   },
   siinqee: {
     en: "Use the transaction reference from your Siinqee Bank receipt or SMS.",
     am: "ከሲንቄ ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
+    om: "Malaqa daldalaa waraqaa qabaa Banki Siinqee yookaan SMS irraa fayyadami.",
     placeholder: "e.g. FT24XXXXXX",
   },
   kaafiebirr: {
     en: "Use the transaction number from your Kaafi Birr SMS.",
     am: "ከካፊ ብር SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
+    om: "Lakkoofsa daldalaa SMS Kaafi Birr kee irraa fayyadami.",
     placeholder: "e.g. 1234567890",
   },
   coopayebirr: {
     en: "Use the transaction number from your Coopay Birr SMS.",
     am: "ከኩፓይ ብር SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
+    om: "Lakkoofsa daldalaa SMS Coopay Birr kee irraa fayyadami.",
     placeholder: "e.g. 1234567890",
   },
 };
@@ -290,7 +300,7 @@ export default function VerificationForm({
             id="payment-reference-hint"
             className="mt-1 text-[10px] leading-relaxed text-on-surface-faint"
           >
-            {t(hint.en, hint.am)}
+            {t(hint.en, hint.am, hint.om)}
           </p>
           {touched && !referenceValid && (
             <p className="mt-1 text-[10px] font-semibold text-rose-600">

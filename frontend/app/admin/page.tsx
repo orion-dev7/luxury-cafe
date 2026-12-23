@@ -25,17 +25,11 @@ import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import { useToast } from "@/components/shared/Toast";
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  AWAITING_PAYMENT: "Awaiting Payment",
-  PAID: "Paid",
-  PREPARING: "Preparing",
-  READY: "Ready",
-  OUT_FOR_DELIVERY: "Out for Delivery",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-};
+import {
+  ORDER_STATUS_LABELS,
+  ORDER_TYPE_LABELS,
+  labelOf,
+} from "@/lib/labels";
 
 const STATUS_STYLES: Record<string, string> = {
   PAID: "bg-sky-50 text-sky-700 border-sky-200",
@@ -77,7 +71,7 @@ export default function AdminDashboardPage() {
           ? t("Orders are open")
           : t("Orders paused"),
         description: updated.name
-          ? `${updated.name} — ${
+          ? `${t(updated.name, updated.nameAm, updated.nameOm)} — ${
               updated.isAcceptingOrders
                 ? t("Customers can place new orders.")
                 : t("Customers cannot place new orders.")
@@ -123,6 +117,8 @@ export default function AdminDashboardPage() {
           {
             id: branch.id,
             name: branch.name,
+            nameAm: branch.nameAm,
+            nameOm: branch.nameOm,
             isOpen: branch.isOpen,
             isAcceptingOrders: branch.isAcceptingOrders,
           },
@@ -130,6 +126,8 @@ export default function AdminDashboardPage() {
       : branches.map((b) => ({
           id: b.id,
           name: b.name,
+          nameAm: b.nameAm,
+          nameOm: b.nameOm,
           isOpen: b.isOpen,
           isAcceptingOrders: b.isAcceptingOrders,
         }))
@@ -179,8 +177,12 @@ export default function AdminDashboardPage() {
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
             {branch
-              ? `${branch.name} · ${t("Today's overview")}`
-              : `${t("All Branches")} · ${data.branchCount} ${t("branches")}`}
+              ? `${t(branch.name, branch.nameAm)} · ${t("Today's overview")}`
+              : `${t("All Branches")} · ${data.branchCount} ${t(
+                  "branches",
+                  "ቅርንጫፎች",
+                  "dameewwan",
+                )}`}
           </p>
         </div>
         <span className="text-[11px] font-semibold text-on-surface-faint inline-flex items-center gap-1.5">
@@ -238,7 +240,7 @@ export default function AdminDashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-on-surface">
-                      {b.name}
+                      {t(b.name, b.nameAm, b.nameOm)}
                     </p>
                     <p className="text-[11px] text-on-surface-muted mt-0.5">
                       {b.isAcceptingOrders
@@ -251,7 +253,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     role="switch"
                     aria-checked={b.isAcceptingOrders}
-                    aria-label={`${t("Accepting orders")} — ${b.name}`}
+                    aria-label={`${t("Accepting orders")} — ${t(b.name, b.nameAm, b.nameOm)}`}
                     disabled={isPending}
                     onClick={() =>
                       acceptingMutation.mutate({
@@ -289,7 +291,17 @@ export default function AdminDashboardPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-on-surface">
                 {data.awaitingPayment}{" "}
-                {t(data.awaitingPayment === 1 ? "order awaiting payment" : "orders awaiting payment")}
+                {t(
+                  data.awaitingPayment === 1
+                    ? "order awaiting payment"
+                    : "orders awaiting payment",
+                  data.awaitingPayment === 1
+                    ? "ትዕዛዝ ክፍያ በመጠበቅ ላይ"
+                    : "ትዕዛዞች ክፍያ በመጠበቅ ላይ",
+                  data.awaitingPayment === 1
+                    ? "ajaja kaffaltii eegaa jira"
+                    : "ajajawwan kaffaltii eegaa jiru",
+                )}
               </span>
               <span className="block text-[11px] text-on-surface-muted">
                 {t("Customers still need to transfer and submit a reference")}
@@ -308,7 +320,17 @@ export default function AdminDashboardPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-on-surface">
                 {data.needsReview}{" "}
-                {t(data.needsReview === 1 ? "payment needs review" : "payments need review")}
+                {t(
+                  data.needsReview === 1
+                    ? "payment needs review"
+                    : "payments need review",
+                  data.needsReview === 1
+                    ? "ክፍያ መመርመር ይፈልጋል"
+                    : "ክፍያዎች መመርመር ይፈልጋሉ",
+                  data.needsReview === 1
+                    ? "kaffaltiin gamaggama barbaada"
+                    : "kaffaltiiwwan gamaggama barbaadu",
+                )}
               </span>
               <span className="block text-[11px] text-on-surface-muted">
                 {t("Approve or reject before they reach the kitchen")}
@@ -334,7 +356,7 @@ export default function AdminDashboardPage() {
                 {stat.icon}
               </span>
             </div>
-            <p className="text-2xl font-black text-on-surface mt-3 tracking-tight">
+            <p className="text-2xl font-black text-on-surface mt-3 tracking-tight tabular-nums">
               {stat.value}
             </p>
             <p className="text-[11px] text-on-surface-faint font-medium mt-1">
@@ -395,12 +417,12 @@ export default function AdminDashboardPage() {
                       </span>
                     </p>
                     <p className="text-[11px] text-on-surface-faint truncate mt-0.5">
-                      {order.orderType.replace(/_/g, " ")} ·{" "}
+                      {t(...labelOf(ORDER_TYPE_LABELS, order.orderType))} ·{" "}
                       {formatDateTime(order.createdAt)}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-bold text-on-surface">
+                    <p className="text-sm font-bold text-on-surface tabular-nums">
                       {formatCurrency(order.total)}
                     </p>
                     <span
@@ -409,7 +431,12 @@ export default function AdminDashboardPage() {
                         "bg-surface-container text-on-surface-muted border-outline-variant/50"
                       }`}
                     >
-                      {t(STATUS_LABELS[order.status as OrderStatus] ?? order.status)}
+                      {t(
+                        ...labelOf(
+                          ORDER_STATUS_LABELS,
+                          order.status as OrderStatus,
+                        ),
+                      )}
                     </span>
                   </div>
                 </Link>
@@ -449,7 +476,7 @@ export default function AdminDashboardPage() {
                         {item.name}
                       </span>
                       <span className="block text-[11px] text-on-surface-faint">
-                        {item.quantity} × · {formatCurrency(item.revenue)}
+                        <span className="tabular-nums">{item.quantity} × · {formatCurrency(item.revenue)}</span>
                       </span>
                     </span>
                   </li>

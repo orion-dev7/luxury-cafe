@@ -1,33 +1,14 @@
 import { Metadata } from "next";
-import { Store } from "lucide-react";
-
 import { publicApi } from "@/lib/api/public";
 import type { ResolvedTable } from "@/types";
 import CustomerMenu from "@/components/customer/CustomerMenu";
+import UnavailableNotice from "@/components/customer/UnavailableNotice";
 
 export const metadata: Metadata = {
   title: "Luxury Café — Menu",
   description:
     "Browse the Luxury Café menu and order from your table, for pickup, or for delivery.",
 };
-
-function UnavailableNotice({ message }: { message: string }) {
-  return (
-    <div className="min-h-screen bg-surface flex items-center justify-center p-6 font-sans">
-      <div className="max-w-sm w-full rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-8 text-center space-y-3 shadow-sm">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-surface-container text-on-surface-muted flex items-center justify-center">
-          <Store className="w-6 h-6" />
-        </div>
-        <h1 className="text-base font-bold text-on-surface">
-          Menu unavailable
-        </h1>
-        <p className="text-xs text-on-surface-muted leading-relaxed">
-          {message}
-        </p>
-      </div>
-    </div>
-  );
-}
 
 export default async function BranchMenuPage({
   params,
@@ -49,7 +30,11 @@ export default async function BranchMenuPage({
 
   if (!menu) {
     return (
-      <UnavailableNotice message="We couldn't load this branch's menu. Check the link or try again in a moment." />
+      <UnavailableNotice
+        messageEn="We couldn't load this branch's menu. Check the link or try again in a moment."
+        messageAm="የዚህን ቅርንጫፍ ምናሌ መጫን አልተቻለንም። አገናኙን ያረጋግጡ ወይም ትንሽ ቆይተው እንደገና ይሞክሩ።"
+        messageOm="Menyuu damee kanaa fe'uu hin dandeenye. Linkii sakatta'aa yookaan daqiiqaa muraasatiin deebi'ii yaalaa."
+      />
     );
   }
 

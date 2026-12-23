@@ -42,7 +42,7 @@ export const sendTestNotificationSchema = z
     channels: z.array(channelEnum).min(1).max(5).optional(),
     phone: optionalPhoneSchema,
     message: optionalTrimmedString(200),
-    language: z.enum(['en', 'am']).optional(),
+    language: z.enum(['en', 'am', 'om']).optional(),
   })
   .refine((data) => Boolean(data.channel || data.channels?.length), {
     message: 'Select at least one channel',

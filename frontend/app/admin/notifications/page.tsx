@@ -36,6 +36,13 @@ import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
 import { formatDateTime } from "@/lib/format";
 import {
+  DELIVERY_STATUS_LABELS,
+  NOTIFICATION_CHANNEL_LABELS,
+  NOTIFICATION_TYPE_LABELS,
+  labelOf,
+  type LocalizedLabel,
+} from "@/lib/labels";
+import {
   getBrowserPushState,
   isIOSDevice,
   isStandalonePwa,
@@ -88,28 +95,7 @@ const TYPE_COLORS: Record<string, { dot: string; badge: string }> = {
   },
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  ORDER_PAID: "Order paid",
-  PAYMENT_NEEDS_REVIEW: "Payment needs review",
-  PAYMENT_FAILED: "Payment failed",
-  ORDER_PREPARING: "Preparing",
-  ORDER_READY: "Order ready",
-  ORDER_OUT_FOR_DELIVERY: "Out for delivery",
-  ORDER_DELIVERED: "Delivered",
-  ORDER_CANCELLED: "Order cancelled",
-  DAILY_SUMMARY: "Daily summary",
-  SYSTEM: "System",
-};
-
-const FILTER_TYPES = Object.keys(TYPE_LABELS);
-
-const CHANNEL_LABELS: Record<NotificationChannel, string> = {
-  SSE: "Dashboard",
-  PUSH: "Web Push",
-  TELEGRAM_OWNER: "Telegram (owner DM)",
-  TELEGRAM_BRANCH: "Telegram (branch group)",
-  SMS: "SMS",
-};
+const FILTER_TYPES = Object.keys(NOTIFICATION_TYPE_LABELS);
 
 const CHANNEL_ORDER: NotificationChannel[] = [
   "SSE",
@@ -135,12 +121,12 @@ const DELIVERY_STATUS_STYLES: Record<DeliveryStatus, string> = {
   SKIPPED: "bg-slate-50 text-slate-600 border-slate-200",
 };
 
-function typeLabel(type: string) {
-  return TYPE_LABELS[type] ?? type.replace(/_/g, " ").toLowerCase();
+function typeLabel(type: string): LocalizedLabel {
+  return labelOf(NOTIFICATION_TYPE_LABELS, type);
 }
 
-function deliveryStatusLabel(status: string) {
-  return status.charAt(0) + status.slice(1).toLowerCase();
+function deliveryStatusLabel(status: string): LocalizedLabel {
+  return labelOf(DELIVERY_STATUS_LABELS, status);
 }
 
 export default function NotificationsPage() {
@@ -154,6 +140,7 @@ export default function NotificationsPage() {
   const [statusFilter, setStatusFilter] = useState<DeliveryStatus | "ALL">("ALL");
   const [channelFilter, setChannelFilter] = useState<NotificationChannel | "ALL">("ALL");
   const [smsPhone, setSmsPhone] = useState("");
+  const [testLanguage, setTestLanguage] = useState<"en" | "am" | "om">("en");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pushState, setPushState] = useState<BrowserPushState>("unsupported");
   const [iosNeedsInstall, setIosNeedsInstall] = useState(false);
@@ -269,12 +256,13 @@ export default function NotificationsPage() {
     try {
       const result = await adminApi.sendTestNotification({
         channel,
+        language: testLanguage,
         ...(channel === "SMS" ? { phone } : {}),
       });
       const delivery = result.event?.deliveries?.find(
         (item) => item.channel === channel,
       );
-      const label = CHANNEL_LABELS[channel];
+      const label = t(...labelOf(NOTIFICATION_CHANNEL_LABELS, channel));
       if (delivery?.status === "SENT") {
         toast({
           title: t("Test sent"),
@@ -320,7 +308,7 @@ export default function NotificationsPage() {
       if (result.outcome?.sent || updated?.status === "SENT") {
         toast({
           title: t("Delivery resent"),
-          description: CHANNEL_LABELS[delivery.channel],
+          description: t(...labelOf(NOTIFICATION_CHANNEL_LABELS, delivery.channel)),
           type: "success",
         });
       } else {
@@ -434,7 +422,11 @@ export default function NotificationsPage() {
         </h1>
         <p className="text-xs text-on-surface-muted font-medium mt-1">
           {unreadCount > 0
-            ? `${unreadCount} ${t("unread")} ${t(unreadCount !== 1 ? "notifications" : "notification")}`
+            ? `${unreadCount} ${t("unread")} ${t(
+                unreadCount !== 1 ? "notifications" : "notification",
+                unreadCount !== 1 ? "ማሳወቂያዎች" : "ማሳወቂያ",
+                unreadCount !== 1 ? "beeksisawwan" : "beeksisa",
+              )}`
             : t("You're all caught up")}
         </p>
       </div>
@@ -448,9 +440,33 @@ export default function NotificationsPage() {
             </h2>
             <p className="text-[11px] text-on-surface-faint">
               {selectedBranch
-                ? `${t("Branch")}: ${selectedBranch.name}`
+                ? `${t("Branch")}: ${t(
+                    selectedBranch.name,
+                    selectedBranch.nameAm,
+                    selectedBranch.nameOm,
+                  )}`
                 : t("Select a branch to send test notifications.")}
             </p>
+            <div className="mt-2 flex items-center gap-1.5">
+              <label
+                htmlFor="test-language"
+                className="text-[11px] font-semibold text-on-surface-muted"
+              >
+                {t("Message language", "የመልእክት ቋንቋ", "Afaan Ergaa")}
+              </label>
+              <select
+                id="test-language"
+                value={testLanguage}
+                onChange={(e) =>
+                  setTestLanguage(e.target.value as "en" | "am" | "om")
+                }
+                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2 py-1 text-[11px] font-semibold text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+              </select>
+            </div>
           </div>
           {statusQuery.isFetching && (
             <LoadingSpinner size="sm" label={t("Refreshing status")} />
@@ -567,7 +583,13 @@ export default function NotificationsPage() {
                       {t("Telegram branch group")}
                     </p>
                     <p className="text-[11px] text-on-surface-faint">
-                      {selectedBranch ? selectedBranch.name : t("Select a branch")}
+                      {selectedBranch
+                        ? t(
+                            selectedBranch.name,
+                            selectedBranch.nameAm,
+                            selectedBranch.nameOm,
+                          )
+                        : t("Select a branch")}
                     </p>
                   </div>
                 </div>
@@ -725,7 +747,11 @@ export default function NotificationsPage() {
                 </p>
               ) : (
                 <p className="text-[11px] text-on-surface-muted">
-                  {t("Order updates are sent when a customer phone is available (≤160 characters, en/am).")}
+                  {t(
+                    "Order updates are sent when a customer phone is available (≤160 characters, en/am/om).",
+                    "የትዕዛዝ ማሳወቂያዎች የደንበኛ ስልክ ሲገኝ ይላካሉ (ቢበዛ 160 ቁምፊ፣ እንግሊዝኛ/አማርኛ/ኦሮምኛ)።",
+                    "Beeksisawwan ajajaa yeroo bilbilli maamila argame ni ergamu (hanga arfii 160, en/am/om).",
+                  )}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2 mt-auto">
@@ -766,7 +792,7 @@ export default function NotificationsPage() {
               <option value="ALL">{t("All channels")}</option>
               {CHANNEL_ORDER.map((channel) => (
                 <option key={channel} value={channel}>
-                  {CHANNEL_LABELS[channel]}
+                  {t(...labelOf(NOTIFICATION_CHANNEL_LABELS, channel))}
                 </option>
               ))}
             </select>
@@ -781,7 +807,7 @@ export default function NotificationsPage() {
               <option value="ALL">{t("All statuses")}</option>
               {DELIVERY_STATUSES.map((deliveryStatus) => (
                 <option key={deliveryStatus} value={deliveryStatus}>
-                  {deliveryStatusLabel(deliveryStatus)}
+                  {t(...deliveryStatusLabel(deliveryStatus))}
                 </option>
               ))}
             </select>
@@ -845,7 +871,7 @@ export default function NotificationsPage() {
                     <span
                       className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors.badge}`}
                     >
-                      {typeLabel(event.type)}
+                      {t(...typeLabel(event.type))}
                     </span>
                     <span className="text-[11px] text-on-surface-faint font-medium ml-auto">
                       {formatDateTime(event.createdAt)}
@@ -868,12 +894,17 @@ export default function NotificationsPage() {
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-on-surface">
-                              {CHANNEL_LABELS[delivery.channel] ?? delivery.channel}
+                              {t(
+                                ...labelOf(
+                                  NOTIFICATION_CHANNEL_LABELS,
+                                  delivery.channel,
+                                ),
+                              )}
                             </span>
                             <span
                               className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${DELIVERY_STATUS_STYLES[delivery.status] ?? "bg-surface-container text-on-surface-muted border-outline-variant/50"}`}
                             >
-                              {deliveryStatusLabel(delivery.status)}
+                              {t(...deliveryStatusLabel(delivery.status))}
                             </span>
                             <span className="text-on-surface-faint">
                               {t("attempts")}: {delivery.attempts}
@@ -982,7 +1013,7 @@ export default function NotificationsPage() {
                 : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
             }`}
           >
-            {t(TYPE_LABELS[type])}
+            {t(...labelOf(NOTIFICATION_TYPE_LABELS, type))}
           </button>
         ))}
       </div>
@@ -1070,7 +1101,7 @@ export default function NotificationsPage() {
                       <span
                         className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors.badge}`}
                       >
-                        {typeLabel(notification.type)}
+                        {t(...typeLabel(notification.type))}
                       </span>
                     </div>
 

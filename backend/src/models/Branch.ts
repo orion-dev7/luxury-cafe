@@ -31,6 +31,9 @@ export interface IDeliveryZone {
 export interface IBranch extends Document {
   name: string;
   nameAm?: string;
+  nameOm?: string;
+  /** Branch TIN shown on printed receipts when provided. */
+  tin?: string;
   slug: string;
   description?: string;
   address?: string;
@@ -52,7 +55,7 @@ export interface IBranch extends Document {
       headerText?: string;
       footerText?: string;
       showLogo?: boolean;
-      itemNameLanguage?: 'en' | 'am';
+      itemNameLanguage?: 'en' | 'am' | 'om';
     };
   };
   openingHours: IOpeningHour[];
@@ -71,6 +74,8 @@ const BranchSchema: Schema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     nameAm: { type: String, trim: true },
+    nameOm: { type: String, trim: true },
+    tin: { type: String, trim: true },
     slug: {
       type: String,
       required: true,
@@ -98,7 +103,7 @@ const BranchSchema: Schema = new Schema(
         headerText: String,
         footerText: String,
         showLogo: { type: Boolean, default: true },
-        itemNameLanguage: { type: String, enum: ['en', 'am'], default: 'en' },
+        itemNameLanguage: { type: String, enum: ['en', 'am', 'om'], default: 'en' },
       },
     },
     openingHours: [

@@ -87,8 +87,19 @@ Everything the code cannot do for you. Details and context live in
       On iOS 16.4+ Safari, push only works after **Share → Add to Home Screen**
       (the admin Notifications page shows this hint on iOS).
 - [ ] Set `NEXT_PUBLIC_API_URL` for the deployed frontend.
+- [ ] Serve the frontend over **HTTPS** at a stable public site URL (the
+      customer menus, PWA install prompt, service worker `/sw.js` and Web Push
+      only work on a secure origin, or localhost during development). Add the
+      same site origin to `CORS_ORIGINS` (and set `PUBLIC_BASE_URL` /
+      `ADMIN_BASE_URL` to the public customer/admin URLs so QR codes and links
+      point at the deployed site).
+- [ ] Install the PWA once on a phone from the browser ("Add to Home Screen" /
+      Install app) to confirm the offline shell (`/offline`) and cached menu
+      work. The service worker caches static assets, locale files and the
+      offline page; order/payment API calls always require a connection.
 - [ ] Run `npm run env:check` from `backend/` to confirm what is ready, then
-      use **Admin → Notifications** to send test notifications per channel.
+      use **Admin → Notifications** to send test notifications per channel
+      (SMS test supports `en`, `am` and `om`).
 
 ---
 
@@ -96,6 +107,15 @@ Everything the code cannot do for you. Details and context live in
 
 Per branch (2 branches at launch; owner can add more):
 
+- [ ] **Localized branch details** — English, Amharic and Afaan Oromoo names
+      (`name` / `nameAm` / `nameOm`). Add `nameAm`/`nameOm` (and food
+      descriptions in `descriptionAm`/`descriptionOm`) for menu categories and
+      dishes so all three customer languages read naturally.
+- [ ] **Branch TIN** (optional) — printed on the thermal receipt below the VAT
+      breakdown when set.
+- [ ] **Receipt print profile** — paper width (80mm default), header/footer
+      text, logo toggle and item-name language (`en`, `am` or `om`). Test with
+      **Print receipt** on an order page.
 - [ ] **Branch receiving accounts** — Telebirr numbers / CBE accounts / M-Pesa
       and account names. Verify.ET matches transfers against these.
 - [ ] **Delivery zones** — zone names, delivery fee, minimum order per branch.

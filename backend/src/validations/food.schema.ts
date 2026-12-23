@@ -6,9 +6,11 @@ import { mongoId } from './auth.schema';
 export const createFoodSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200),
   nameAm: z.string().max(200).optional(),
+  nameOm: z.string().max(200).optional(),
   categoryId: mongoId,
   description: z.string().max(1000).optional(),
   descriptionAm: z.string().max(1000).optional(),
+  descriptionOm: z.string().max(1000).optional(),
   price: z.number().min(0, 'Price must be non-negative'),
   imageUrls: z.array(z.string().url()).optional().default([]),
   sortOrder: z.number().int().min(0).optional(),

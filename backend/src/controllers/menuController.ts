@@ -49,7 +49,7 @@ const latestDate = (values: unknown[]): string => {
 export const getPublicBranches = async (_req: Request, res: Response) => {
   try {
     const branches = await Branch.find({ isActive: true })
-      .select('name nameAm slug address phone bannerUrl settings.logoUrl settings.bannerUrl isOpen isAcceptingOrders deliveryEnabled updatedAt')
+      .select('name nameAm nameOm slug address phone bannerUrl settings.logoUrl settings.bannerUrl isOpen isAcceptingOrders deliveryEnabled updatedAt')
       .sort({ createdAt: 1 })
       .lean();
 
@@ -59,6 +59,7 @@ export const getPublicBranches = async (_req: Request, res: Response) => {
         id: branch._id,
         name: branch.name,
         nameAm: branch.nameAm,
+        nameOm: branch.nameOm,
         slug: branch.slug,
         address: branch.address,
         phone: branch.phone,
@@ -122,6 +123,7 @@ export const getCompleteMenu = async (req: Request, res: Response) => {
       branchId: category.branchId,
       name: category.name,
       nameAm: category.nameAm,
+      nameOm: category.nameOm,
       displayOrder: category.displayOrder,
       isActive: category.isActive,
       foods: foods.filter(
@@ -181,7 +183,7 @@ export const resolvePublicTable = async (req: Request, res: Response) => {
     }
 
     const branch = await Branch.findOne({ slug, isActive: true })
-      .select('_id name nameAm slug')
+      .select('_id name nameAm nameOm slug')
       .lean();
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
@@ -207,6 +209,7 @@ export const resolvePublicTable = async (req: Request, res: Response) => {
         branchSlug: branch.slug,
         branchName: branch.name,
         branchNameAm: branch.nameAm,
+        branchNameOm: branch.nameOm,
         tableId: table._id,
         tableNumber: table.tableNumber,
         label: table.label,

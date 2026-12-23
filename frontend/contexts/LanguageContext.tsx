@@ -14,7 +14,8 @@ import {
   getServerI18nSnapshot,
   subscribeI18n,
   ensureDictLoaded,
-  toggleLocale,
+  setLanguage as setI18nLanguage,
+  translate,
   type Locale,
   type I18nSnapshot,
 } from "@/lib/i18n";
@@ -23,8 +24,8 @@ type Language = Locale;
 
 interface LanguageContextType {
   language: Language;
-  toggleLanguage: () => void;
-  t: (enText: string, amText?: string) => string;
+  setLanguage: (locale: Language) => void;
+  t: (enText: string, amText?: string, omText?: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(
@@ -44,26 +45,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language;
   }, [language]);
 
-  // Load the Amharic dictionary on mount when it's the active locale.
+  // Load the active dictionary on mount / language change.
   useEffect(() => {
-    if (language === "am") void ensureDictLoaded("am");
+    void ensureDictLoaded(language);
   }, [language]);
 
-  const toggleLanguage = useCallback(() => {
-    toggleLocale();
+  const setLanguage = useCallback((locale: Language) => {
+    setI18nLanguage(locale);
   }, []);
 
   const t = useCallback(
-    (enText: string, amText?: string) => {
-      if (language === "en") return enText;
-      if (amText) return amText;
-      return dict[enText] ?? enText;
-    },
+    (enText: string, amText?: string, omText?: string) =>
+      translate(enText, amText, omText, language, dict),
     [language, dict],
   );
 
   return (
-    <LanguageContext.Provider value={{ language, toggleLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t }}>
       {children}
     </LanguageContext.Provider>
   );

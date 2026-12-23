@@ -50,13 +50,21 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
       <div className="flex items-center gap-2 px-3 py-2 bg-surface-container border border-outline-variant rounded-xl text-xs font-semibold text-on-surface">
         <Building2 className="w-4 h-4 text-on-surface-faint" />
         <span className="truncate">
-          {selectedBranch?.name || t("Branch")}
+          {selectedBranch
+            ? t(
+                selectedBranch.name,
+                selectedBranch.nameAm,
+                selectedBranch.nameOm,
+              )
+            : t("Branch")}
         </span>
       </div>
     );
   }
 
-  const currentLabel = selectedBranch?.name || t("All Branches");
+  const currentLabel = selectedBranch
+    ? t(selectedBranch.name, selectedBranch.nameAm, selectedBranch.nameOm)
+    : t("All Branches");
 
   return (
     <div ref={containerRef} className="relative">
@@ -162,7 +170,7 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center gap-1.5">
                         <span className="block text-sm font-bold text-on-surface truncate">
-                          {branch.name}
+                          {t(branch.name, branch.nameAm, branch.nameOm)}
                         </span>
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusColor}`}

@@ -68,7 +68,7 @@ export default function CategoryPills({
         } ${language === "am" ? "font-amharic" : ""}`}
       >
         <LayoutGrid className="w-4 h-4" />
-        <span>{t("All Items", "ሁሉንም")}</span>
+        <span>{t("All Items", "ሁሉንም", "Meeshaalee Hunda")}</span>
       </motion.button>
 
       {categories.map((category) => {
@@ -90,7 +90,7 @@ export default function CategoryPills({
             <IconComponent
               className={`w-4 h-4 ${isActive ? "text-on-primary" : "text-primary"}`}
             />
-            <span>{t(category.name, category.nameAm)}</span>
+            <span>{t(category.name, category.nameAm, category.nameOm)}</span>
           </motion.button>
         );
       })}

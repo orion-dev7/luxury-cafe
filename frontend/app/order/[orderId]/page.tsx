@@ -10,6 +10,7 @@ import {
   Clock,
   MapPin,
   Phone,
+  Printer,
   RefreshCw,
   Store,
   Truck,
@@ -21,23 +22,14 @@ import { publicApi } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import type {
   OrderStatus,
-  PaymentStatus,
   PublicOrder,
 } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import PaymentInstructions from "@/components/customer/PaymentInstructions";
 import VerificationForm from "@/components/customer/VerificationForm";
-
-const PAYMENT_LABELS: Record<PaymentStatus, string> = {
-  UNPAID: "Unpaid",
-  SUBMITTED: "Submitted",
-  VERIFYING: "Verifying",
-  NEEDS_REVIEW: "Needs review",
-  PAID: "Paid",
-  FAILED: "Failed",
-  REFUNDED: "Refunded",
-};
+import PrintableReceipt from "@/components/customer/PrintableReceipt";
+import { PAYMENT_STATUS_LABELS } from "@/lib/labels";
 
 const PAYMENT_STYLES: Record<string, string> = {
   UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/60",
@@ -64,13 +56,20 @@ const DELIVERY_STEPS: OrderStatus[] = [
   "COMPLETED",
 ];
 
-const STEP_LABELS: Record<string, string> = {
-  PAID: "Paid",
-  PREPARING: "Preparing",
-  READY: "Ready",
-  OUT_FOR_DELIVERY: "Out for Delivery",
-  COMPLETED: "Completed",
+const STEP_LABELS: Record<string, readonly [string, string, string]> = {
+  PAID: ["Paid", "ተከፍሏል", "Kaffalameera"],
+  PREPARING: ["Preparing", "በዝግጅት ላይ", "Qophaa'aa Jira"],
+  READY: ["Ready", "ዝግጁ", "Qophaa'eera"],
+  OUT_FOR_DELIVERY: ["Out for Delivery", "በማድረስ ላይ", "Gara Keessanii Deemaa Jira"],
+  COMPLETED: ["Completed", "ተጠናቅቋል", "Xumurameera"],
 };
+
+function labelOf(
+  map: Record<string, readonly [string, string, string]>,
+  key: string,
+): readonly [string, string, string] {
+  return map[key] ?? [key, key, key];
+}
 
 function StepIcon({ status }: { status: OrderStatus }) {
   switch (status) {
@@ -269,14 +268,24 @@ export default function OrderTrackingPage({
           <ArrowLeft className="w-4 h-4" />
           {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
         </Link>
-        <button
-          type="button"
-          onClick={() => setRefreshTick((v) => v + 1)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface rounded-full border border-outline-variant/50 px-3 py-1.5"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          {t("Refresh", "አድስ")}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface rounded-full border border-outline-variant/50 px-3 py-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            {t("Print receipt", "ደረሰኝ አትም", "Nagahee Maxxansi")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRefreshTick((v) => v + 1)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface rounded-full border border-outline-variant/50 px-3 py-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            {t("Refresh", "አድስ", "Haaromsi")}
+          </button>
+        </div>
       </div>
 
       {/* Order header */}
@@ -305,7 +314,10 @@ export default function OrderTrackingPage({
               }`}
             >
               {t(
-                PAYMENT_LABELS[order.paymentStatus] ?? order.paymentStatus,
+                ...labelOf(
+                  PAYMENT_STATUS_LABELS,
+                  order.paymentStatus,
+                ),
               )}
             </span>
           </div>
@@ -316,7 +328,13 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5 space-y-1.5">
             <p className="font-bold text-on-surface flex items-center gap-1.5">
               <Store className="w-3.5 h-3.5 text-primary" />
-              {order.branch?.name || t("Branch", "ቅርንጫፍ")}
+              {order.branch?.name
+                ? t(
+                    order.branch.name,
+                    order.branch.nameAm,
+                    order.branch.nameOm,
+                  )
+                : t("Branch", "ቅርንጫፍ", "Damee")}
             </p>
             {order.branch?.address && (
               <p className="text-on-surface-muted flex items-start gap-1.5">
@@ -551,18 +569,7 @@ export default function OrderTrackingPage({
                           isPassed ? "text-primary" : "text-outline"
                         }`}
                       >
-                        {t(
-                          STEP_LABELS[step],
-                          step === "PAID"
-                            ? "ተከፍሏል"
-                            : step === "PREPARING"
-                              ? "በዝግጅት ላይ"
-                              : step === "READY"
-                                ? "ዝግጁ"
-                                : step === "OUT_FOR_DELIVERY"
-                                  ? "በማድረስ ላይ"
-                                  : "ተጠናቅቋል",
-                        )}
+                        {t(...labelOf(STEP_LABELS, step))}
                       </span>
                     </div>
                   </Fragment>
@@ -587,7 +594,15 @@ export default function OrderTrackingPage({
           <PaymentInstructions
             orderNumber={order.orderNumber}
             amount={order.total}
-            branchName={order.branch?.name}
+            branchName={
+              order.branch?.name
+                ? t(
+                    order.branch.name,
+                    order.branch.nameAm,
+                    order.branch.nameOm,
+                  )
+                : undefined
+            }
             accounts={order.branch?.paymentAccounts ?? []}
             onPaid={() => setShowVerification(true)}
           />
@@ -632,14 +647,15 @@ export default function OrderTrackingPage({
           {order.items.map((item) => (
             <div key={item.id} className="flex justify-between gap-3">
               <span className="text-on-surface-muted">
-                {item.quantity} × {item.name}
+                <span className="tabular-nums">{item.quantity}</span> ×{" "}
+                {t(item.name, item.nameAm, item.nameOm)}
                 {item.notes ? (
                   <span className="block text-[10px] text-on-surface-faint mt-0.5">
                     {item.notes}
                   </span>
                 ) : null}
               </span>
-              <span className="font-bold text-on-surface shrink-0">
+              <span className="font-bold tabular-nums text-on-surface shrink-0">
                 {formatCurrency(item.subtotal)}
               </span>
             </div>
@@ -658,23 +674,23 @@ export default function OrderTrackingPage({
         <div className="pt-3 border-t border-outline-variant/60 space-y-1.5">
           <div className="flex justify-between text-outline">
             <span>{t("Subtotal", "ድምር")}</span>
-            <span className="font-semibold">{formatCurrency(order.subtotal)}</span>
+            <span className="font-semibold tabular-nums">{formatCurrency(order.subtotal)}</span>
           </div>
           <div className="flex justify-between text-outline">
             <span>{t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)")}</span>
-            <span className="font-semibold">{formatCurrency(order.vat)}</span>
+            <span className="font-semibold tabular-nums">{formatCurrency(order.vat)}</span>
           </div>
           {order.deliveryFee > 0 && (
             <div className="flex justify-between text-outline">
               <span>{t("Delivery fee", "የማድረሻ ክፍያ")}</span>
               <span className="font-semibold">
-                {formatCurrency(order.deliveryFee)}
+                <span className="tabular-nums">{formatCurrency(order.deliveryFee)}</span>
               </span>
             </div>
           )}
           <div className="flex justify-between text-sm font-black text-on-surface pt-2 border-t border-outline-variant/40">
             <span>{t("Total", "ጠቅላላ")}</span>
-            <span className="text-primary">{formatCurrency(order.total)}</span>
+            <span className="text-primary tabular-nums">{formatCurrency(order.total)}</span>
           </div>
         </div>
       </div>
@@ -683,8 +699,10 @@ export default function OrderTrackingPage({
         <RefreshCw className="w-3 h-3" />
         {lastUpdated
           ? `${t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል")} · ${t("Last updated", "መጨረሻ የታደሰው")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-          : t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል")}
+          : t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል", "Sekondii 4 hunda ofumaan haaromsa")}
       </p>
+
+      <PrintableReceipt order={order} />
     </div>
   );
 }

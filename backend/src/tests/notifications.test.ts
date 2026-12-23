@@ -29,6 +29,10 @@ import {
   getZonedParts,
 } from '../jobs/dailySummary';
 import { afromessageProvider } from '../services/notify/sms';
+import { createBranchSchema, updateBranchSchema } from '../validations/branch.schema';
+import { createCategorySchema } from '../validations/category.schema';
+import { createFoodSchema } from '../validations/food.schema';
+import { sendTestNotificationSchema } from '../validations/notification.schema';
 
 const ORDER_ID = '64b7f0c2a1b2c3d4e5f60718';
 
@@ -126,7 +130,7 @@ describe('notification channel matrix', () => {
 });
 
 describe('notification templates', () => {
-  it('renders English and Amharic SMS templates within 160 characters', () => {
+  it('renders English, Amharic and Afaan Oromoo SMS templates within 160 characters', () => {
     const longBranch = 'Luxury Café — Very Long Branch Name That Keeps Going And Going';
     const context = { orderNumber: '20260101-1234', branchName: longBranch, refundedAmount: 420 };
     for (const type of [
@@ -143,12 +147,19 @@ describe('notification templates', () => {
     ]) {
       const en = renderSmsTemplate(type, context, 'en');
       const am = renderSmsTemplate(type, context, 'am');
+      const om = renderSmsTemplate(type, context, 'om');
       expect(en.length).toBeLessThanOrEqual(SMS_MAX_LENGTH);
       expect(am.length).toBeLessThanOrEqual(SMS_MAX_LENGTH);
+      expect(om.length).toBeLessThanOrEqual(SMS_MAX_LENGTH);
       expect(en.length).toBeGreaterThan(0);
       expect(am.length).toBeGreaterThan(0);
+      expect(om.length).toBeGreaterThan(0);
     }
     expect(renderSmsTemplate('ORDER_PAID', context, 'am')).toMatch(/ሉክሸሪ/);
+    const omPaid = renderSmsTemplate('ORDER_PAID', context, 'om');
+    expect(omPaid).toContain('Kaffaltiin ajaja');
+    expect(omPaid).toContain('20260101-1234');
+    expect(renderSmsTemplate('ORDER_READY', context, 'om')).toContain('qophaa');
   });
 
   it('clamps SMS text without breaking the length limit', () => {
@@ -169,6 +180,100 @@ describe('notification templates', () => {
     expect(text).toContain('Hanna');
     expect(text).toContain('420.00 ETB');
     expect(text).toContain('Luxury Café — Bole');
+  });
+
+  it('renders Amharic and Afaan Oromoo Telegram messages', () => {
+    const payload = {
+      orderNumber: '1002',
+      customerName: 'Tolasa',
+      total: 250,
+      branchName: 'Luxury Café — Bole',
+    };
+    const am = renderTelegramMessage('ORDER_PAID', payload, 'am');
+    expect(am).toContain('ትዕዛዝ #1002');
+    expect(am).toContain('Tolasa');
+    expect(am).toContain('250.00 ETB');
+
+    const om = renderTelegramMessage('ORDER_PAID', payload, 'om');
+    expect(om).toContain('Ajajni #1002');
+    expect(om).toContain('Tolasa');
+    expect(om).toContain('250.00 ETB');
+    const omPreparing = renderTelegramMessage('ORDER_PREPARING', { orderNumber: '1002' }, 'om');
+    expect(omPreparing).toContain("qophaa'aa jira");
+    const omCancelled = renderTelegramMessage(
+      'ORDER_CANCELLED',
+      { orderNumber: '1002', refundedAmount: 120 },
+      'om'
+    );
+    expect(omCancelled).toContain('haqame');
+    expect(omCancelled).toContain('deebii 120 ETB');
+  });
+});
+
+describe('Phase 8 localization schemas', () => {
+  it('accepts Oromo names, branch TIN and receipt print profile language', () => {
+    const branch = createBranchSchema.parse({
+      name: 'Bole',
+      nameAm: 'ቦሌ',
+      nameOm: 'Boolee',
+      tin: '0001234567',
+      settings: {
+        printProfile: {
+          paperWidth: 80,
+          headerText: 'Luxury Café',
+          footerText: 'Galatoomaa!',
+          showLogo: true,
+          itemNameLanguage: 'om',
+        },
+      },
+    });
+    expect(branch.nameOm).toBe('Boolee');
+    expect(branch.tin).toBe('0001234567');
+    expect(branch.settings?.printProfile?.itemNameLanguage).toBe('om');
+
+    expect(
+      updateBranchSchema.parse({ tin: '123', settings: { printProfile: { itemNameLanguage: 'am' } } })
+        .settings?.printProfile?.itemNameLanguage
+    ).toBe('am');
+    expect(() =>
+      createBranchSchema.parse({ name: 'Bole', settings: { printProfile: { itemNameLanguage: 'fr' } } })
+    ).toThrow();
+  });
+
+  it('accepts category and food Oromo fields and rejects oversized values', () => {
+    const category = createCategorySchema.parse({ name: 'Drinks', nameAm: 'መጠጦች', nameOm: 'Dhugaatii' });
+    expect(category.nameOm).toBe('Dhugaatii');
+
+    const food = createFoodSchema.parse({
+      name: 'Coffee',
+      nameAm: 'ቡና',
+      nameOm: 'Buna',
+      categoryId: '64b7f0c2a1b2c3d4e5f60718',
+      description: 'Fresh roasted',
+      descriptionAm: 'ትኩስ የተቆላ',
+      descriptionOm: 'Buna haaraa',
+      price: 120,
+    });
+    expect(food.nameOm).toBe('Buna');
+    expect(food.descriptionOm).toBe('Buna haaraa');
+
+    expect(() => createCategorySchema.parse({ name: 'Drinks', nameOm: 'x'.repeat(101) })).toThrow();
+    expect(() =>
+      createFoodSchema.parse({ name: 'Tea', categoryId: '64b7f0c2a1b2c3d4e5f60718', price: 1, nameOm: 'x'.repeat(201) })
+    ).toThrow();
+  });
+
+  it('accepts notification test language in en/am/om only', () => {
+    const parsed = sendTestNotificationSchema.parse({
+      channel: 'SMS',
+      phone: '+251911223344',
+      language: 'om',
+    });
+    expect(parsed.language).toBe('om');
+    expect(sendTestNotificationSchema.parse({ channel: 'SSE' }).language).toBeUndefined();
+    expect(() =>
+      sendTestNotificationSchema.parse({ channel: 'SSE', language: 'fr' })
+    ).toThrow();
   });
 });
 

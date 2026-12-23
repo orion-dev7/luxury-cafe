@@ -61,6 +61,7 @@ export const createCategory = async (req: Request, res: Response) => {
       branchId: req.branchId,
       name: req.body.name,
       nameAm: req.body.nameAm,
+      nameOm: req.body.nameOm,
       displayOrder,
       isActive: req.body.isActive ?? true,
     });

@@ -24,6 +24,7 @@ import Modal from "@/components/shared/Modal";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import { USER_ROLE_LABELS, labelOf } from "@/lib/labels";
 
 interface StaffFormState {
   name: string;
@@ -68,9 +69,12 @@ export default function AdminStaffPage() {
   });
 
   const branchName = useMemo(() => {
-    const map = new Map(branches.map((b) => [b.id, b.name]));
-    return (branchId: string) => map.get(branchId) ?? "";
-  }, [branches]);
+    const map = new Map(branches.map((b) => [b.id, b]));
+    return (branchId: string) => {
+      const branch = map.get(branchId);
+      return branch ? t(branch.name, branch.nameAm, branch.nameOm) : "";
+    };
+  }, [branches, t]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminStaff"] });
@@ -189,7 +193,12 @@ export default function AdminStaffPage() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <Users className="w-4 h-4 text-on-surface-faint" />
-            {staff.length} {t(staff.length === 1 ? "staff member" : "staff members")}
+            {staff.length}{" "}
+            {t(
+              staff.length === 1 ? "staff member" : "staff members",
+              staff.length === 1 ? "የሰራተኛ አባል" : "የሰራተኞች አባላት",
+              staff.length === 1 ? "miseensa hojjettootaa" : "miseensota hojjettootaa",
+            )}
           </div>
         </div>
 
@@ -245,7 +254,7 @@ export default function AdminStaffPage() {
                         }`}
                       >
                         <Shield className="w-3 h-3" />
-                        {member.role}
+                        {t(...labelOf(USER_ROLE_LABELS, member.role))}
                       </span>
                       {!member.isActive && (
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
@@ -425,7 +434,7 @@ export default function AdminStaffPage() {
                       className="rounded border-outline-variant"
                     />
                     <Building2 className="w-3.5 h-3.5 text-on-surface-faint" />
-                    {branch.name}
+                    {t(branch.name, branch.nameAm, branch.nameOm)}
                   </label>
                 ))}
               </div>

@@ -9,6 +9,7 @@ import { Plus, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { FoodBadges } from "@/components/customer/DietaryBadge";
 import { formatCurrency } from "@/lib/format";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 
 interface FoodCardProps {
   food: Food;
@@ -25,7 +26,10 @@ export default function FoodCard({
   const { t, language } = useLanguage();
   const [imageLoaded, setImageLoaded] = useState(false);
 
-  const image = food.imageUrls?.[0] || food.thumbnailUrl || undefined;
+  const image = optimizedImageUrl(
+    food.imageUrls?.[0] || food.thumbnailUrl || undefined,
+    640,
+  );
   const soldOut = !food.isAvailable || Boolean(food.isSoldOut);
 
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -56,10 +60,11 @@ export default function FoodCard({
                 />
                 <Image
                   src={image}
-                  alt={food.name}
+                  alt={t(food.name, food.nameAm, food.nameOm)}
+                  data-src={image}
                   fill
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  unoptimized={true}
+                  unoptimized={!shouldOptimizeImage(image)}
                   priority={priority}
                   onLoad={() => setImageLoaded(true)}
                   className={`object-cover transition-transform duration-500 group-hover:scale-105 ${
@@ -97,7 +102,7 @@ export default function FoodCard({
                   language === "am" ? "font-amharic" : ""
                 }`}
               >
-                {t(food.name, food.nameAm)}
+                {t(food.name, food.nameAm, food.nameOm)}
               </h3>
             </div>
 
@@ -106,7 +111,11 @@ export default function FoodCard({
                 language === "am" ? "font-amharic" : ""
               }`}
             >
-              {t(food.description || "", food.descriptionAm)}
+              {t(
+                food.description || "",
+                food.descriptionAm,
+                food.descriptionOm,
+              )}
             </p>
 
             <FoodBadges food={food} />
@@ -114,7 +123,7 @@ export default function FoodCard({
         </div>
 
         <div className="px-5 pb-5 pt-2 flex items-center justify-between border-t border-outline-variant/40 mt-auto">
-          <span className="font-black text-xl text-on-surface">
+          <span className="font-black text-xl text-on-surface tabular-nums">
             {formatCurrency(food.price)}
           </span>
 

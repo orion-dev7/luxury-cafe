@@ -292,7 +292,7 @@ export const getTableQrSheet = async (req: Request, res: Response) => {
     }
 
     const branch = await Branch.findById(req.branchId)
-      .select('name nameAm slug')
+      .select('name nameAm nameOm slug')
       .lean();
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });

@@ -1,27 +1,65 @@
-export type Locale = "en" | "am";
+export type Locale = "en" | "am" | "om";
 export type LocaleDict = Record<string, string>;
 
+export const LOCALES: Locale[] = ["en", "am", "om"];
+export const LOCALE_LABELS: Record<Locale, string> = {
+  en: "English",
+  am: "አማርኛ",
+  om: "Afaan Oromoo",
+};
+
 const STORAGE_KEY = "dms_lang";
-const FALLBACK_LOCALE: Locale = "en";
 
 let currentLanguage: Locale | null = null;
 let currentDict: LocaleDict = {};
 let listeners: Array<() => void> = [];
 let snapshotVersion = 0;
 
+/** Resolve a BCP-47 language tag / stored value to one of our locales. */
+export function resolveLocale(raw: string | null | undefined): Locale | null {
+  if (!raw) return null;
+  const value = raw.trim().toLowerCase();
+  if (!value) return null;
+  if (value === "en" || value.startsWith("en-")) return "en";
+  if (value === "am" || value.startsWith("am-")) return "am";
+  if (
+    value === "om" ||
+    value === "or" ||
+    value.startsWith("om-") ||
+    value.startsWith("or-")
+  ) {
+    return "om";
+  }
+  return null;
+}
+
 /* ─── Detection ───
- * Returns the stored preference, else the browser locale. Used during the
- * initial (client) snapshot; SSR always renders "en" to avoid hydration
- * mismatch — the client reconciles afterwards, exactly like before. */
-function detectLanguage(): Locale {
+ * Stored preference first, then the browser locale. SSR always renders "en"
+ * to avoid hydration mismatch — the client reconciles afterwards. */
+export function detectLanguage(
+  stored?: string | null,
+  navigatorLanguage?: string | null,
+): Locale {
   if (currentLanguage) return currentLanguage;
   let detected: Locale = "en";
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "am" || stored === "en") {
-      detected = stored;
-    } else if (navigator.language?.toLowerCase().startsWith("am")) {
-      detected = "am";
+    const storedValue =
+      stored !== undefined
+        ? stored
+        : typeof localStorage !== "undefined"
+          ? localStorage.getItem(STORAGE_KEY)
+          : null;
+    const storedLocale = resolveLocale(storedValue);
+    if (storedLocale) {
+      detected = storedLocale;
+    } else {
+      const nav =
+        navigatorLanguage !== undefined
+          ? navigatorLanguage
+          : typeof navigator !== "undefined"
+            ? navigator.language
+            : null;
+      detected = resolveLocale(nav) ?? "en";
     }
   } catch {
     detected = "en";
@@ -31,26 +69,40 @@ function detectLanguage(): Locale {
 }
 
 /* ─── Dictionary loading ───
- * Locale files live in public/locales/{en,am}.json and are fetched lazily.
- * Fallback chain: requested locale -> en -> empty (keys render untranslated). */
+ * Locale files live in public/locales/{en,am,om}.json and are fetched lazily.
+ * Non-English dictionaries are merged over English so any missing key falls
+ * back to readable English instead of the raw key. */
 const dictCache = new Map<Locale, LocaleDict>();
 
-async function loadDict(locale: Locale): Promise<LocaleDict> {
-  if (dictCache.has(locale)) return dictCache.get(locale)!;
-  const attempts: Locale[] =
-    locale === "am" ? ["am", FALLBACK_LOCALE] : [FALLBACK_LOCALE];
-  for (const attempt of attempts) {
-    try {
-      const response = await fetch(`/locales/${attempt}.json`);
-      if (!response.ok) continue;
-      const payload = (await response.json()) as LocaleDict;
-      dictCache.set(locale, payload);
-      return payload;
-    } catch {
-      continue;
-    }
+function mergedDictionary(locale: Locale, dict: LocaleDict): LocaleDict {
+  if (locale === "en") return dict;
+  return { ...(dictCache.get("en") ?? {}), ...dict };
+}
+
+async function fetchDictionary(locale: Locale): Promise<LocaleDict | null> {
+  try {
+    const response = await fetch(`/locales/${locale}.json`);
+    if (!response.ok) return null;
+    return (await response.json()) as LocaleDict;
+  } catch {
+    return null;
   }
-  return {};
+}
+
+async function loadDict(locale: Locale): Promise<LocaleDict> {
+  if (dictCache.has(locale) && locale === "en") {
+    return mergedDictionary(locale, dictCache.get(locale)!);
+  }
+  if (locale !== "en" && !dictCache.has("en")) {
+    const en = await fetchDictionary("en");
+    if (en) dictCache.set("en", en);
+  }
+  if (!dictCache.has(locale) || locale === "en") {
+    const payload = await fetchDictionary(locale);
+    if (payload) dictCache.set(locale, payload);
+  }
+  const own = dictCache.get(locale) ?? {};
+  return mergedDictionary(locale, own);
 }
 
 /* ─── External store ─── */
@@ -107,46 +159,71 @@ function persist(locale: Locale) {
 export function setLanguage(locale: Locale) {
   currentLanguage = locale;
   persist(locale);
+  const cached = dictCache.get(locale);
+  currentDict = cached ? mergedDictionary(locale, cached) : {};
   notify();
   void ensureDictLoaded(locale);
 }
 
 export function toggleLocale(): Locale {
-  const next: Locale = detectLanguage() === "en" ? "am" : "en";
+  const current = detectLanguage();
+  const next: Locale =
+    current === "en" ? "am" : current === "am" ? "om" : "en";
   setLanguage(next);
   return next;
 }
 
 export async function ensureDictLoaded(locale: Locale) {
-  if (locale === "en" && dictCache.has("en")) return;
+  if (locale === "en" && dictCache.has("en")) {
+    currentDict = dictCache.get("en")!;
+    notify();
+    return;
+  }
   const dict = await loadDict(locale);
-  dictCache.set(locale, dict);
-  currentDict = locale === "am" ? amDictFor(dict, dictCache.get("en")) : dict;
-  notify();
+  dictCache.set(locale, dictCache.get(locale) ?? {});
+  if (detectLanguage() === locale) {
+    currentDict = dict;
+    notify();
+  }
 }
 
-/* For "am" we render against the Amharic dict; missing keys fall back to the
- * English catalogue (which maps key -> English), so untranslated strings still
- * display readable English rather than the raw key. */
-function amDictFor(am: LocaleDict, en?: LocaleDict): LocaleDict {
-  return { ...(en ?? {}), ...am };
-}
-
-export function translate(key: string, explicitAm?: string): string {
-  const language = detectLanguage();
+export function translate(
+  key: string,
+  explicitAm?: string,
+  explicitOm?: string,
+  language: Locale = detectLanguage(),
+  dict: LocaleDict = currentDict,
+): string {
   if (language === "en") return key;
-  if (explicitAm) return explicitAm;
-  return currentDict[key] ?? key;
+  if (language === "am") return explicitAm || dict[key] || key;
+  return explicitOm || dict[key] || key;
 }
 
-export function getIntlLocale(): string {
-  // Reads the external-store snapshot so SSR/hydration render "en" and only
-  // flip to the Amharic locale after the store reconciles on the client —
-  // this keeps date/currency markup identical between server and client.
-  return currentSnapshot.language === "am" ? "am-ET" : "en";
+export function getIntlLocale(language?: Locale): string {
+  const active = language ?? detectLanguage();
+  if (active === "am") return "am-ET";
+  if (active === "om") return "om-ET";
+  return "en";
 }
 
 /* Exposed for tests / imperative use. */
 export function getDictionary(locale?: Locale): LocaleDict {
   return locale ? dictCache.get(locale) ?? {} : currentDict;
+}
+
+/** Seed the cache (tests / SSR hydration). */
+export function primeDictionary(locale: Locale, dict: LocaleDict) {
+  dictCache.set(locale, dict);
+  if (locale === detectLanguage()) {
+    currentDict = mergedDictionary(locale, dict);
+  }
+}
+
+export function resetI18nForTests() {
+  currentLanguage = null;
+  currentDict = {};
+  dictCache.clear();
+  listeners = [];
+  snapshotVersion = 0;
+  currentSnapshot = { language: "en", dict: {}, version: 0 };
 }

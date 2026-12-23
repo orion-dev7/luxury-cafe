@@ -27,15 +27,18 @@ import Modal from "@/components/shared/Modal";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import type { LocalizedLabel } from "@/lib/labels";
 
 const MAX_IMAGES = 5;
 
 interface FoodFormState {
   name: string;
   nameAm: string;
+  nameOm: string;
   categoryId: string;
   description: string;
   descriptionAm: string;
+  descriptionOm: string;
   price: string;
   isAvailable: boolean;
   isSoldOut: boolean;
@@ -53,9 +56,11 @@ interface FoodFormState {
 const EMPTY_FORM: FoodFormState = {
   name: "",
   nameAm: "",
+  nameOm: "",
   categoryId: "",
   description: "",
   descriptionAm: "",
+  descriptionOm: "",
   price: "",
   isAvailable: true,
   isSoldOut: false,
@@ -70,18 +75,24 @@ const EMPTY_FORM: FoodFormState = {
   isGlutenFree: false,
 };
 
-const FLAGS: Array<{ key: keyof FoodFormState; label: string }> = [
-  { key: "isAvailable", label: "Available" },
-  { key: "isSoldOut", label: "Sold out" },
-  { key: "isPopular", label: "Popular" },
-  { key: "isChefRecommended", label: "Chef recommended" },
-  { key: "isNewItem", label: "New item" },
-  { key: "isVegetarian", label: "Vegetarian" },
-  { key: "isVegan", label: "Vegan" },
-  { key: "isHalal", label: "Halal" },
-  { key: "isSpicy", label: "Spicy" },
-  { key: "containsNuts", label: "Contains nuts" },
-  { key: "isGlutenFree", label: "Gluten free" },
+const FLAGS: Array<{ key: keyof FoodFormState; label: LocalizedLabel }> = [
+  { key: "isAvailable", label: ["Available", "ይገኛል", "Argama"] },
+  { key: "isSoldOut", label: ["Sold out", "አልቀረም", "Lallaafameera"] },
+  { key: "isPopular", label: ["Popular", "ተወዳጅ", "Jaallatamaa"] },
+  {
+    key: "isChefRecommended",
+    label: ["Chef recommended", "በሼፍ የተመከረ", "Obbaan Gorfame"],
+  },
+  { key: "isNewItem", label: ["New item", "አዲስ እቃ", "Meeshaa Haaraa"] },
+  { key: "isVegetarian", label: ["Vegetarian", "ጾም ተስማሚ", "Midhaan Nyaatu"] },
+  { key: "isVegan", label: ["Vegan", "ሙሉ የእፅዋት", "Vegaan"] },
+  { key: "isHalal", label: ["Halal", "ሀላል", "Halaal"] },
+  { key: "isSpicy", label: ["Spicy", "ቅመም ያለው", "Qara Aaraa"] },
+  {
+    key: "containsNuts",
+    label: ["Contains nuts", "ዜንጠል ይዟል", "Gosa Midhaan Qabata"],
+  },
+  { key: "isGlutenFree", label: ["Gluten free", "ግሉተን የሌለው", "Gluten Hin Qabne"] },
 ];
 
 export default function AdminFoodsPage() {
@@ -132,9 +143,12 @@ export default function AdminFoodsPage() {
   );
 
   const branchName = useMemo(() => {
-    const map = new Map(branches.map((b) => [b.id, b.name]));
-    return (branchId: string) => map.get(branchId) ?? "";
-  }, [branches]);
+    const map = new Map(branches.map((b) => [b.id, b]));
+    return (branchId: string) => {
+      const branch = map.get(branchId);
+      return branch ? t(branch.name, branch.nameAm, branch.nameOm) : "";
+    };
+  }, [branches, t]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
@@ -158,9 +172,11 @@ export default function AdminFoodsPage() {
     setForm({
       name: food.name,
       nameAm: food.nameAm ?? "",
+      nameOm: food.nameOm ?? "",
       categoryId: food.categoryId,
       description: food.description ?? "",
       descriptionAm: food.descriptionAm ?? "",
+      descriptionOm: food.descriptionOm ?? "",
       price: String(food.price ?? ""),
       isAvailable: food.isAvailable,
       isSoldOut: Boolean(food.isSoldOut),
@@ -198,9 +214,11 @@ export default function AdminFoodsPage() {
       const payload: FoodInput = {
         name: form.name.trim(),
         nameAm: form.nameAm.trim() || undefined,
+        nameOm: form.nameOm.trim() || undefined,
         categoryId: form.categoryId,
         description: form.description.trim() || undefined,
         descriptionAm: form.descriptionAm.trim() || undefined,
+        descriptionOm: form.descriptionOm.trim() || undefined,
         price,
         isAvailable: form.isAvailable,
         isSoldOut: form.isSoldOut,
@@ -351,7 +369,7 @@ export default function AdminFoodsPage() {
     if (remaining <= 0) {
       toast({
         title: t("Image limit reached"),
-        description: t(`A food item can have up to ${MAX_IMAGES} images.`),
+        description: `${t("A food item can have up to", "አንድ የምግብ እቃ ቢበዛ", "Meeshaan nyaataa hanga")} ${MAX_IMAGES} ${t("images.", "ፎቶዎች ሊኖሩት ይችላል።", "suuraa qabaachuu danda'a.")}`,
         type: "warning",
       });
       return;
@@ -433,7 +451,12 @@ export default function AdminFoodsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <UtensilsCrossed className="w-4 h-4 text-on-surface-faint" />
-            {foods.length} {t(foods.length === 1 ? "item" : "items")}
+            {foods.length}{" "}
+            {t(
+              foods.length === 1 ? "item" : "items",
+              foods.length === 1 ? "እቃ" : "እቃዎች",
+              foods.length === 1 ? "meeshaa" : "meeshaalee",
+            )}
           </div>
           {selectedBranch && !categoryFilter && foods.length > 1 && (
             <span className="text-[11px] text-on-surface-faint font-medium">
@@ -523,7 +546,7 @@ export default function AdminFoodsPage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={image}
-                          alt={food.name}
+                          alt={t(food.name, food.nameAm, food.nameOm)}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -533,7 +556,7 @@ export default function AdminFoodsPage() {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-on-surface flex flex-wrap items-center gap-2">
-                        {food.name}
+                        {t(food.name, food.nameAm, food.nameOm)}
                         {food.isSoldOut && (
                           <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700">
                             {t("Sold out")}
@@ -546,8 +569,12 @@ export default function AdminFoodsPage() {
                         )}
                       </p>
                       <p className="text-[11px] text-on-surface-muted mt-0.5 flex flex-wrap items-center gap-2">
-                        <span>{category?.name ?? t("Uncategorised")}</span>
-                        <span className="font-bold text-on-surface">
+                        <span>
+                          {category
+                            ? t(category.name, category.nameAm, category.nameOm)
+                            : t("Uncategorised")}
+                        </span>
+                        <span className="font-bold text-on-surface tabular-nums">
                           {formatCurrency(food.price)}
                         </span>
                         {!selectedBranch && branchName(food.branchId) && (
@@ -559,7 +586,11 @@ export default function AdminFoodsPage() {
                         {food.imageUrls?.length > 0 && (
                           <span className="text-on-surface-faint">
                             {food.imageUrls.length}{" "}
-                            {t(food.imageUrls.length === 1 ? "photo" : "photos")}
+                            {t(
+                              food.imageUrls.length === 1 ? "photo" : "photos",
+                              food.imageUrls.length === 1 ? "ፎቶ" : "ፎቶዎች",
+                              food.imageUrls.length === 1 ? "suuraa" : "suuraawwan",
+                            )}
                           </span>
                         )}
                       </p>
@@ -651,6 +682,17 @@ export default function AdminFoodsPage() {
               />
             </div>
             <div>
+              <label htmlFor="food-name-om" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Afaan Oromoo name")}
+              </label>
+              <input
+                id="food-name-om"
+                value={form.nameOm}
+                onChange={(e) => setForm({ ...form, nameOm: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
               <label htmlFor="food-category" className="block text-xs font-semibold text-on-surface mb-1">
                 {t("Category")} *
               </label>
@@ -664,7 +706,7 @@ export default function AdminFoodsPage() {
                 <option value="">{t("Select a category")}</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name}
+                    {t(category.name, category.nameAm, category.nameOm)}
                   </option>
                 ))}
               </select>
@@ -686,7 +728,7 @@ export default function AdminFoodsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="food-desc" className="block text-xs font-semibold text-on-surface mb-1">
                 {t("Description")}
@@ -713,6 +755,20 @@ export default function AdminFoodsPage() {
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
+            <div>
+              <label htmlFor="food-desc-om" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Afaan Oromoo description")}
+              </label>
+              <textarea
+                id="food-desc-om"
+                rows={2}
+                value={form.descriptionOm}
+                onChange={(e) =>
+                  setForm({ ...form, descriptionOm: e.target.value })
+                }
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
           </div>
 
           {/* Flags */}
@@ -730,7 +786,7 @@ export default function AdminFoodsPage() {
                   }
                   className="rounded border-outline-variant"
                 />
-                {t(flag.label)}
+                {t(...flag.label)}
               </label>
             ))}
           </div>

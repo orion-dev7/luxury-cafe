@@ -38,26 +38,25 @@ import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import {
+  DAY_NAME_LABELS,
+  type LocalizedLabel,
+} from "@/lib/labels";
 
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
-
-const PROVIDERS: Array<{ value: PaymentProvider; label: string }> = [
-  { value: "TELEBIRR", label: "Telebirr" },
-  { value: "CBE", label: "CBE" },
-  { value: "OTHER", label: "Other" },
+const PROVIDERS: Array<{ value: PaymentProvider; label: LocalizedLabel }> = [
+  { value: "TELEBIRR", label: ["Telebirr", "ቴሌብር", "Telebirr"] },
+  {
+    value: "CBE",
+    label: ["CBE", "የኢትዮጵያ ንግድ ባንክ", "Baankii Daldalaa Itoophiyaa"],
+  },
+  { value: "OTHER", label: ["Other", "ሌላ", "Kan Biroo"] },
 ];
 
 interface SettingsFormState {
   name: string;
   nameAm: string;
+  nameOm: string;
+  tin: string;
   description: string;
   address: string;
   phone: string;
@@ -69,6 +68,11 @@ interface SettingsFormState {
   isAcceptingOrders: boolean;
   primaryColor: string;
   secondaryColor: string;
+  printPaperWidth: string;
+  printHeaderText: string;
+  printFooterText: string;
+  printShowLogo: boolean;
+  printItemLanguage: "en" | "am" | "om";
   facebookUrl: string;
   instagramUrl: string;
   openingHours: OpeningHour[];
@@ -80,7 +84,7 @@ interface SettingsFormState {
 }
 
 function buildDays(hours?: OpeningHour[]): OpeningHour[] {
-  return DAY_NAMES.map((_, dayOfWeek) => {
+  return DAY_NAME_LABELS.map((_, dayOfWeek) => {
     const existing = hours?.find((h) => h.dayOfWeek === dayOfWeek);
     return {
       dayOfWeek,
@@ -319,6 +323,8 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
   return {
     name: data.name ?? "",
     nameAm: data.nameAm ?? "",
+    nameOm: data.nameOm ?? "",
+    tin: data.tin ?? "",
     description: data.description ?? "",
     address: data.address ?? "",
     phone: data.phone ?? "",
@@ -330,6 +336,11 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
     isAcceptingOrders: data.isAcceptingOrders ?? true,
     primaryColor: data.settings?.primaryColor || "#1E3A8A",
     secondaryColor: data.settings?.secondaryColor || "#3B82F6",
+    printPaperWidth: String(data.settings?.printProfile?.paperWidth ?? 80),
+    printHeaderText: data.settings?.printProfile?.headerText ?? "",
+    printFooterText: data.settings?.printProfile?.footerText ?? "",
+    printShowLogo: data.settings?.printProfile?.showLogo ?? true,
+    printItemLanguage: data.settings?.printProfile?.itemNameLanguage ?? "en",
     facebookUrl: data.facebookUrl ?? socialLink("facebook"),
     instagramUrl: data.instagramUrl ?? socialLink("instagram"),
     openingHours: buildDays(data.openingHours),
@@ -419,6 +430,8 @@ export default function AdminSettingsPage() {
       const payload: SettingsInput = {
         name: form.name.trim(),
         nameAm: form.nameAm.trim() || undefined,
+        nameOm: form.nameOm.trim() || undefined,
+        tin: form.tin.trim() || undefined,
         description: form.description.trim() || undefined,
         address: form.address.trim() || undefined,
         phone: form.phone.trim() || undefined,
@@ -433,6 +446,13 @@ export default function AdminSettingsPage() {
         settings: {
           primaryColor: form.primaryColor,
           secondaryColor: form.secondaryColor,
+          printProfile: {
+            paperWidth: Number(form.printPaperWidth) || 80,
+            headerText: form.printHeaderText.trim() || undefined,
+            footerText: form.printFooterText.trim() || undefined,
+            showLogo: form.printShowLogo,
+            itemNameLanguage: form.printItemLanguage,
+          },
         },
         openingHours: form.openingHours,
         socialLinks,
@@ -660,7 +680,7 @@ export default function AdminSettingsPage() {
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:border-primary/40 hover:bg-surface-container transition-colors"
                 >
                   <Building2 className="w-3.5 h-3.5 text-primary" />
-                  {branch.name}
+                  {t(branch.name, branch.nameAm, branch.nameOm)}
                 </button>
               ))}
             </div>
@@ -695,7 +715,14 @@ export default function AdminSettingsPage() {
             {t("Settings")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {selectedBranch?.name} ·{" "}
+            {selectedBranch
+              ? t(
+                  selectedBranch.name,
+                  selectedBranch.nameAm,
+                  selectedBranch.nameOm,
+                )
+              : ""}{" "}
+            ·{" "}
             {t("Branch profile, branding, payment accounts and delivery.")}
           </p>
         </div>
@@ -749,6 +776,28 @@ export default function AdminSettingsPage() {
               id="set-name-am"
               value={form.nameAm}
               onChange={(e) => update("nameAm", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-name-om" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Afaan Oromoo name")}
+            </label>
+            <input
+              id="set-name-om"
+              value={form.nameOm}
+              onChange={(e) => update("nameOm", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-tin" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("TIN (optional, printed on receipts)", "የቲን ቁጥር (አማራጭ፣ በደረሰኝ ላይ ይታተማል)", "Lakkoofsa TIN (filannoo, nagahee irratti maxxanfama)")}
+            </label>
+            <input
+              id="set-tin"
+              value={form.tin}
+              onChange={(e) => update("tin", e.target.value)}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
@@ -1042,6 +1091,92 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
+      {/* ─── Receipt printing ─────────────────────────────────────── */}
+      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+          <SettingsIcon className="w-4 h-4 text-on-surface-faint" />
+          <div>
+            <h2 className="text-sm font-bold text-on-surface">
+              {t("Receipt Printing", "የደረሰኝ ህትመት", "Maxxansuu Nagahee")}
+            </h2>
+            <p className="text-[11px] text-on-surface-muted mt-0.5">
+              {t(
+                "Shown on the customer's printable thermal receipt, including VAT breakdown and branch TIN.",
+                "በደንበኛው ሊታተም በሚችለው የሙቀት ደረሰኝ ላይ ይታያል፣ የቫት ዝርዝር እና የቅርንጫፍ ቲን ጨምሮ።",
+                "Nagahee thermal maamilaan maxxansuu danda'u irratti mul'ata, qoodinsa VAT fi TIN damee dabalatee.",
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="set-print-width" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Paper width", "የወረቀት ስፋት", "Bal'ina Waraqaa")}
+            </label>
+            <select
+              id="set-print-width"
+              value={form.printPaperWidth}
+              onChange={(e) => update("printPaperWidth", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="80">80 mm</option>
+              <option value="58">58 mm</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="set-print-lang" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Item name language", "የእቃ ስም ቋንቋ", "Afaan Maqaa Meeshaa")}
+            </label>
+            <select
+              id="set-print-lang"
+              value={form.printItemLanguage}
+              onChange={(e) =>
+                update(
+                  "printItemLanguage",
+                  e.target.value as "en" | "am" | "om",
+                )
+              }
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="en">English</option>
+              <option value="am">አማርኛ</option>
+              <option value="om">Afaan Oromoo</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="set-print-header" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Header text (optional)", "የራስጌ ጽሑፍ (አማራጭ)", "Barruu Mataa (filannoo)")}
+            </label>
+            <input
+              id="set-print-header"
+              value={form.printHeaderText}
+              onChange={(e) => update("printHeaderText", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-print-footer" className="block text-xs font-semibold text-on-surface mb-1">
+              {t("Footer text (optional)", "የታች ጽሑፍ (አማራጭ)", "Barruu Jalaa (filannoo)")}
+            </label>
+            <input
+              id="set-print-footer"
+              value={form.printFooterText}
+              onChange={(e) => update("printFooterText", e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={form.printShowLogo}
+              onChange={(e) => update("printShowLogo", e.target.checked)}
+              className="rounded border-outline-variant"
+            />
+            {t("Show logo above header", "ከራስጌው በላይ አርማ አሳይ", "Asitti Mataa Mallattoo Agarsiisi")}
+          </label>
+        </div>
+      </section>
+
       {/* ─── Opening hours ─────────────────────────────────────────── */}
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
@@ -1057,11 +1192,23 @@ export default function AdminSettingsPage() {
               className="grid grid-cols-1 sm:grid-cols-[140px_1fr_1fr_auto] items-center gap-2 rounded-xl border border-outline-variant/40 px-3 py-2"
             >
               <span className="text-xs font-semibold text-on-surface">
-                {t(DAY_NAMES[day.dayOfWeek] ?? String(day.dayOfWeek))}
+                {t(
+                  ...(DAY_NAME_LABELS[day.dayOfWeek] ?? [
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                  ]),
+                )}
               </span>
               <input
                 type="time"
-                aria-label={`${DAY_NAMES[day.dayOfWeek]} open time`}
+                aria-label={`${t(
+                  ...(DAY_NAME_LABELS[day.dayOfWeek] ?? [
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                  ]),
+                )} ${t("open time", "የመክፈቻ ሰዓት", "Yeroo Banuu")}`}
                 value={day.openTime ?? "09:00"}
                 disabled={day.isClosed}
                 onChange={(e) =>
@@ -1071,7 +1218,13 @@ export default function AdminSettingsPage() {
               />
               <input
                 type="time"
-                aria-label={`${DAY_NAMES[day.dayOfWeek]} close time`}
+                aria-label={`${t(
+                  ...(DAY_NAME_LABELS[day.dayOfWeek] ?? [
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                    String(day.dayOfWeek),
+                  ]),
+                )} ${t("close time", "የመዝጊያ ሰዓት", "Yeroo Cufuu")}`}
                 value={day.closeTime ?? "22:00"}
                 disabled={day.isClosed}
                 onChange={(e) =>
@@ -1168,7 +1321,7 @@ export default function AdminSettingsPage() {
                     >
                       {PROVIDERS.map((provider) => (
                         <option key={provider.value} value={provider.value}>
-                          {provider.label}
+                          {t(...provider.label)}
                         </option>
                       ))}
                     </select>

@@ -25,18 +25,13 @@ import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
 import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
+import {
+  ORDER_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  labelOf,
+} from "@/lib/labels";
 
 type ActionMode = "reject" | "refund" | "cash";
-
-const PAYMENT_LABELS: Record<PaymentStatus, string> = {
-  UNPAID: "Unpaid",
-  SUBMITTED: "Submitted",
-  VERIFYING: "Verifying",
-  NEEDS_REVIEW: "Needs review",
-  PAID: "Paid",
-  FAILED: "Failed",
-  REFUNDED: "Refunded",
-};
 
 const PAYMENT_STYLES: Record<string, string> = {
   PAID: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -48,18 +43,8 @@ const PAYMENT_STYLES: Record<string, string> = {
   UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/50",
 };
 
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  AWAITING_PAYMENT: "Awaiting Payment",
-  PAID: "Paid",
-  PREPARING: "Preparing",
-  READY: "Ready",
-  OUT_FOR_DELIVERY: "Out for Delivery",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-};
-
 function PaymentBadge({ status }: { status: PaymentStatus }) {
+  const { t } = useLanguage();
   return (
     <span
       className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
@@ -67,7 +52,7 @@ function PaymentBadge({ status }: { status: PaymentStatus }) {
         "bg-surface-container text-on-surface-muted border-outline-variant/50"
       }`}
     >
-      {PAYMENT_LABELS[status] ?? status}
+      {t(...labelOf(PAYMENT_STATUS_LABELS, status))}
     </span>
   );
 }
@@ -353,7 +338,7 @@ export default function AdminPaymentsPage() {
           </span>
           <PaymentBadge status={order.paymentStatus} />
           <span className="text-[10px] font-semibold text-on-surface-muted">
-            {t(ORDER_STATUS_LABELS[order.status] ?? order.status)}
+            {t(...labelOf(ORDER_STATUS_LABELS, order.status))}
           </span>
         </div>
         <p className="text-[11px] text-on-surface-muted mt-1 truncate">
@@ -374,7 +359,7 @@ export default function AdminPaymentsPage() {
       </div>
 
       <div className="text-right shrink-0">
-        <p className="text-sm font-black text-on-surface">
+        <p className="text-sm font-black text-on-surface tabular-nums">
           {formatCurrency(order.total)}
         </p>
         {order.paymentReference && (
@@ -609,7 +594,7 @@ export default function AdminPaymentsPage() {
               <PaymentBadge status={selectedOrder.paymentStatus} />
               <span className="text-[11px] font-semibold text-on-surface-muted">
                 {t("Order status")}:{" "}
-                {t(ORDER_STATUS_LABELS[selectedOrder.status] ?? selectedOrder.status)}
+                {t(...labelOf(ORDER_STATUS_LABELS, selectedOrder.status))}
               </span>
             </div>
 
@@ -633,7 +618,7 @@ export default function AdminPaymentsPage() {
               <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 space-y-1">
                 <p className="text-on-surface-muted">
                   {t("Total")}:{" "}
-                  <span className="font-black text-on-surface text-sm">
+                  <span className="font-black text-on-surface text-sm tabular-nums">
                     {formatCurrency(selectedOrder.total)}
                   </span>
                 </p>
@@ -661,7 +646,7 @@ export default function AdminPaymentsPage() {
                 {selectedOrder.paidAmount !== undefined && (
                   <p className="text-on-surface-muted">
                     {t("Verified paid amount")}:{" "}
-                    <span className="font-semibold text-on-surface">
+                    <span className="font-semibold text-on-surface tabular-nums">
                       {formatCurrency(selectedOrder.paidAmount)}
                     </span>
                   </p>
@@ -670,7 +655,7 @@ export default function AdminPaymentsPage() {
                   <>
                     <p className="text-on-surface-muted">
                       {t("Refunded")}:{" "}
-                      <span className="font-semibold text-on-surface">
+                      <span className="font-semibold text-on-surface tabular-nums">
                         {formatCurrency(selectedOrder.refundedAmount)}
                         {selectedOrder.refundMethod
                           ? ` · ${selectedOrder.refundMethod}`
@@ -720,7 +705,7 @@ export default function AdminPaymentsPage() {
                     <span className="font-semibold text-on-surface">
                       {item.quantity} × {item.name}
                     </span>
-                    <span className="font-bold text-on-surface shrink-0">
+                    <span className="font-bold text-on-surface shrink-0 tabular-nums">
                       {formatCurrency(item.subtotal)}
                     </span>
                   </div>
@@ -974,7 +959,7 @@ export default function AdminPaymentsPage() {
                       }`}
                     />
                     <p className="mt-1 text-[10px] text-on-surface-faint">
-                      {t("Order total")}: {formatCurrency(selectedOrder.total)}
+                      {t("Order total")}: <span className="tabular-nums">{formatCurrency(selectedOrder.total)}</span>
                       {cashAmount.trim() &&
                         !Number.isNaN(cashAmountNumber) &&
                         cashAmountNumber + 0.005 < selectedOrder.total && (

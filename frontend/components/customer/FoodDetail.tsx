@@ -23,6 +23,7 @@ import {
 import { Food } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatCurrency } from "@/lib/format";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 import { useCart } from "@/contexts/CartContext";
 import FoodCard from "@/components/customer/FoodCard";
 import { FoodBadges } from "@/components/customer/DietaryBadge";
@@ -47,6 +48,9 @@ export default function FoodDetail({
     : food.thumbnailUrl
       ? [food.thumbnailUrl]
       : [];
+  const heroImage = images[currentImageIndex]
+    ? optimizedImageUrl(images[currentImageIndex], 1280)
+    : "";
   const nextImage = () =>
     setCurrentImageIndex((prev) => (prev + 1) % images.length);
   const prevImage = () =>
@@ -60,8 +64,8 @@ export default function FoodDetail({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: food.name,
-          text: food.description,
+          title: t(food.name, food.nameAm, food.nameOm),
+          text: t(food.description || "", food.descriptionAm, food.descriptionOm),
           url: window.location.href,
         });
       } catch {
@@ -90,12 +94,15 @@ export default function FoodDetail({
         <div className="flex items-center gap-2.5 pointer-events-auto">
           <button
             onClick={handleShare}
+            aria-label={t("Share", "አጋራ", "Qoodi")}
             className="p-3.5 rounded-full bg-surface/80 hover:bg-surface text-on-surface backdrop-blur-xl shadow-md border border-outline-variant/30 transition-transform active:scale-95 cursor-pointer"
           >
             <Share2 className="w-5 h-5" />
           </button>
           <button
             onClick={() => setIsLiked(!isLiked)}
+            aria-label={t("Favorite", "ተወዳጅ", "Jaallatamaa")}
+            aria-pressed={isLiked}
             className="p-3.5 rounded-full bg-surface/80 hover:bg-surface text-on-surface backdrop-blur-xl shadow-md border border-outline-variant/30 transition-transform active:scale-95 cursor-pointer"
           >
             <Heart
@@ -112,11 +119,11 @@ export default function FoodDetail({
         {images.length > 0 ? (
           <>
             <Image
-              src={images[currentImageIndex]}
-              alt={food.name}
+              src={heroImage}
+              alt={t(food.name, food.nameAm, food.nameOm)}
               fill
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 100vw, 100vw"
-              unoptimized={true}
+              sizes="100vw"
+              unoptimized={!shouldOptimizeImage(heroImage)}
               className="object-cover"
               priority
             />
@@ -151,7 +158,14 @@ export default function FoodDetail({
                         : "border-transparent opacity-60"
                     }`}
                   >
-                    <Image src={img} alt="" fill sizes="10vw" unoptimized={true} className="object-cover" />
+                    <Image
+                      src={optimizedImageUrl(img, 160)}
+                      alt=""
+                      fill
+                      sizes="80px"
+                      unoptimized={!shouldOptimizeImage(img)}
+                      className="object-cover"
+                    />
                   </button>
                 ))}
               </div>
@@ -177,7 +191,9 @@ export default function FoodDetail({
                   : "bg-danger/10 text-danger border-danger/20"
               }`}
             >
-              {!soldOut ? t("In Stock", "አለ") : t("Sold Out", "አልቋል")}
+              {!soldOut
+                ? t("In Stock", "አለ", "Jira")
+                : t("Sold Out", "አልቋል", "Gabaabaa")}
             </span>
           </div>
 
@@ -188,20 +204,23 @@ export default function FoodDetail({
                   language === "am" ? "font-amharic" : ""
                 }`}
               >
-                {t(food.name, food.nameAm)}
+                {t(food.name, food.nameAm, food.nameOm)}
               </h1>
               {food.nameAm && language !== "am" && (
                 <p className="text-base font-amharic text-outline mt-1">
                   {food.nameAm}
                 </p>
               )}
+              {food.nameOm && language === "en" && (
+                <p className="text-sm text-outline mt-1">{food.nameOm}</p>
+              )}
             </div>
 
             <div className="self-start md:self-auto flex items-baseline gap-1 bg-primary/10 border border-primary/20 px-6 py-3 rounded-2xl">
               <span className="text-sm font-bold text-primary mr-1">
-                {t("Price", "ዋጋ")}:
+                {t("Price", "ዋጋ", "Gatii")}:
               </span>
-              <span className="text-3xl sm:text-4xl font-black text-primary">
+              <span className="text-3xl sm:text-4xl font-black tabular-nums text-primary">
                 {formatCurrency(food.price)}
               </span>
             </div>
@@ -215,24 +234,24 @@ export default function FoodDetail({
             tiles.push({
               Icon: Flame,
               bg: "bg-danger/10 border-danger/20 text-danger",
-              title: t("Spice Level", "ቃሪያ"),
-              value: t("Spicy", "ቅመም"),
+              title: t("Spice Level", "ቃሪያ", "Sadarkaa Qaraa'aa"),
+              value: t("Spicy", "ቅመም", "Qaraa'a"),
             });
           }
           if (food.isVegan) {
             tiles.push({
               Icon: Leaf,
               bg: "bg-success/10 border-success/20 text-success",
-              title: "Diet",
-              value: "Vegan",
+              title: t("Diet", "አመጋገብ", "Nyaata"),
+              value: t("Vegan", "ቪጋን", "Vegaanii"),
             });
           }
           if (food.isGlutenFree) {
             tiles.push({
               Icon: ShieldAlert,
               bg: "bg-warning/10 border-warning/20 text-warning",
-              title: "Allergens",
-              value: "Gluten Free",
+              title: t("Allergens", "አለርጂዎች", "Allerjii"),
+              value: t("Gluten Free", "ግሉተን የለውም", "Glutan Hin Qabne"),
             });
           }
 
@@ -252,8 +271,8 @@ export default function FoodDetail({
                     <XCircle className="w-3.5 h-3.5" />
                   )}
                   {!soldOut
-                    ? t("Ready to order", "አሁን ማዘዝ ይቻላል")
-                    : t("Out of stock", "አልተገኘም")}
+                    ? t("Ready to order", "አሁን ማዘዝ ይቻላል", "Ajajaaf Qophaa'e")
+                    : t("Out of stock", "አልተገኘም", "Hin Argamu")}
                 </span>
               </div>
             );
@@ -264,12 +283,12 @@ export default function FoodDetail({
               <div className="p-5 rounded-2xl bg-surface-container-low border border-outline-variant/30 flex flex-col items-center text-center">
                 <Utensils className="w-6 h-6 text-primary mb-1.5" />
                 <span className="text-[10px] uppercase font-bold text-outline">
-                  {t("Availability", "ሁኔታ")}
+                  {t("Availability", "ሁኔታ", "Argamuu")}
                 </span>
                 <span className="text-sm font-bold text-on-surface mt-0.5">
                   {!soldOut
-                    ? t("Ready to order", "አሁን ማዘዝ ይቻላል")
-                    : t("Out of stock", "አልተገኘም")}
+                    ? t("Ready to order", "አሁን ማዘዝ ይቻላል", "Ajajaaf Qophaa'e")
+                    : t("Out of stock", "አልተገኘም", "Hin Argamu")}
                 </span>
               </div>
 
@@ -292,14 +311,14 @@ export default function FoodDetail({
         {/* Description Section */}
         <div className="space-y-3">
           <h2 className="text-xl font-bold text-on-surface">
-            {t("Description", "መግለጫ")}
+            {t("Description", "መግለጫ", "Ibsa")}
           </h2>
           <p
             className={`text-base text-on-surface-muted leading-relaxed ${
               language === "am" ? "font-amharic" : ""
             }`}
           >
-            {t(food.description || "", food.descriptionAm)}
+            {t(food.description || "", food.descriptionAm, food.descriptionOm)}
           </p>
         </div>
 
@@ -307,7 +326,7 @@ export default function FoodDetail({
         {suggestions.length > 0 && (
           <div className="space-y-6 pt-6 border-t border-outline-variant/30">
             <h2 className="text-2xl font-bold text-on-surface">
-              {t("You Might Also Like", "ተዛማጅ ምግቦች")}
+              {t("You Might Also Like", "ተዛማጅ ምግቦች", "Nyaatota Walfakkaatan")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {suggestions.slice(0, 3).map((item) => (
@@ -333,10 +352,10 @@ export default function FoodDetail({
                 </span>
               </div>
               <span className="font-bold text-sm">
-                {t("View Cart", "ትዕዛዝ ተመልከት")}
+                {t("View Cart", "ትዕዛዝ ተመልከት", "Gaarii Ilaali")}
               </span>
             </div>
-            <span className="font-extrabold text-base">
+            <span className="font-extrabold text-base tabular-nums">
               {formatCurrency(totalAmount)}
             </span>
           </Link>
@@ -351,7 +370,7 @@ export default function FoodDetail({
             <button
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               className="w-10 h-10 rounded-full bg-surface hover:bg-surface-container flex items-center justify-center font-bold text-on-surface transition-colors active:scale-90 cursor-pointer"
-              aria-label="Decrease quantity"
+              aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -361,7 +380,7 @@ export default function FoodDetail({
             <button
               onClick={() => setQuantity((q) => q + 1)}
               className="w-10 h-10 rounded-full bg-surface hover:bg-surface-container flex items-center justify-center font-bold text-on-surface transition-colors active:scale-90 cursor-pointer"
-              aria-label="Increase quantity"
+              aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -375,9 +394,9 @@ export default function FoodDetail({
           >
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5" />
-              <span>{t("Add to Order", "ወደ ትዕዛዝ ጨምር")}</span>
+              <span>{t("Add to Order", "ወደ ትዕዛዝ ጨምር", "Gara Ajajaatti Dabali")}</span>
             </div>
-            <span className="font-extrabold">
+            <span className="font-extrabold tabular-nums">
               {formatCurrency(food.price * quantity)}
             </span>
           </button>

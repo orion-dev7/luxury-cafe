@@ -86,11 +86,18 @@ const sendTelegramToChats = async (
   chatIds: string[],
   event: any
 ): Promise<DeliverySendOutcome> => {
-  const text = renderTelegramMessage(event.type, {
-    ...(event.payload || {}),
-    title: event.title,
-    message: event.message,
-  });
+  const payloadLanguage = event.payload?.language;
+  const language =
+    payloadLanguage === 'am' ? 'am' : payloadLanguage === 'om' ? 'om' : 'en';
+  const text = renderTelegramMessage(
+    event.type,
+    {
+      ...(event.payload || {}),
+      title: event.title,
+      message: event.message,
+    },
+    language
+  );
   const replyMarkup = telegramKeyboardFor(event);
   const messageIds: string[] = [];
   const errors: string[] = [];
@@ -188,7 +195,8 @@ const deliverSms = async (event: any): Promise<DeliverySendOutcome> => {
   }
   const { normalizePhone } = await import('../verify/references.js');
   const to = normalizePhone(rawPhone) || String(rawPhone);
-  const language = event.payload?.language === 'am' ? 'am' : 'en';
+  const rawLanguage = event.payload?.language;
+  const language = rawLanguage === 'am' ? 'am' : rawLanguage === 'om' ? 'om' : 'en';
   const message = renderSmsTemplate(event.type, event.payload || {}, language);
   const result = await provider.send({ to, message });
   if (result.ok) {

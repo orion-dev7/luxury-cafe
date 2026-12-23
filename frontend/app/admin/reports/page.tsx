@@ -23,6 +23,11 @@ import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import {
+  ORDER_TYPE_LABELS,
+  PAYMENT_METHOD_LABELS,
+  labelOf,
+} from "@/lib/labels";
 
 function toIsoDate(date: Date): string {
   const year = date.getFullYear();
@@ -37,27 +42,6 @@ function defaultRange(): { from: string; to: string } {
   weekAgo.setDate(today.getDate() - 6);
   return { from: toIsoDate(weekAgo), to: toIsoDate(today) };
 }
-
-const TYPE_LABELS: Record<string, string> = {
-  DINE_IN: "Dine-in",
-  PICKUP: "Pickup",
-  DELIVERY: "Delivery",
-};
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  TELEBIRR: "Telebirr",
-  CBE: "CBE",
-  MPESA: "M-Pesa",
-  CASH: "Cash",
-  CBEBIRR: "CBE Birr",
-  BOA: "Bank of Abyssinia",
-  DASHEN: "Dashen Bank",
-  AWASH: "Awash Bank",
-  SIINQEE: "Siinqee Bank",
-  KAAFIEBIRR: "Kaafi Birr",
-  COOPAYEBIRR: "Coopay Birr",
-  UNKNOWN: "Unknown",
-};
 
 export default function AdminReportsPage() {
   const { selectedBranch } = useBranch();
@@ -285,7 +269,7 @@ export default function AdminReportsPage() {
                     {card.icon}
                   </span>
                 </div>
-                <p className="text-2xl font-black text-on-surface mt-3 tracking-tight">
+                <p className="text-2xl font-black text-on-surface mt-3 tracking-tight tabular-nums">
                   {card.value}
                 </p>
                 <p className="text-[11px] text-on-surface-faint font-medium mt-1">
@@ -322,8 +306,13 @@ export default function AdminReportsPage() {
                         <span className="font-semibold text-on-surface">
                           {day.date}
                         </span>
-                        <span className="text-on-surface-muted">
-                          {day.orders} {t(day.orders === 1 ? "order" : "orders")}{" "}
+                        <span className="text-on-surface-muted tabular-nums">
+                          {day.orders}{" "}
+                          {t(
+                            day.orders === 1 ? "order" : "orders",
+                            day.orders === 1 ? "ትዕዛዝ" : "ትዕዛዞች",
+                            day.orders === 1 ? "ajaja" : "ajajawwan",
+                          )}{" "}
                           ·{" "}
                           <span className="font-bold text-on-surface">
                             {formatCurrency(day.revenue)}
@@ -382,12 +371,12 @@ export default function AdminReportsPage() {
                     {data.byType.map((row) => (
                       <tr key={row.type}>
                         <td className="px-5 py-2.5 font-semibold text-on-surface">
-                          {t(TYPE_LABELS[row.type] ?? row.type)}
+                          {t(...labelOf(ORDER_TYPE_LABELS, row.type))}
                         </td>
-                        <td className="px-5 py-2.5 text-right text-on-surface-muted">
+                        <td className="px-5 py-2.5 text-right text-on-surface-muted tabular-nums">
                           {row.orders}
                         </td>
-                        <td className="px-5 py-2.5 text-right font-bold text-on-surface">
+                        <td className="px-5 py-2.5 text-right font-bold text-on-surface tabular-nums">
                           {formatCurrency(row.revenue)}
                         </td>
                       </tr>
@@ -436,12 +425,12 @@ export default function AdminReportsPage() {
                   {data.byPaymentMethod.map((row) => (
                     <tr key={row.method}>
                       <td className="px-5 py-2.5 font-semibold text-on-surface">
-                        {t(PAYMENT_METHOD_LABELS[row.method] ?? row.method)}
+                        {t(...labelOf(PAYMENT_METHOD_LABELS, row.method))}
                       </td>
-                      <td className="px-5 py-2.5 text-right text-on-surface-muted">
+                      <td className="px-5 py-2.5 text-right text-on-surface-muted tabular-nums">
                         {row.orders}
                       </td>
-                      <td className="px-5 py-2.5 text-right font-bold text-on-surface">
+                      <td className="px-5 py-2.5 text-right font-bold text-on-surface tabular-nums">
                         {formatCurrency(row.revenue)}
                       </td>
                     </tr>
@@ -487,10 +476,11 @@ export default function AdminReportsPage() {
                         {item.name}
                       </span>
                       <span className="block text-[11px] text-on-surface-faint">
-                        {item.quantity} {t("sold")}
+                        <span className="tabular-nums">{item.quantity}</span>{" "}
+                        {t("sold")}
                       </span>
                     </span>
-                    <span className="font-bold text-on-surface shrink-0">
+                    <span className="font-bold text-on-surface shrink-0 tabular-nums">
                       {formatCurrency(item.revenue)}
                     </span>
                   </div>

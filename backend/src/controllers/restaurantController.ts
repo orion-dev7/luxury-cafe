@@ -51,6 +51,8 @@ export const updateSettings = async (req: Request, res: Response) => {
     const updatableFields = [
       'name',
       'nameAm',
+      'nameOm',
+      'tin',
       'description',
       'phone',
       'email',

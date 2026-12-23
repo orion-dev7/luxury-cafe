@@ -411,6 +411,7 @@ export const createPublicOrder = async (req: Request, res: Response) => {
         foodId: item.foodId,
         name: item.name,
         nameAm: item.nameAm,
+        nameOm: item.nameOm,
         unitPrice: item.unitPrice,
         quantity: item.quantity,
         subtotal: item.subtotal,

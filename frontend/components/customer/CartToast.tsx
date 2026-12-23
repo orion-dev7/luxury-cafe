@@ -35,10 +35,12 @@ export function CartToast() {
                 <p className="font-semibold text-sm leading-tight">
                   {lastAddedItem.foodName}
                 </p>
-                <p className="text-xs text-on-surface-muted mt-0.5">
+                <p className="text-xs text-on-surface-muted mt-0.5 tabular-nums">
+                  {lastAddedItem.quantity}{" "}
                   {t(
-                    `Added ${lastAddedItem.quantity} to your selections`,
-                    `${lastAddedItem.quantity} ወደ ምርጫዎችዎ ተጨምሯል`,
+                    "added to your selections",
+                    "ወደ ምርጫዎችዎ ተጨምሯል",
+                    "gara filannoo keessaniitti dabalame",
                   )}
                 </p>
               </div>

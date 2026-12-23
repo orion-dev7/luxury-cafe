@@ -5,6 +5,7 @@ export interface IOrderItem extends Document {
   foodId: mongoose.Types.ObjectId;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -27,6 +28,7 @@ const orderItemSchema: Schema = new Schema(
     },
     name: { type: String, required: true },
     nameAm: { type: String },
+    nameOm: { type: String },
     unitPrice: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
     subtotal: { type: Number, required: true, min: 0 },

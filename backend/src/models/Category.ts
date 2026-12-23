@@ -4,6 +4,7 @@ export interface ICategory extends Document {
   branchId: mongoose.Types.ObjectId;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   displayOrder: number;
   isActive: boolean;
   createdAt: Date;
@@ -23,6 +24,10 @@ const CategorySchema: Schema = new Schema(
       trim: true,
     },
     nameAm: {
+      type: String,
+      trim: true,
+    },
+    nameOm: {
       type: String,
       trim: true,
     },

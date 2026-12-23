@@ -49,6 +49,7 @@ export interface PricingFood {
   branchId?: unknown;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   price: number;
   isAvailable?: boolean;
   isSoldOut?: boolean;
@@ -64,6 +65,7 @@ export interface PricedItem {
   foodId: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -153,6 +155,7 @@ export function priceOrder(input: {
       foodId: idOf(food._id ?? food.id),
       name: food.name,
       nameAm: food.nameAm,
+      nameOm: food.nameOm,
       unitPrice,
       quantity,
       subtotal: roundMoney(unitPrice * quantity),

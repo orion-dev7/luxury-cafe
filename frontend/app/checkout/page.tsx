@@ -27,6 +27,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { publicApi, type CreateOrderInput } from "@/lib/api/public";
 import type { OrderType } from "@/types";
 import { formatCurrency } from "@/lib/format";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 
 function generateRequestId(): string {
@@ -563,9 +564,21 @@ export default function CheckoutPage() {
                         <p className="text-[11px] text-on-surface-muted flex items-start gap-1.5">
                           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                           {t(
-                            `Delivery fee ${formatCurrency(selectedZone.fee)}. Minimum items subtotal ${formatCurrency(selectedZone.minOrder || 0)}.`,
-                            `የማድረሻ ክፍያ ${formatCurrency(selectedZone.fee)}። ዝቅተኛ የእቃ ድምር ${formatCurrency(selectedZone.minOrder || 0)}።`,
-                          )}
+                            "Delivery fee",
+                            "የማድረሻ ክፍያ",
+                            "Kaffaltii Geessuu",
+                          )}{" "}
+                          <span className="font-semibold tabular-nums">
+                            {formatCurrency(selectedZone.fee)}
+                          </span>{" "}
+                          · {t(
+                            "Minimum items subtotal",
+                            "ዝቅተኛ የእቃ ድምር",
+                            "Ida'ama meeshaalee gadi aanaa",
+                          )}{" "}
+                          <span className="font-semibold tabular-nums">
+                            {formatCurrency(selectedZone.minOrder || 0)}
+                          </span>
                         </p>
                       )}
 
@@ -699,20 +712,21 @@ export default function CheckoutPage() {
             {/* Cart items */}
             <section className="bg-surface-container-low border border-outline-variant rounded-3xl divide-y divide-outline-variant">
               {cart.map((item) => {
-                const image =
+                const rawImage =
                   item.food.imageUrls?.[0] ||
                   item.food.thumbnailUrl ||
                   undefined;
+                const image = optimizedImageUrl(rawImage, 128);
                 return (
                   <div key={item.food.id} className="p-4 space-y-2.5">
                     <div className="flex items-center gap-3">
                       {image ? (
                         <Image
                           src={image}
-                          alt={item.food.name}
+                          alt={t(item.food.name, item.food.nameAm, item.food.nameOm)}
                           width={56}
                           height={56}
-                          unoptimized
+                          unoptimized={!shouldOptimizeImage(image)}
                           className="w-14 h-14 rounded-2xl object-cover shrink-0"
                         />
                       ) : (
@@ -723,17 +737,19 @@ export default function CheckoutPage() {
 
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold truncate">
-                          {item.food.name}
+                          {t(item.food.name, item.food.nameAm, item.food.nameOm)}
                         </p>
                         <p className="text-[11px] text-outline mt-0.5">
-                          {formatCurrency(item.food.price)} × {item.quantity}
+                          <span className="tabular-nums">
+                            {formatCurrency(item.food.price)} × {item.quantity}
+                          </span>
                         </p>
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          aria-label="Decrease quantity"
+                          aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
                           onClick={() => updateQuantity(item.food.id, -1)}
                           className="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors"
                         >
@@ -746,7 +762,7 @@ export default function CheckoutPage() {
 
                         <button
                           type="button"
-                          aria-label="Increase quantity"
+                          aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
                           onClick={() => updateQuantity(item.food.id, 1)}
                           className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
                         >
@@ -755,13 +771,13 @@ export default function CheckoutPage() {
                       </div>
 
                       <div className="flex flex-col items-end gap-1.5">
-                        <span className="text-sm font-extrabold text-primary">
+                        <span className="text-sm font-extrabold tabular-nums text-primary">
                           {formatCurrency(item.food.price * item.quantity)}
                         </span>
 
                         <button
                           type="button"
-                          aria-label="Remove item"
+                          aria-label={t("Remove item", "እቃውን አስወግድ", "Meeshaa Balleessi")}
                           onClick={() => removeFromCart(item.food.id)}
                           className="text-outline hover:text-red-500 transition-colors"
                         >
@@ -817,7 +833,11 @@ export default function CheckoutPage() {
                   <div className="flex items-center justify-between text-on-surface-muted">
                     <span>
                       {t("Subtotal", "ድምር")} · {totalItems}{" "}
-                      {t(totalItems === 1 ? "item" : "items", "እቃዎች")}
+                      {t(
+                        totalItems === 1 ? "item" : "items",
+                        totalItems === 1 ? "እቃ" : "እቃዎች",
+                        totalItems === 1 ? "meeshaa" : "meeshaalee",
+                      )}
                     </span>
                     <span className="font-semibold text-on-surface">
                       {formatCurrency(quote.subtotal)}

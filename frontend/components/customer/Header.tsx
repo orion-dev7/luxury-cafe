@@ -5,7 +5,9 @@ import Image from "next/image";
 import { RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCart } from "@/contexts/CartContext";
-import { Clock, Globe, UtensilsCrossed, QrCode } from "lucide-react";
+import { Clock, UtensilsCrossed, QrCode } from "lucide-react";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 
 const emptySubscribe = () => () => {};
 
@@ -17,7 +19,7 @@ export default function CustomerHeader({
 }: {
   settings: RestaurantSettings;
 }) {
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { tableNumber } = useCart();
   const isMounted = useSyncExternalStore(
     emptySubscribe,
@@ -43,6 +45,13 @@ export default function CustomerHeader({
     settings?.settings?.bannerUrl ||
     (settings as unknown as { bannerUrl?: string })?.bannerUrl ||
     DEFAULT_BANNER;
+  const bannerSrc = optimizedImageUrl(bannerImage, 1280);
+  const logoSrc = optimizedImageUrl(logoUrl, 160);
+  const localizedName = t(
+    settings?.name || "Luxury Café",
+    settings?.nameAm,
+    settings?.nameOm,
+  );
 
   // Parallax: image translateY = scrollY * 0.18, content fades/collapses as you scroll.
   // Capped at 18px so the scaled image (≥28px overflow) always covers the top edge — no top-band gap.
@@ -62,10 +71,10 @@ export default function CustomerHeader({
         <MotionBanner parallaxOffset={parallaxOffset}>
           <Image
             src={bannerImage}
-            alt={settings?.name || "Restaurant Banner"}
+            alt={localizedName}
             fill
             sizes="100vw"
-            unoptimized={true}
+            unoptimized={!shouldOptimizeImage(bannerSrc)}
             className="object-cover filter brightness-[0.7] scale-105"
             priority
           />
@@ -77,19 +86,15 @@ export default function CustomerHeader({
           className="absolute top-4 left-4 right-4 z-20 max-w-7xl mx-auto flex items-center justify-between"
           style={{ opacity: contentOpacity }}
         >
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-white/15 hover:bg-white/25 backdrop-blur-xl text-white transition-all border border-white/20 cursor-pointer shadow-md active:scale-95"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{language === "en" ? "አማርኛ" : "English"}</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <LanguageSwitcher variant="glass" />
 
             {isMounted && tableNumber && (
               <span className="flex items-center gap-1.5 text-xs px-3.5 py-1.5 rounded-full font-extrabold bg-primary/20 text-white backdrop-blur-xl border border-primary/30 shadow-md">
                 <QrCode className="w-3.5 h-3.5" />
-                <span>Table #{tableNumber}</span>
+                <span>
+                  {t("Table", "ጠረጴዛ", "Minii")} #{tableNumber}
+                </span>
               </span>
             )}
 
@@ -100,7 +105,9 @@ export default function CustomerHeader({
                   : "bg-danger/25 text-danger border-danger/40"
               }`}
             >
-              {settings?.isOpen ? t("OpenNow") : t("Closed")}
+              {settings?.isOpen
+                ? t("Open Now", "አሁን ክፍት", "Amma Banameera")
+                : t("Closed", "ተዘግቷል", "Cufameera")}
             </span>
           </div>
         </div>
@@ -114,11 +121,11 @@ export default function CustomerHeader({
               <div className="relative w-20 h-20 sm:w-26 sm:h-26 rounded-3xl overflow-hidden border-2 border-white/30 shadow-2xl flex-none bg-surface-container ring-4 ring-black/20">
                 {logoUrl ? (
                   <Image
-                    src={logoUrl}
-                    alt={settings?.name || "Restaurant Logo"}
+                    src={logoSrc}
+                    alt={localizedName}
                     fill
                     sizes="(max-width: 768px) 5rem, 6.5rem"
-                    unoptimized={true}
+                    unoptimized={!shouldOptimizeImage(logoSrc)}
                     className="object-cover"
                   />
                 ) : (
@@ -129,14 +136,14 @@ export default function CustomerHeader({
               </div>
               <div className="space-y-1 pb-0.5">
                 <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest bg-primary/30 backdrop-blur-md px-2.5 py-0.5 rounded-md border border-primary/40 inline-block text-white">
-                  {t("FineDining&Delicacies")}
+                  {t("Fine Dining & Delicacies", "ጥሩ ምግብ እና ጣዕም", "Nyaata Biyyaa & Mi'aawaa")}
                 </span>
                 <h1
                   className={`font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-tight drop-shadow-lg leading-tight ${
                     language === "am" ? "font-amharic" : ""
                   }`}
                 >
-                  {t(settings?.name, settings?.nameAm)}
+                  {localizedName}
                 </h1>
                 {operatingHours && (
                   <div className="flex items-center gap-2 text-xs sm:text-sm text-white/90 font-medium pt-0.5 drop-shadow-sm">

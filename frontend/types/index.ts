@@ -59,7 +59,7 @@ export interface PrintProfile {
   headerText?: string;
   footerText?: string;
   showLogo?: boolean;
-  itemNameLanguage?: "en" | "am";
+  itemNameLanguage?: "en" | "am" | "om";
 }
 
 export interface BranchSettings {
@@ -74,6 +74,8 @@ export interface RestaurantSettings {
   id?: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
+  tin?: string;
   slug?: string;
   description?: string;
   operatingHours?: string;
@@ -101,6 +103,8 @@ export interface Branch {
   id: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
+  tin?: string;
   slug: string;
   description?: string;
   address?: string;
@@ -129,6 +133,7 @@ export interface PublicBranch {
   id: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   slug: string;
   address?: string;
   phone?: string;
@@ -146,6 +151,7 @@ export interface Category {
   branchId: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   displayOrder: number;
   isActive: boolean;
   foods?: Food[];
@@ -159,8 +165,10 @@ export interface Food {
   categoryId: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   description?: string;
   descriptionAm?: string;
+  descriptionOm?: string;
   price: number;
   imageUrls: string[];
   sortOrder?: number;
@@ -195,6 +203,7 @@ export interface ResolvedTable {
   branchSlug: string;
   branchName: string;
   branchNameAm?: string;
+  branchNameOm?: string;
   tableId: string;
   tableNumber: number;
   label?: string;
@@ -243,6 +252,7 @@ export interface AdminOrderItem {
   foodId?: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -339,6 +349,7 @@ export interface PublicOrderItem {
   id: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -349,9 +360,13 @@ export interface PublicOrderBranch {
   id: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   slug?: string;
   phone?: string;
   address?: string;
+  tin?: string;
+  taxRate?: number;
+  printProfile?: PrintProfile | null;
   paymentAccounts: Array<{
     provider: PaymentProvider;
     accountName: string;
@@ -383,7 +398,9 @@ export interface PublicOrder {
   deliveryAddress?: DeliveryAddress;
   deliveryZoneName?: string;
   subtotal: number;
+  net?: number;
   vat: number;
+  taxRate?: number;
   deliveryFee: number;
   total: number;
   notes?: string;
@@ -592,6 +609,7 @@ export interface DashboardBranch {
   id: string;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   isOpen: boolean;
   isAcceptingOrders: boolean;
   deliveryEnabled: boolean;

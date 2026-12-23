@@ -41,10 +41,10 @@ export default function CartBar({ className = "", children }: CartBarProps) {
             </AnimatePresence>
           </div>
           <span className="font-bold text-sm">
-            {t("View Cart", "ትዕዛዝ ተመልከት")}
+            {t("View Cart", "ትዕዛዝ ተመልከት", "Gaarii Ilaali")}
           </span>
         </div>
-        <span className="font-extrabold text-base">
+        <span className="font-extrabold text-base tabular-nums">
           {formatCurrency(totalAmount)}
         </span>
       </Link>

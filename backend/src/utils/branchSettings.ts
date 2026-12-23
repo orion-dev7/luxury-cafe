@@ -12,6 +12,8 @@ export const toRestaurantSettings = (branch: IBranch | any) => {
     id: branch._id,
     name: branch.name,
     nameAm: branch.nameAm,
+    nameOm: branch.nameOm,
+    tin: branch.tin || '',
     slug: branch.slug,
     description: branch.description,
     address: branch.address,

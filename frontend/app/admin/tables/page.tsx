@@ -83,9 +83,12 @@ export default function AdminTablesPage() {
   });
 
   const branchName = useMemo(() => {
-    const map = new Map(branches.map((b) => [b.id, b.name]));
-    return (branchId: string) => map.get(branchId) ?? "";
-  }, [branches]);
+    const map = new Map(branches.map((b) => [b.id, b]));
+    return (branchId: string) => {
+      const branch = map.get(branchId);
+      return branch ? t(branch.name, branch.nameAm, branch.nameOm) : "";
+    };
+  }, [branches, t]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminTables"] });
@@ -317,7 +320,12 @@ export default function AdminTablesPage() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <LayoutGrid className="w-4 h-4 text-on-surface-faint" />
-            {tables.length} {t(tables.length === 1 ? "table" : "tables")}
+            {tables.length}{" "}
+            {t(
+              tables.length === 1 ? "table" : "tables",
+              tables.length === 1 ? "ጠረጴዛ" : "ጠረጴዛዎች",
+              tables.length === 1 ? "minja" : "miniiwwan",
+            )}
           </div>
         </div>
 

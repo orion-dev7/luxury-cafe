@@ -322,7 +322,8 @@ export const sendTestNotification = async (req: Request, res: Response) => {
       data: {
         branchName: branch?.name,
         customerPhone: phone,
-        language: body.language === 'am' ? 'am' : 'en',
+        language:
+          body.language === 'am' ? 'am' : body.language === 'om' ? 'om' : 'en',
         test: true,
         channels,
         channelLabels: channels.map(channelLabel),

@@ -202,6 +202,7 @@ export const copyMenu = async (req: Request, res: Response) => {
         branchId: target._id,
         name: sourceCategory.name,
         nameAm: sourceCategory.nameAm,
+        nameOm: sourceCategory.nameOm,
         displayOrder: sourceCategory.displayOrder,
         isActive: sourceCategory.isActive,
       });
@@ -216,8 +217,10 @@ export const copyMenu = async (req: Request, res: Response) => {
         categoryId: categoryIdMap.get(String(food.categoryId)),
         name: food.name,
         nameAm: food.nameAm,
+        nameOm: food.nameOm,
         description: food.description,
         descriptionAm: food.descriptionAm,
+        descriptionOm: food.descriptionOm,
         price: food.price,
         imageUrls: food.imageUrls || [],
         sortOrder: food.sortOrder ?? 0,

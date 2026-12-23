@@ -17,6 +17,8 @@ const socialLinkSchema = z.object({
 export const updateSettingsSchema = z.object({
   name: z.string().max(200).optional(),
   nameAm: z.string().max(200).optional(),
+  nameOm: z.string().max(200).optional(),
+  tin: z.string().max(50).optional(),
   description: z.string().max(1000).optional(),
   websiteUrl: z.string().url().optional(),
   address: z.string().max(500).optional(),
@@ -33,6 +35,15 @@ export const updateSettingsSchema = z.object({
       primaryColor: z.string().optional(),
       secondaryColor: z.string().optional(),
       bannerUrl: z.string().url().optional(),
+      printProfile: z
+        .object({
+          paperWidth: z.number().int().optional(),
+          headerText: z.string().max(200).optional(),
+          footerText: z.string().max(300).optional(),
+          showLogo: z.boolean().optional(),
+          itemNameLanguage: z.enum(['en', 'am', 'om']).optional(),
+        })
+        .optional(),
     })
     .optional(),
   openingHours: z.array(openingHourSchema).optional(),

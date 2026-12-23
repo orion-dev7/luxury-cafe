@@ -38,6 +38,13 @@ import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
 import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
+import {
+  ORDER_STATUS_LABELS,
+  ORDER_TYPE_LABELS,
+  PAYMENT_STATUS_LABELS,
+  labelOf,
+  type LocalizedLabel,
+} from "@/lib/labels";
 
 const PAGE_SIZE = 20;
 
@@ -45,58 +52,78 @@ type ViewMode = "board" | "list";
 
 interface BoardColumn {
   key: string;
-  label: string;
+  label: LocalizedLabel;
   statuses: OrderStatus[];
-  emptyLabel: string;
+  emptyLabel: LocalizedLabel;
 }
 
 const BOARD_COLUMNS: BoardColumn[] = [
   {
     key: "new",
-    label: "New",
+    label: ["New", "አዲስ", "Haaraa"],
     statuses: ["PAID"],
-    emptyLabel: "No new paid orders",
+    emptyLabel: [
+      "No new paid orders",
+      "አዲስ የተከፈለ ትዕዛዝ የለም",
+      "Ajajni kaffalame haaraan hin jiru",
+    ],
   },
   {
     key: "preparing",
-    label: "Preparing",
+    label: ["Preparing", "በዝግጅት ላይ", "Qophaa'aa Jira"],
     statuses: ["PREPARING"],
-    emptyLabel: "Nothing is being prepared",
+    emptyLabel: [
+      "Nothing is being prepared",
+      "በዝግጅት ላይ ያለ ነገር የለም",
+      "Wanti qophaa'aa jiru hin jiru",
+    ],
   },
   {
     key: "ready",
-    label: "Ready",
+    label: ["Ready", "ዝግጁ", "Qophaa'eera"],
     statuses: ["READY", "OUT_FOR_DELIVERY"],
-    emptyLabel: "No orders ready yet",
+    emptyLabel: [
+      "No orders ready yet",
+      "እስካሁን ዝግጁ ትዕዛዝ የለም",
+      "Ammaaf ajajni qophaa'e hin jiru",
+    ],
   },
   {
     key: "done",
-    label: "Done",
+    label: ["Done", "ተጠናቅቋል", "Xumurameera"],
     statuses: ["COMPLETED"],
-    emptyLabel: "Completed orders will appear here",
+    emptyLabel: [
+      "Completed orders will appear here",
+      "የተጠናቀቁ ትዕዛዞች እዚህ ይታያሉ",
+      "Ajajawwan xumuraman asitti mul'atu",
+    ],
   },
 ];
 
-const STATUS_TABS: Array<{ value: OrderStatus | "ALL"; label: string }> = [
-  { value: "ALL", label: "All" },
-  { value: "PAID", label: "Paid" },
-  { value: "PREPARING", label: "Preparing" },
-  { value: "READY", label: "Ready" },
-  { value: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
-  { value: "COMPLETED", label: "Completed" },
-  { value: "CANCELLED", label: "Cancelled" },
+const STATUS_TABS: Array<{ value: OrderStatus | "ALL"; label: LocalizedLabel }> = [
+  { value: "ALL", label: ["All", "ሁሉም", "Hunda"] },
+  {
+    value: "PAID",
+    label: ["Paid", "ተከፍሏል", "Kaffalameera"],
+  },
+  {
+    value: "PREPARING",
+    label: ["Preparing", "በዝግጅት ላይ", "Qophaa'aa Jira"],
+  },
+  { value: "READY", label: ["Ready", "ዝግጁ", "Qophaa'eera"] },
+  {
+    value: "OUT_FOR_DELIVERY",
+    label: ["Out for Delivery", "በማድረስ ላይ", "Gara Keessanii Deemaa Jira"],
+  },
+  {
+    value: "COMPLETED",
+    label: ["Completed", "ተጠናቅቋል", "Xumurameera"],
+  },
+  {
+    value: "CANCELLED",
+    label: ["Cancelled", "ተሰርዟል", "Haqameera"],
+  },
 ];
-
-const STATUS_LABELS: Record<string, string> = {
-  AWAITING_PAYMENT: "Awaiting Payment",
-  PAID: "Paid",
-  PREPARING: "Preparing",
-  READY: "Ready",
-  OUT_FOR_DELIVERY: "Out for Delivery",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-};
 
 const STATUS_STYLES: Record<string, string> = {
   PAID: "bg-sky-50 text-sky-700 border-sky-200",
@@ -105,16 +132,6 @@ const STATUS_STYLES: Record<string, string> = {
   OUT_FOR_DELIVERY: "bg-indigo-50 text-indigo-700 border-indigo-200",
   COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-200",
   CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
-};
-
-const PAYMENT_LABELS: Record<PaymentStatus, string> = {
-  UNPAID: "Unpaid",
-  SUBMITTED: "Submitted",
-  VERIFYING: "Verifying",
-  NEEDS_REVIEW: "Needs review",
-  PAID: "Paid",
-  FAILED: "Failed",
-  REFUNDED: "Refunded",
 };
 
 const PAYMENT_STATUS_OPTIONS: PaymentStatus[] = [
@@ -137,30 +154,58 @@ const PAYMENT_STYLES: Record<string, string> = {
   UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/50",
 };
 
-const TYPE_LABELS: Record<OrderType, string> = {
-  DINE_IN: "Dine-in",
-  PICKUP: "Pickup",
-  DELIVERY: "Delivery",
-};
-
 interface TransitionAction {
   status: OrderStatus;
-  label: string;
+  label: LocalizedLabel;
   primary?: boolean;
 }
 
 function nextActions(order: AdminOrder): TransitionAction[] {
   switch (order.status) {
     case "PAID":
-      return [{ status: "PREPARING", label: "Start Preparing", primary: true }];
+      return [
+        {
+          status: "PREPARING",
+          label: ["Start Preparing", "ማዘጋጀት ጀምር", "Qopheessuu Jalqabi"],
+          primary: true,
+        },
+      ];
     case "PREPARING":
-      return [{ status: "READY", label: "Mark Ready", primary: true }];
+      return [
+        {
+          status: "READY",
+          label: ["Mark Ready", "ዝግጁ ብለህ ምልክት አድርግ", "Qophaa'e Jedhii Mallattoo Godhi"],
+          primary: true,
+        },
+      ];
     case "READY":
       return order.orderType === "DELIVERY"
-        ? [{ status: "OUT_FOR_DELIVERY", label: "Out for Delivery", primary: true }]
-        : [{ status: "COMPLETED", label: "Mark Completed", primary: true }];
+        ? [
+            {
+              status: "OUT_FOR_DELIVERY",
+              label: [
+                "Out for Delivery",
+                "በማድረስ ላይ",
+                "Gara Keessanii Deemaa Jira",
+              ],
+              primary: true,
+            },
+          ]
+        : [
+            {
+              status: "COMPLETED",
+              label: ["Mark Completed", "ተጠናቅቋል ብለህ ምልክት አድርግ", "Xumurame Jedhii Mallattoo Godhi"],
+              primary: true,
+            },
+          ];
     case "OUT_FOR_DELIVERY":
-      return [{ status: "COMPLETED", label: "Mark Delivered", primary: true }];
+      return [
+        {
+          status: "COMPLETED",
+          label: ["Mark Delivered", "ተደርሷል ብለህ ምልክት አድርግ", "Ga'e Jedhii Mallattoo Godhi"],
+          primary: true,
+        },
+      ];
     default:
       return [];
   }
@@ -307,9 +352,13 @@ export default function AdminOrdersPage() {
   const shownTotal = viewMode === "list" ? total : boardOrders.length;
 
   const branchName = useMemo(() => {
-    const map = new Map(branches.map((b) => [b.id, b.name]));
-    return (branchId: string) => map.get(branchId) ?? "";
-  }, [branches]);
+    const map = new Map(branches.map((b) => [b.id, b]));
+    return (branchId: string) => {
+      const branch = map.get(branchId);
+      if (!branch) return "";
+      return t(branch.name, branch.nameAm, branch.nameOm);
+    };
+  }, [branches, t]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
@@ -332,7 +381,7 @@ export default function AdminOrdersPage() {
       invalidate();
       toast({
         title: t("Order updated"),
-        description: `${t("Status changed to")} ${t(STATUS_LABELS[vars.status] ?? vars.status)}.`,
+        description: `${t("Status changed to")} ${t(...labelOf(ORDER_STATUS_LABELS, vars.status))}.`,
         type: "success",
       });
     },
@@ -540,7 +589,7 @@ export default function AdminOrdersPage() {
                       : "bg-surface-container text-on-surface-muted hover:text-on-surface"
                   }`}
                 >
-                  {t(tab.label)}
+                  {t(...tab.label)}
                 </button>
               ))}
             </div>
@@ -584,7 +633,7 @@ export default function AdminOrdersPage() {
             <option value="ALL">{t("All Payment Statuses")}</option>
             {PAYMENT_STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
-                {t(PAYMENT_LABELS[status])}
+                {t(...labelOf(PAYMENT_STATUS_LABELS, status))}
               </option>
             ))}
           </select>
@@ -675,7 +724,7 @@ export default function AdminOrdersPage() {
                   <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 px-4 py-3">
                     <div className="flex items-center gap-2 text-xs font-bold text-on-surface">
                       {boardIcons[column.key]}
-                      {t(column.label)}
+                      {t(...column.label)}
                     </div>
                     <span className="rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-muted">
                       {column.orders.length}
@@ -685,7 +734,7 @@ export default function AdminOrdersPage() {
                   <div className="flex-1 divide-y divide-outline-variant/40">
                     {column.orders.length === 0 ? (
                       <div className="px-4 py-8 text-center text-[11px] text-on-surface-faint">
-                        {t(column.emptyLabel)}
+                        {t(...column.emptyLabel)}
                       </div>
                     ) : (
                       column.orders.map((item) => {
@@ -710,14 +759,14 @@ export default function AdminOrdersPage() {
                                       : ""}
                                 </p>
                               </div>
-                              <span className="shrink-0 text-sm font-black text-on-surface">
+                              <span className="shrink-0 text-sm font-black text-on-surface tabular-nums">
                                 {formatCurrency(item.total)}
                               </span>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="rounded-full border border-outline-variant/50 bg-surface-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
-                                {t(TYPE_LABELS[item.orderType] ?? item.orderType)}
+                                {t(...labelOf(ORDER_TYPE_LABELS, item.orderType))}
                               </span>
                               {item.status === "OUT_FOR_DELIVERY" && (
                                 <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
@@ -771,7 +820,7 @@ export default function AdminOrdersPage() {
                                     })
                                   }
                                 >
-                                  {t(action.label)}
+                                  {t(...action.label)}
                                 </Button>
                               ))}
                               <Button
@@ -801,7 +850,12 @@ export default function AdminOrdersPage() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <ClipboardList className="w-4 h-4 text-on-surface-faint" />
-            {shownTotal} {t(shownTotal === 1 ? "order" : "orders")}
+            {shownTotal}{" "}
+            {t(
+              shownTotal === 1 ? "order" : "orders",
+              shownTotal === 1 ? "ትዕዛዝ" : "ትዕዛዞች",
+              shownTotal === 1 ? "ajaja" : "ajajawwan",
+            )}
           </div>
           {isFetching && !isLoading && (
             <LoadingSpinner size="sm" label={t("Refreshing…")} />
@@ -852,10 +906,10 @@ export default function AdminOrdersPage() {
                         "bg-surface-container text-on-surface-muted border-outline-variant/50"
                       }`}
                     >
-                      {t(STATUS_LABELS[item.status] ?? item.status)}
+                      {t(...labelOf(ORDER_STATUS_LABELS, item.status))}
                     </span>
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 text-on-surface-muted bg-surface-container">
-                      {t(TYPE_LABELS[item.orderType] ?? item.orderType)}
+                      {t(...labelOf(ORDER_TYPE_LABELS, item.orderType))}
                     </span>
                     {!selectedBranch && branchName(item.branchId) && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
@@ -874,11 +928,11 @@ export default function AdminOrdersPage() {
                 </div>
 
                 <div className="text-right shrink-0">
-                  <p className="text-sm font-black text-on-surface">
+                  <p className="text-sm font-black text-on-surface tabular-nums">
                     {formatCurrency(item.total)}
                   </p>
                   <p className="text-[10px] font-semibold text-on-surface-faint">
-                    {t(PAYMENT_LABELS[item.paymentStatus] ?? item.paymentStatus)}
+                    {t(...labelOf(PAYMENT_STATUS_LABELS, item.paymentStatus))}
                   </p>
                 </div>
 
@@ -953,7 +1007,7 @@ export default function AdminOrdersPage() {
                   "bg-surface-container text-on-surface-muted border-outline-variant/50"
                 }`}
               >
-                {t(STATUS_LABELS[order.status] ?? order.status)}
+                {t(...labelOf(ORDER_STATUS_LABELS, order.status))}
               </span>
               <span
                 className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
@@ -961,10 +1015,11 @@ export default function AdminOrdersPage() {
                   "bg-surface-container text-on-surface-muted border-outline-variant/50"
                 }`}
               >
-                {t("Payment")}: {t(PAYMENT_LABELS[order.paymentStatus] ?? order.paymentStatus)}
+                {t("Payment")}:{" "}
+                {t(...labelOf(PAYMENT_STATUS_LABELS, order.paymentStatus))}
               </span>
               <span className="text-[11px] font-semibold text-on-surface-muted">
-                {t(TYPE_LABELS[order.orderType] ?? order.orderType)}
+                {t(...labelOf(ORDER_TYPE_LABELS, order.orderType))}
               </span>
             </div>
 
@@ -1044,7 +1099,7 @@ export default function AdminOrdersPage() {
                           </p>
                         )}
                       </div>
-                      <span className="font-bold text-on-surface shrink-0">
+                      <span className="font-bold text-on-surface shrink-0 tabular-nums">
                         {formatCurrency(item.subtotal)}
                       </span>
                     </div>
@@ -1055,7 +1110,7 @@ export default function AdminOrdersPage() {
               <dl className="mt-3 space-y-1 text-xs px-1">
                 <div className="flex justify-between">
                   <dt className="text-on-surface-muted">{t("Subtotal")}</dt>
-                  <dd className="font-semibold text-on-surface">
+                  <dd className="font-semibold text-on-surface tabular-nums">
                     {formatCurrency(order.subtotal)}
                   </dd>
                 </div>
@@ -1063,21 +1118,21 @@ export default function AdminOrdersPage() {
                   <dt className="text-on-surface-muted">
                     {t("VAT (included)")}
                   </dt>
-                  <dd className="font-semibold text-on-surface">
+                  <dd className="font-semibold text-on-surface tabular-nums">
                     {formatCurrency(order.vat)}
                   </dd>
                 </div>
                 {order.deliveryFee > 0 && (
                   <div className="flex justify-between">
                     <dt className="text-on-surface-muted">{t("Delivery fee")}</dt>
-                    <dd className="font-semibold text-on-surface">
+                    <dd className="font-semibold text-on-surface tabular-nums">
                       {formatCurrency(order.deliveryFee)}
                     </dd>
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t border-outline-variant/40 text-sm">
                   <dt className="font-bold text-on-surface">{t("Total")}</dt>
-                  <dd className="font-black text-on-surface">
+                  <dd className="font-black text-on-surface tabular-nums">
                     {formatCurrency(order.total)}
                   </dd>
                 </div>
@@ -1114,7 +1169,7 @@ export default function AdminOrdersPage() {
                 {order.paidAmount !== undefined && (
                   <p className="text-on-surface-muted">
                     {t("Paid amount")}:{" "}
-                    <span className="font-semibold text-on-surface">
+                    <span className="font-semibold text-on-surface tabular-nums">
                       {formatCurrency(order.paidAmount)}
                     </span>
                   </p>
@@ -1132,7 +1187,7 @@ export default function AdminOrdersPage() {
                 {order.refundedAmount !== undefined && (
                   <div className="pt-1.5 mt-1.5 border-t border-outline-variant/40 space-y-1">
                     <p className="font-bold text-rose-700">
-                      {t("Refund")}: {formatCurrency(order.refundedAmount)}
+                      <span className="tabular-nums">{t("Refund")}: {formatCurrency(order.refundedAmount)}</span>
                       {order.refundMethod ? ` · ${order.refundMethod}` : ""}
                     </p>
                     {order.refundReference && (
@@ -1198,7 +1253,7 @@ export default function AdminOrdersPage() {
                       <Clock className="w-3.5 h-3.5 text-on-surface-faint mt-0.5 shrink-0" />
                       <div>
                         <p className="font-semibold text-on-surface">
-                          {t(STATUS_LABELS[event.status] ?? event.status)}
+                          {t(...labelOf(ORDER_STATUS_LABELS, event.status))}
                           <span className="ml-2 font-normal text-on-surface-faint">
                             {formatDateTime(event.at)}
                           </span>
@@ -1416,7 +1471,7 @@ export default function AdminOrdersPage() {
                       })
                     }
                   >
-                    {t(action.label)}
+                    {t(...action.label)}
                   </Button>
                 ))}
               </div>

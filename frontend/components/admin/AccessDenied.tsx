@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ShieldAlert, LayoutDashboard } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UserRole } from "@/types";
+import { USER_ROLE_LABELS, labelOf } from "@/lib/labels";
 
 interface AccessDeniedProps {
   role: UserRole | null;
@@ -20,7 +21,10 @@ export default function AccessDenied({
 }: AccessDeniedProps) {
   const { t } = useLanguage();
 
-  const required = roles.length > 0 ? roles.join(" / ") : "an administrator role";
+  const required =
+    roles.length > 0
+      ? roles.map((role) => t(...labelOf(USER_ROLE_LABELS, role))).join(" / ")
+      : t("an administrator role", "የአስተዳዳሪ ሚና", "gahee bulchaa");
   const homeRoute = role ? "/admin" : "/admin/login";
 
   return (

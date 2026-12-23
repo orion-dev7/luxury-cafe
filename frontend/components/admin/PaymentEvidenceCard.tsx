@@ -5,14 +5,12 @@ import { ExternalLink, Image as ImageIcon } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { PaymentAttemptEvidence, VerifyStatus } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
-
-const VERIFY_STATUS_LABELS: Record<VerifyStatus, string> = {
-  PENDING: "Pending",
-  VERIFIED: "Verified",
-  NOT_FOUND: "Not found",
-  MISMATCH: "Mismatch",
-  ERROR: "Provider error",
-};
+import {
+  PAYMENT_METHOD_LABELS,
+  SUBMITTED_BY_LABELS,
+  VERIFY_STATUS_LABELS,
+  labelOf,
+} from "@/lib/labels";
 
 const VERIFY_STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-sky-50 text-sky-700 border-sky-200",
@@ -35,6 +33,10 @@ export const BANK_LABELS: Record<string, string> = {
   coopayebirr: "Coopay Birr",
 };
 
+function bankLabel(bank: string, t: (en: string, am?: string, om?: string) => string) {
+  return t(...labelOf(PAYMENT_METHOD_LABELS, bank.toUpperCase()));
+}
+
 function VerifyBadge({ status }: { status: VerifyStatus }) {
   const { t } = useLanguage();
   return (
@@ -44,7 +46,7 @@ function VerifyBadge({ status }: { status: VerifyStatus }) {
         "bg-surface-container text-on-surface-muted border-outline-variant/50"
       }`}
     >
-      {t(VERIFY_STATUS_LABELS[status] ?? status)}
+      {t(...labelOf(VERIFY_STATUS_LABELS, status))}
     </span>
   );
 }
@@ -70,24 +72,24 @@ function AmountComparison({
     return (
       <span className="font-semibold text-emerald-700">
         {t("Amount matches order total", "መጠኑ ከትዕዛዙ ድምር ጋር ይመሳሰላል")} (
-        {formatCurrency(orderTotal)})
+        <span className="tabular-nums">{formatCurrency(orderTotal)}</span>)
       </span>
     );
   }
   if (diff < 0) {
     return (
       <span className="font-semibold text-rose-700">
-        {t("Underpaid by", "ያነሰ ተከፍሏል")} {formatCurrency(Math.abs(diff))} —{" "}
-        {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
-        {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
+        {t("Underpaid by", "ያነሰ ተከፍሏል")} <span className="tabular-nums">{formatCurrency(Math.abs(diff))}</span> —{" "}
+        {t("verified", "የተረጋገጠ")} <span className="tabular-nums">{formatCurrency(amount)}</span> /{" "}
+        {t("order total", "የትዕዛዝ ድምር")} <span className="tabular-nums">{formatCurrency(orderTotal)}</span>
       </span>
     );
   }
   return (
     <span className="font-semibold text-amber-700">
-      {t("Overpaid by", "በላይ ተከፍሏል")} {formatCurrency(diff)} —{" "}
-      {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
-      {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
+      {t("Overpaid by", "በላይ ተከፍሏል")} <span className="tabular-nums">{formatCurrency(diff)}</span> —{" "}
+      {t("verified", "የተረጋገጠ")} <span className="tabular-nums">{formatCurrency(amount)}</span> /{" "}
+      {t("order total", "የትዕዛዝ ድምር")} <span className="tabular-nums">{formatCurrency(orderTotal)}</span>
     </span>
   );
 }
@@ -144,7 +146,7 @@ export function PaymentEvidenceCard({
     <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-3.5 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-on-surface">
-          {BANK_LABELS[attempt.bank] ?? attempt.bank}
+          {bankLabel(attempt.bank, t)}
         </span>
         <span className="font-mono text-[11px] font-semibold text-on-surface-muted">
           {attempt.referenceRaw || attempt.reference}
@@ -164,7 +166,9 @@ export function PaymentEvidenceCard({
         <div>
           <span className="text-on-surface-faint">{t("Submitted by")}: </span>
           <span className="font-semibold text-on-surface">
-            {attempt.submittedBy ?? "CUSTOMER"}
+            {t(
+              ...labelOf(SUBMITTED_BY_LABELS, attempt.submittedBy ?? "CUSTOMER"),
+            )}
           </span>
         </div>
         <div>
@@ -218,7 +222,11 @@ export function PaymentEvidenceCard({
           <span className="font-semibold text-on-surface">
             {t("Decision")}:
           </span>{" "}
-          {attempt.reviewDecision}
+          {attempt.reviewDecision === "APPROVED"
+            ? t("Approved", "ጸድቋል", "Mirkanaa'eera")
+            : attempt.reviewDecision === "REJECTED"
+              ? t("Rejected", "ተቀባይነት አላገኘም", "Kufeera")
+              : t("Refunded", "ተመላሽ ሆኗል", "Deebi'eera")}
           {attempt.reviewedAt
             ? ` · ${formatDateTime(attempt.reviewedAt)}`
             : ""}

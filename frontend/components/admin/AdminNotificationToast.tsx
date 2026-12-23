@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, CheckCircle, Info, X } from "lucide-react";
 import type { AdminToastData } from "@/hooks/useAdminSSE";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function AdminNotificationToast({
   toast,
@@ -9,6 +10,7 @@ export function AdminNotificationToast({
   toast: AdminToastData | null;
   onDismiss: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <AnimatePresence>
       {toast && (
@@ -55,7 +57,7 @@ export function AdminNotificationToast({
                 onClick={onDismiss}
                 className="inline-flex rounded-md bg-surface-container-lowest text-on-surface-faint hover:text-on-surface-muted focus:outline-hidden"
               >
-                <span className="sr-only">Close</span>
+                <span className="sr-only">{t("Close")}</span>
                 <X className="h-5 w-5" />
               </button>
             </div>

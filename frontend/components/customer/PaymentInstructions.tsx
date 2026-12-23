@@ -186,7 +186,10 @@ export default function PaymentInstructions({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface">
                         <ProviderIcon className="h-3.5 w-3.5 text-primary" />
-                        {PROVIDER_LABELS[account.provider] ?? account.provider}
+                        {account.provider === "OTHER"
+                          ? t("Other", "ሌላ", "Kan Biroo")
+                          : (PROVIDER_LABELS[account.provider] ??
+                            account.provider)}
                       </span>
                       {account.isDefault && (
                         <span className="rounded-full bg-primary-container px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
@@ -209,7 +212,7 @@ export default function PaymentInstructions({
                 </div>
                 {account.instructions && (
                   <p className="mt-2 text-[11px] leading-relaxed text-on-surface-faint">
-                    {account.instructions}
+                    {t(account.instructions)}
                   </p>
                 )}
               </div>
@@ -297,7 +300,7 @@ export default function PaymentInstructions({
 
       {branchName && (
         <p className="text-center text-[10px] text-on-surface-faint">
-          {t("Paying", "እየከፈሉ ያለው")} · {branchName}
+          {t("Paying", "እየከፈሉ ያለው", "Kaffalaa")} · {branchName}
         </p>
       )}
     </section>

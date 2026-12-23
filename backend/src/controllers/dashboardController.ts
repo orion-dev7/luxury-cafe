@@ -123,6 +123,7 @@ export const getDashboard = async (req: Request, res: Response) => {
               id: branch._id,
               name: branch.name,
               nameAm: branch.nameAm,
+              nameOm: branch.nameOm,
               isOpen: branch.isOpen,
               isAcceptingOrders: branch.isAcceptingOrders,
               deliveryEnabled: branch.deliveryEnabled,

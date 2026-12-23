@@ -31,6 +31,8 @@ export const deliveryZoneSchema = z.object({
 export const createBranchSchema = z.object({
   name: z.string().min(1, 'Branch name is required').max(200),
   nameAm: z.string().max(200).optional(),
+  nameOm: z.string().max(200).optional(),
+  tin: z.string().max(50).optional(),
   slug: z.string().min(1).max(120).optional(),
   description: z.string().max(1000).optional(),
   address: z.string().max(500).optional(),
@@ -49,6 +51,15 @@ export const createBranchSchema = z.object({
       primaryColor: z.string().optional(),
       secondaryColor: z.string().optional(),
       bannerUrl: z.string().url().optional(),
+      printProfile: z
+        .object({
+          paperWidth: z.number().int().optional(),
+          headerText: z.string().max(200).optional(),
+          footerText: z.string().max(300).optional(),
+          showLogo: z.boolean().optional(),
+          itemNameLanguage: z.enum(['en', 'am', 'om']).optional(),
+        })
+        .optional(),
     })
     .optional(),
   openingHours: z.array(openingHourSchema).optional(),

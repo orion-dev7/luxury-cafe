@@ -335,7 +335,10 @@ export const getPublicFoods = async (req: Request, res: Response) => {
       filter.$or = [
         { name: { $regex: search, $options: 'i' } },
         { nameAm: { $regex: search, $options: 'i' } },
+        { nameOm: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
+        { descriptionAm: { $regex: search, $options: 'i' } },
+        { descriptionOm: { $regex: search, $options: 'i' } },
       ];
     }
 

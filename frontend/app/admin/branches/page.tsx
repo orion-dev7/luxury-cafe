@@ -27,6 +27,8 @@ import { useToast } from "@/components/shared/Toast";
 interface BranchFormState {
   name: string;
   nameAm: string;
+  nameOm: string;
+  tin: string;
   slug: string;
   description: string;
   address: string;
@@ -44,6 +46,8 @@ interface BranchFormState {
 const EMPTY_FORM: BranchFormState = {
   name: "",
   nameAm: "",
+  nameOm: "",
+  tin: "",
   slug: "",
   description: "",
   address: "",
@@ -85,6 +89,8 @@ export default function AdminBranchesPage() {
     setForm({
       name: branch.name,
       nameAm: branch.nameAm ?? "",
+      nameOm: branch.nameOm ?? "",
+      tin: branch.tin ?? "",
       slug: branch.slug ?? "",
       description: branch.description ?? "",
       address: branch.address ?? "",
@@ -115,6 +121,8 @@ export default function AdminBranchesPage() {
       const payload: BranchInput = {
         name: form.name.trim(),
         nameAm: form.nameAm.trim() || undefined,
+        nameOm: form.nameOm.trim() || undefined,
+        tin: form.tin.trim() || undefined,
         ...(form.slug.trim() ? { slug: form.slug.trim() } : {}),
         description: form.description.trim() || undefined,
         address: form.address.trim() || undefined,
@@ -249,11 +257,13 @@ export default function AdminBranchesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-base font-bold text-on-surface truncate">
-                      {branch.name}
+                      {t(branch.name, branch.nameAm, branch.nameOm)}
                     </h2>
                     <p className="text-[11px] text-on-surface-faint font-medium mt-0.5">
                       /{branch.slug}
                       {branch.nameAm ? ` · ${branch.nameAm}` : ""}
+                      {branch.nameOm ? ` · ${branch.nameOm}` : ""}
+                      {branch.tin ? ` · TIN ${branch.tin}` : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
@@ -398,6 +408,28 @@ export default function AdminBranchesPage() {
                 id="branch-name-am"
                 value={form.nameAm}
                 onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-name-om" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("Afaan Oromoo name")}
+              </label>
+              <input
+                id="branch-name-om"
+                value={form.nameOm}
+                onChange={(e) => setForm({ ...form, nameOm: e.target.value })}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="branch-tin" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("TIN (optional, printed on receipts)", "የቲን ቁጥር (አማራጭ፣ በደረሰኝ ላይ ይታተማል)", "Lakkoofsa TIN (filannoo, nagahee irratti maxxanfama)")}
+              </label>
+              <input
+                id="branch-tin"
+                value={form.tin}
+                onChange={(e) => setForm({ ...form, tin: e.target.value })}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
@@ -616,7 +648,7 @@ export default function AdminBranchesPage() {
                 .filter((b) => b.isActive && b.id !== copyTarget?.id)
                 .map((branch) => (
                   <option key={branch.id} value={branch.id}>
-                    {branch.name}
+                    {t(branch.name, branch.nameAm, branch.nameOm)}
                   </option>
                 ))}
             </select>

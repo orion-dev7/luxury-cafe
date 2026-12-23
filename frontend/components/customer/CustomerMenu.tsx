@@ -28,6 +28,9 @@ import {
   loadMenuFromCache,
   type MenuCache,
 } from "@/lib/menuCache";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
+import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
+import InstallPrompt from "@/components/shared/InstallPrompt";
 
 import CustomerHeader from "@/components/customer/Header";
 import FoodCard from "@/components/customer/FoodCard";
@@ -182,8 +185,10 @@ export default function CustomerMenu({
         !normalizedSearch ||
         (food.name || "").toLowerCase().includes(normalizedSearch) ||
         (food.nameAm || "").toLowerCase().includes(normalizedSearch) ||
+        (food.nameOm || "").toLowerCase().includes(normalizedSearch) ||
         (food.description || "").toLowerCase().includes(normalizedSearch) ||
-        (food.descriptionAm || "").toLowerCase().includes(normalizedSearch);
+        (food.descriptionAm || "").toLowerCase().includes(normalizedSearch) ||
+        (food.descriptionOm || "").toLowerCase().includes(normalizedSearch);
 
       return matchesCategory && matchesSearch;
     });
@@ -217,7 +222,10 @@ export default function CustomerMenu({
         id: flightCounter.current,
         from,
         to,
-        image: image?.src || undefined,
+        image:
+          image?.getAttribute("data-src") ||
+          image?.getAttribute("src") ||
+          undefined,
       });
     }, 40);
   };
@@ -261,6 +269,7 @@ export default function CustomerMenu({
       style={dynamicThemeStyle}
       className="min-h-screen shadow-2xl pb-28 relative bg-surface font-sans"
     >
+      <OfflineIndicator />
       <CustomerHeader settings={effectiveSettings} />
 
       {/* Cached-menu notice when serving saved data offline */}
@@ -272,6 +281,7 @@ export default function CustomerMenu({
               {t(
                 "You're offline — showing the saved menu.",
                 "ከመስመር ውጭ ነዎት — የተቀመጠውን ምናሌ እያሳየን ነው።",
+                "Interneetii hin jirtu — menyuu kuufame agarsiisaa jirra.",
               )}
             </span>
           </p>
@@ -285,6 +295,7 @@ export default function CustomerMenu({
             {t(
               "This table QR code is invalid or has been replaced. Ask a staff member for the current QR code.",
               "ይህ የጠረጴዛ QR ኮድ ትክክል አይደለም ወይም ተቀይሯል። እባክዎ አሁን ያለውን QR ኮድ ከሰራተኛ ይጠይቁ።",
+              "Koodiin QR minii kanaa sirrii miti yookaan bakka bu'ameera. Maallaqa QR ammaa hojjetaa irraa gaafadhu.",
             )}
           </p>
         </div>
@@ -300,10 +311,12 @@ export default function CustomerMenu({
                 ? t(
                     "We are currently closed for orders.",
                     "ለጊዜው ትእዛዝ አንቀበልም::",
+                    "Yeroo ammaa ajajaaf cufanee jirra.",
                   )
                 : t(
                     "We are not accepting new orders right now.",
                     "በአሁኑ ጊዜ አዲስ ትዕዛዞችን አንቀበልም::",
+                    "Yeroo ammaa ajaja haaraa hin fudhannu.",
                   )}
             </span>
           </p>
@@ -317,7 +330,7 @@ export default function CustomerMenu({
           <div className="relative max-w-xl">
             <input
               type="text"
-              placeholder={t("Search delicacies...", "ምግብ ይፈልጉ...")}
+              placeholder={t("Search delicacies...", "ምግብ ይፈልጉ...", "Nyaata barbaadi...")}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               className={`w-full px-4 py-3 pl-11 rounded-full text-sm md:text-base border-0 transition-all shadow-inner focus:outline-none focus:ring-2 bg-surface-container-low text-on-surface focus:ring-primary ${
@@ -356,6 +369,7 @@ export default function CustomerMenu({
               {t(
                 "No delicious items match your search.",
                 "ምንም የሚዛመድ የምግብ አይነት አልተገኘም።",
+                "Nyaata barbaachisaa ta'e hin argamne.",
               )}
             </p>
           </motion.div>
@@ -399,11 +413,11 @@ export default function CustomerMenu({
             <div className="w-6 h-6 rounded-full bg-accent shadow-lg flex items-center justify-center">
               {flight.image ? (
                 <Image
-                  src={flight.image}
+                  src={optimizedImageUrl(flight.image, 64)}
                   alt=""
                   width={24}
                   height={24}
-                  unoptimized={true}
+                  unoptimized={!shouldOptimizeImage(flight.image)}
                   className="w-6 h-6 rounded-full object-cover"
                 />
               ) : (
@@ -423,7 +437,11 @@ export default function CustomerMenu({
                 language === "am" ? "font-amharic" : ""
               }`}
             >
-              {t(effectiveSettings?.name, effectiveSettings?.nameAm)}
+              {t(
+                effectiveSettings?.name,
+                effectiveSettings?.nameAm,
+                effectiveSettings?.nameOm,
+              )}
             </h4>
             {effectiveSettings?.description && (
               <p className="text-xs leading-relaxed opacity-80 line-clamp-3">
@@ -434,7 +452,7 @@ export default function CustomerMenu({
 
           <div className="space-y-2">
             <h4 className="font-semibold text-on-surface">
-              {t("Contact & Location", "አድራሻ እና ስልክ")}
+              {t("Contact & Location", "አድራሻ እና ስልክ", "Quunnamtii fi Bakka")}
             </h4>
             {phone && (
               <div className="flex items-center gap-2 opacity-80">
@@ -460,7 +478,7 @@ export default function CustomerMenu({
 
           <div className="space-y-2">
             <h4 className="font-semibold text-on-surface">
-              {t("Follow Us", "ተከተሉን")}
+              {t("Follow Us", "ተከተሉን", "Nu Hordofi")}
             </h4>
             <div className="flex items-center space-x-3 pt-1">
               {websiteUrl && (
@@ -469,7 +487,7 @@ export default function CustomerMenu({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-2 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors text-primary"
-                  aria-label="Website"
+                  aria-label={t("Website", "ድረ-ገጽ", "Marsariitii")}
                 >
                   <Globe className="w-4 h-4" />
                 </a>
@@ -480,7 +498,7 @@ export default function CustomerMenu({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-2 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors text-primary"
-                  aria-label="Instagram"
+                  aria-label={t("Instagram", "Instagram", "Instagram")}
                 >
                   <InstagramIcon className="w-4 h-4" />
                 </a>
@@ -491,7 +509,7 @@ export default function CustomerMenu({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-2 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors text-primary"
-                  aria-label="Facebook"
+                  aria-label={t("Facebook", "Facebook", "Facebook")}
                 >
                   <FacebookIcon className="w-4 h-4" />
                 </a>
@@ -503,6 +521,7 @@ export default function CustomerMenu({
 
       {/* Cart Toast Notification */}
       <CartToast />
+      <InstallPrompt />
     </div>
   );
 }

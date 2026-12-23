@@ -5,8 +5,10 @@ export interface IFood extends Document {
   categoryId: Types.ObjectId;
   name: string;
   nameAm?: string;
+  nameOm?: string;
   description?: string;
   descriptionAm?: string;
+  descriptionOm?: string;
   price: number;
   imageUrls: string[];
   sortOrder: number;
@@ -46,11 +48,19 @@ const FoodSchema: Schema = new Schema(
       type: String,
       trim: true,
     },
+    nameOm: {
+      type: String,
+      trim: true,
+    },
     description: {
       type: String,
       trim: true,
     },
     descriptionAm: {
+      type: String,
+      trim: true,
+    },
+    descriptionOm: {
       type: String,
       trim: true,
     },

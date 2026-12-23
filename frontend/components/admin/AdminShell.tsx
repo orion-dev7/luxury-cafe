@@ -28,9 +28,10 @@ import {
   FileText,
   ShieldAlert,
   BellRing,
-  Globe,
   type LucideIcon,
 } from "lucide-react";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import type { LocalizedLabel } from "@/lib/labels";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api/admin";
@@ -41,78 +42,85 @@ interface AdminShellProps {
 }
 
 interface NavItem {
-  label: string;
+  label: LocalizedLabel;
   href: string;
   icon: LucideIcon;
-  section?: string;
+  section?: LocalizedLabel;
 }
+
+const SECTION_OVERVIEW: LocalizedLabel = ["Overview", "አጠቃላይ እይታ", "Waliigala"];
+const SECTION_SERVICE: LocalizedLabel = ["Service", "አገልግሎት", "Tajaajila"];
+const SECTION_MENU: LocalizedLabel = ["Menu", "ምናሌ", "Menyuu"];
+const SECTION_INSIGHTS: LocalizedLabel = ["Insights", "መረጃ", "Odeeffannoo"];
+const SECTION_TEAM: LocalizedLabel = ["Team", "ቡድን", "Garee"];
+const SECTION_SETTINGS: LocalizedLabel = ["Settings", "ቅንብሮች", "Qindaa'ina"];
 
 const NAV_ITEMS: NavItem[] = [
   {
-    label: "Dashboard",
+    label: ["Dashboard", "ዳሽቦርድ", "Daashboordii"],
     href: "/admin",
     icon: LayoutDashboard,
-    section: "Overview",
+    section: SECTION_OVERVIEW,
   },
   {
-    label: "Orders",
+    label: ["Orders", "ትዕዛዞች", "Ajajawwan"],
     href: "/admin/orders",
     icon: ClipboardList,
-    section: "Service",
+    section: SECTION_SERVICE,
   },
   {
-    label: "Payments",
+    label: ["Payments", "ክፍያዎች", "Kaffaltiiwwan"],
     href: "/admin/payments",
     icon: Receipt,
-    section: "Service",
+    section: SECTION_SERVICE,
   },
   {
-    label: "Tables",
+    label: ["Tables", "ጠረጴዛዎች", "Miniiwwan"],
     href: "/admin/tables",
     icon: LayoutGrid,
-    section: "Service",
+    section: SECTION_SERVICE,
   },
   {
-    label: "Notifications",
+    label: ["Notifications", "ማሳወቂያዎች", "Beeksisawwan"],
     href: "/admin/notifications",
     icon: BellRing,
-    section: "Service",
+    section: SECTION_SERVICE,
   },
   {
-    label: "Categories",
+    label: ["Categories", "ምድቦች", "Ramaddiiwwan"],
     href: "/admin/categories",
     icon: FolderTree,
-    section: "Menu",
+    section: SECTION_MENU,
   },
   {
-    label: "Foods",
+    label: ["Foods", "ምግቦች", "Nyaatota"],
     href: "/admin/foods",
     icon: UtensilsCrossed,
-    section: "Menu",
+    section: SECTION_MENU,
   },
   {
-    label: "Reports",
+    label: ["Reports", "ሪፖርቶች", "Gabaasawwan"],
     href: "/admin/reports",
     icon: FileText,
-    section: "Insights",
+    section: SECTION_INSIGHTS,
   },
   {
-    label: "Branches",
+    label: ["Branches", "ቅርንጫፎች", "Dameewwan"],
     href: "/admin/branches",
     icon: Building2,
-    section: "Team",
+    section: SECTION_TEAM,
   },
   {
-    label: "Staff",
+    label: ["Staff", "ሰራተኞች", "Hojjettoota"],
     href: "/admin/staff",
     icon: Users,
-    section: "Team",
+    section: SECTION_TEAM,
   },
   {
-    label: "Settings",
+    label: ["Settings", "ቅንብሮች", "Qindaa'ina"],
     href: "/admin/settings",
     icon: Settings,
-    section: "Settings",
+    section: SECTION_SETTINGS,
   },
 ];
 
@@ -138,7 +146,7 @@ function AdminShellInner({
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { language, toggleLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Server 403s are scoped to the pathname they occurred on; navigating away
   // naturally invalidates the entry without a clearing effect.
@@ -205,13 +213,13 @@ function AdminShellInner({
     return () => document.removeEventListener("keydown", onKey);
   }, [mobileMenuOpen]);
 
-  const langLabel = language === "am" ? "English" : "አማርኛ";
-
   const currentNav = NAV_ITEMS.find(
     (item) =>
       pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
-  const pageTitle = currentNav ? t(currentNav.label) : t("Dashboard");
+  const pageTitle = currentNav
+    ? t(...currentNav.label)
+    : t("Dashboard", "ዳሽቦርድ", "Daashboordii");
   const currentSection = currentNav?.section;
 
   const connectionLabel =
@@ -286,16 +294,7 @@ function AdminShellInner({
             </span>
           </span>
 
-          <button
-            type="button"
-            onClick={toggleLanguage}
-            className="touch-target p-1.5 rounded-lg text-on-surface-muted hover:bg-surface-container transition-colors text-[11px] font-semibold"
-            aria-label={langLabel}
-            title={langLabel}
-          >
-            <Globe className="w-4.5 h-4.5 inline-block mr-1 text-on-surface-faint" />
-            {langLabel}
-          </button>
+          <LanguageSwitcher variant="admin" />
 
           <button
             type="button"
@@ -377,7 +376,7 @@ function AdminShellInner({
                 <div key={item.href}>
                   {showHeader && (
                     <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-on-surface-faint">
-                      {t(item.section!)}
+                      {t(...item.section!)}
                     </p>
                   )}
                   <Link
@@ -404,11 +403,11 @@ function AdminShellInner({
                           : "text-on-surface-faint group-hover:text-on-surface-muted group-hover:scale-110"
                       }`}
                     />
-                    <span>{t(item.label)}</span>
+                    <span>{t(...item.label)}</span>
                     {item.href === "/admin/payments" && reviewCount > 0 && (
                       <span
                         className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black leading-none text-white"
-                        aria-label={`${reviewCount} payments waiting for review`}
+                        aria-label={`${reviewCount} ${t("payments waiting for review", "ክፍያዎች በግምገማ በመጠበቅ ላይ", "kaffaltii gamaggama eegaa jiru")}`}
                       >
                         {reviewBadge}
                       </span>
@@ -463,7 +462,7 @@ function AdminShellInner({
             </h1>
             {currentSection && (
               <span className="hidden lg:inline text-[10px] font-bold uppercase tracking-widest text-on-surface-faint">
-                {t(currentSection)}
+                {t(...currentSection)}
               </span>
             )}
           </div>
@@ -513,18 +512,7 @@ function AdminShellInner({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="flex h-9 items-center gap-1.5 px-3 rounded-full bg-surface-container-lowest border border-outline-variant/60 shadow-xs hover:bg-surface-container transition-colors"
-              aria-label={langLabel}
-              title={langLabel}
-            >
-              <Globe className="w-4 h-4 text-on-surface-faint" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
-                {langLabel}
-              </span>
-            </button>
+            <LanguageSwitcher variant="admin" />
 
             <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-full shadow-xs">
               <NotificationBell branchId={selectedBranch?.id} />
@@ -573,7 +561,11 @@ function AdminShellInner({
         <div className="flex items-stretch px-2 pt-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] gap-1">
           {[
             ...bottomNav,
-            { label: "Menu", href: "", icon: Menu } as NavItem,
+            {
+              label: ["Menu", "ምናሌ", "Menyuu"],
+              href: "",
+              icon: Menu,
+            } as NavItem,
           ].map((item) => {
             const isMenu = item.href === "";
             const Icon = isMenu ? Menu : item.icon;
@@ -642,7 +634,7 @@ function AdminShellInner({
                     isActive ? "text-primary" : "text-on-surface-faint"
                   }`}
                 >
-                  {t(item.label)}
+                  {t(...item.label)}
                 </span>
               </Link>
             );

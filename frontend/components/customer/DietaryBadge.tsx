@@ -13,40 +13,46 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 const BADGE_STYLES: Record<
   string,
-  { label: string; labelAm: string; icon?: typeof Flame; classes: string }
+  { label: string; labelAm: string; labelOm: string; icon?: typeof Flame; classes: string }
 > = {
   SPICY: {
     label: "Spicy",
+    labelOm: "Qaraa'a",
     labelAm: "ቃሪ",
     icon: Flame,
     classes: "bg-danger/10 text-danger border-danger/25",
   },
   VEGETARIAN: {
     label: "Vegetarian",
+    labelOm: "Muduraa",
     labelAm: "አትክልት",
     icon: Sprout,
     classes: "bg-success/10 text-success border-success/25",
   },
   VEGAN: {
     label: "Vegan",
+    labelOm: "Vegaanii",
     labelAm: "ቪጋን",
     icon: Leaf,
     classes: "bg-success/10 text-success border-success/25",
   },
   GLUTEN_FREE: {
     label: "Gluten-Free",
+    labelOm: "Gluten Hin Qabne",
     labelAm: "ግሉተን የሌለው",
     icon: ShieldAlert,
     classes: "bg-warning/10 text-warning border-warning/30",
   },
   POPULAR: {
     label: "Popular",
+    labelOm: "Jaallatamaa",
     labelAm: "ተወዳጅ",
     icon: Star,
     classes: "bg-accent/15 text-accent border-accent/35",
   },
   NEW: {
     label: "New",
+    labelOm: "Haaraa",
     labelAm: "አዲስ",
     icon: Sparkles,
     classes: "bg-primary/10 text-primary border-primary/25",
@@ -72,7 +78,7 @@ export function DietaryBadge({ type, size = "sm" }: DietaryBadgeProps) {
       } rounded-full ${config.classes}`}
     >
       {Icon && <Icon className={size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5"} />}
-      {t(config.label, config.labelAm)}
+      {t(config.label, config.labelAm, config.labelOm)}
     </span>
   );
 }

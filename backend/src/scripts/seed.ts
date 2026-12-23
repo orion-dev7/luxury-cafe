@@ -32,8 +32,10 @@ const IMG = (id: string) =>
 interface FoodTemplate {
   name: string;
   nameAm: string;
+  nameOm: string;
   price: number;
   description: string;
+  descriptionOm: string;
   image: string;
   isPopular?: boolean;
   isChefRecommended?: boolean;
@@ -44,41 +46,45 @@ interface FoodTemplate {
   isGlutenFree?: boolean;
 }
 
-const CATEGORY_TEMPLATES: { name: string; nameAm: string; foods: FoodTemplate[] }[] = [
+const CATEGORY_TEMPLATES: { name: string; nameAm: string; nameOm: string; foods: FoodTemplate[] }[] = [
   {
     name: 'Breakfast',
     nameAm: 'ቁርስ',
+    nameOm: 'Ciree',
     foods: [
-      { name: 'Chechebsa', nameAm: 'ጨጨብሳ', price: 220, description: 'Shredded kita tossed in spiced berbere butter.', image: IMG('photo-1567620905732-2d1ec7ab7445'), isPopular: true, isVegetarian: true },
-      { name: 'Firfir', nameAm: 'ፍርፍር', price: 200, description: 'Torn injera simmered in berbere sauce.', image: IMG('photo-1547592180-85f173990554'), isSpicy: true },
-      { name: 'Full Ethiopian Breakfast', nameAm: 'ሙሉ ቁርስ', price: 380, description: 'Injera, firfir, egg, honey and spiced tea.', image: IMG('photo-1504754524776-8f4f37790ca0'), isChefRecommended: true },
+      { name: 'Chechebsa', nameAm: 'ጨጨብሳ', nameOm: "Chechebsa", price: 220, description: 'Shredded kita tossed in spiced berbere butter.', descriptionOm: "Kitaa ciccirameetti buddeena qaraa fi berbere itti makame.", image: IMG('photo-1567620905732-2d1ec7ab7445'), isPopular: true, isVegetarian: true },
+      { name: 'Firfir', nameAm: 'ፍርፍር', nameOm: "Firfir", price: 200, description: 'Torn injera simmered in berbere sauce.', descriptionOm: "Injera ciccirameeti daadhii berbere keessatti bilcheefame.", image: IMG('photo-1547592180-85f173990554'), isSpicy: true },
+      { name: 'Full Ethiopian Breakfast', nameAm: 'ሙሉ ቁርስ', nameOm: "Ciree Itoophiyaa Guutuu", price: 380, description: 'Injera, firfir, egg, honey and spiced tea.', descriptionOm: "Injera, firfir, killee, damma fi shayii qaraa.", image: IMG('photo-1504754524776-8f4f37790ca0'), isChefRecommended: true },
     ],
   },
   {
     name: 'Main Dishes',
     nameAm: 'ዋና ምግቦች',
+    nameOm: 'Nyaata Olaanaa',
     foods: [
-      { name: 'Doro Wat', nameAm: 'ዶሮ ወጥ', price: 420, description: 'Slow-cooked chicken stew with berbere and boiled egg.', image: IMG('photo-1604908176997-125f25cc6f3d'), isPopular: true, isSpicy: true, isChefRecommended: true },
-      { name: 'Beef Tibs', nameAm: 'የበሬ ጥብስ', price: 460, description: 'Sautéed beef with rosemary, onion and jalapeño.', image: IMG('photo-1544025162-d76694265947'), isPopular: true },
-      { name: 'Shiro Wot', nameAm: 'ሽሮ ወጥ', price: 180, description: 'Ground chickpea stew with garlic and berbere.', image: IMG('photo-1512058564366-18510be2db19'), isVegan: true, isVegetarian: true },
+      { name: 'Doro Wat', nameAm: 'ዶሮ ወጥ', nameOm: "Doro Wot", price: 420, description: 'Slow-cooked chicken stew with berbere and boiled egg.', descriptionOm: "Lukkuu suuta bilcheefame berbere fi killee bu'aadhaan.", image: IMG('photo-1604908176997-125f25cc6f3d'), isPopular: true, isSpicy: true, isChefRecommended: true },
+      { name: 'Beef Tibs', nameAm: 'የበሬ ጥብስ', nameOm: "Tibs Sa'aa", price: 460, description: 'Sautéed beef with rosemary, onion and jalapeño.', descriptionOm: "Foon sa'aa rosemary, qullubbii fi jalapeño waliin affeelame.", image: IMG('photo-1544025162-d76694265947'), isPopular: true },
+      { name: 'Shiro Wot', nameAm: 'ሽሮ ወጥ', nameOm: "Shiro Wot", price: 180, description: 'Ground chickpea stew with garlic and berbere.', descriptionOm: "Shiro adii qullubbii fi berbere waliin.", image: IMG('photo-1512058564366-18510be2db19'), isVegan: true, isVegetarian: true },
     ],
   },
   {
     name: 'Coffee & Drinks',
     nameAm: 'ቡና እና መጠጦች',
+    nameOm: 'Buna fi Dhugaatii',
     foods: [
-      { name: 'Ethiopian Coffee', nameAm: 'የኢትዮጵያ ቡና', price: 90, description: 'Yirgacheffe beans roasted and brewed fresh.', image: IMG('photo-1509042239860-f550ce710b93'), isPopular: true, isVegan: true },
-      { name: 'Macchiato', nameAm: 'ማኪያቶ', price: 110, description: 'Espresso topped with steamed milk.', image: IMG('photo-1461023058943-07fcbe16d735'), isVegetarian: true },
-      { name: 'Spiced Tea', nameAm: 'ቅመም ሻይ', price: 60, description: 'Black tea with cardamom, cloves and cinnamon.', image: IMG('photo-1544787219-7f47ccb76574'), isVegan: true },
+      { name: 'Ethiopian Coffee', nameAm: 'የኢትዮጵያ ቡና', nameOm: "Buna Itoophiyaa", price: 90, description: 'Yirgacheffe beans roasted and brewed fresh.', descriptionOm: "Buna Yirgacheffe haaraa waaddame.", image: IMG('photo-1509042239860-f550ce710b93'), isPopular: true, isVegan: true },
+      { name: 'Macchiato', nameAm: 'ማኪያቶ', nameOm: "Makkiyaatoo", price: 110, description: 'Espresso topped with steamed milk.', descriptionOm: "Espresso aannaniin waliin.", image: IMG('photo-1461023058943-07fcbe16d735'), isVegetarian: true },
+      { name: 'Spiced Tea', nameAm: 'ቅመም ሻይ', nameOm: "Shayii Urgooftuu", price: 60, description: 'Black tea with cardamom, cloves and cinnamon.', descriptionOm: "Shayii gurraacha kardamoomii, qarafaa fi sinamoonii waliin.", image: IMG('photo-1544787219-7f47ccb76574'), isVegan: true },
     ],
   },
   {
     name: 'Desserts',
     nameAm: 'ጣፋጭ ምግቦች',
+    nameOm: "Nyaata Mi'aawaa",
     foods: [
-      { name: 'Honey Cake', nameAm: 'የማር ኬክ', price: 150, description: 'Layered cake soaked in wildflower honey.', image: IMG('photo-1578985545062-69928b1d9587'), isVegetarian: true, containsNuts: true },
-      { name: 'Baklava', nameAm: 'ባክላቫ', price: 170, description: 'Crisp filo, pistachio and honey syrup.', image: IMG('photo-1519676867240-f03562e64548'), containsNuts: true },
-      { name: 'Fruit Platter', nameAm: 'የፍራፍሬ ሳህን', price: 190, description: 'Seasonal Ethiopian fruit selection.', image: IMG('photo-1490474418585-ba9bad8fd0ea'), isVegan: true, isGlutenFree: true },
+      { name: 'Honey Cake', nameAm: 'የማር ኬክ', nameOm: "Keekii Dammaa", price: 150, description: 'Layered cake soaked in wildflower honey.', descriptionOm: "Keekii danqaa damma abbaa biraa keessatti cuunfame.", image: IMG('photo-1578985545062-69928b1d9587'), isVegetarian: true, containsNuts: true },
+      { name: 'Baklava', nameAm: 'ባክላቫ', nameOm: "Baklava", price: 170, description: 'Crisp filo, pistachio and honey syrup.', descriptionOm: "Filo qallaa, pistachio fi damma waliin.", image: IMG('photo-1519676867240-f03562e64548'), containsNuts: true },
+      { name: 'Fruit Platter', nameAm: 'የፍራፍሬ ሳህን', nameOm: "Sahaanii Fuduraa", price: 190, description: 'Seasonal Ethiopian fruit selection.', descriptionOm: "Fuduraalee Itoophiyaa yeroo ammaa.", image: IMG('photo-1490474418585-ba9bad8fd0ea'), isVegan: true, isGlutenFree: true },
     ],
   },
 ];
@@ -87,6 +93,9 @@ const BRANCH_SEEDS = [
   {
     name: 'Luxury Café — Bole',
     nameAm: 'ሉክሸሪ ካፌ — ቦሌ',
+    nameOm: 'Luxury Café — Bole',
+    tin: '0001234567',
+    settings: { printProfile: { paperWidth: 80, headerText: 'Luxury Café — Bole', footerText: 'Galatoomaa! Thank you!', showLogo: true, itemNameLanguage: 'en' } },
     slug: 'bole',
     address: 'Bole Road, near Getu Commercial Center, Addis Ababa',
     phone: '+251 911 000 101',
@@ -107,6 +116,9 @@ const BRANCH_SEEDS = [
   {
     name: 'Luxury Café — Kazanchis',
     nameAm: 'ሉክሸሪ ካፌ — ካዛንቺስ',
+    nameOm: 'Luxury Café — Kazanchis',
+    tin: '0007654321',
+    settings: { printProfile: { paperWidth: 80, headerText: 'Luxury Café — Kazanchis', footerText: 'Galatoomaa! Thank you!', showLogo: false, itemNameLanguage: 'om' } },
     slug: 'kazanchis',
     address: 'Kazanchis, near Radisson Blu, Addis Ababa',
     phone: '+251 911 000 102',
@@ -185,6 +197,7 @@ const seed = async () => {
         branchId: branch._id,
         name: template.name,
         nameAm: template.nameAm,
+        nameOm: template.nameOm,
         displayOrder: c,
         isActive: true,
       });
@@ -197,7 +210,9 @@ const seed = async () => {
             categoryId: category._id,
             name: food.name,
             nameAm: food.nameAm,
+            nameOm: food.nameOm,
             description: food.description,
+            descriptionOm: food.descriptionOm,
             price: food.price,
             imageUrls: [food.image],
             sortOrder: index,
@@ -288,6 +303,7 @@ const seed = async () => {
       foodId: opts.food._id,
       name: opts.food.name,
       nameAm: opts.food.nameAm,
+      nameOm: opts.food.nameOm,
       unitPrice: opts.food.price,
       quantity: opts.qty,
       subtotal,

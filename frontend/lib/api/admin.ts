@@ -76,6 +76,8 @@ export interface StaffInput {
 export interface BranchInput {
   name: string;
   nameAm?: string;
+  nameOm?: string;
+  tin?: string;
   slug?: string;
   description?: string;
   address?: string;
@@ -92,6 +94,13 @@ export interface BranchInput {
     primaryColor?: string;
     secondaryColor?: string;
     bannerUrl?: string;
+    printProfile?: {
+      paperWidth?: number;
+      headerText?: string;
+      footerText?: string;
+      showLogo?: boolean;
+      itemNameLanguage?: "en" | "am" | "om";
+    };
   };
   openingHours?: OpeningHour[];
   socialLinks?: SocialLink[];
@@ -109,6 +118,7 @@ export type UpdateBranchInput = Partial<BranchInput>;
 export interface CategoryInput {
   name: string;
   nameAm?: string;
+  nameOm?: string;
   displayOrder?: number;
   isActive?: boolean;
 }
@@ -118,9 +128,11 @@ export interface CategoryInput {
 export interface FoodInput {
   name: string;
   nameAm?: string;
+  nameOm?: string;
   categoryId: string;
   description?: string;
   descriptionAm?: string;
+  descriptionOm?: string;
   price: number;
   imageUrls?: string[];
   sortOrder?: number;
@@ -142,6 +154,8 @@ export interface FoodInput {
 export interface SettingsInput {
   name?: string;
   nameAm?: string;
+  nameOm?: string;
+  tin?: string;
   description?: string;
   websiteUrl?: string;
   address?: string;
@@ -156,6 +170,13 @@ export interface SettingsInput {
     primaryColor?: string;
     secondaryColor?: string;
     bannerUrl?: string;
+    printProfile?: {
+      paperWidth?: number;
+      headerText?: string;
+      footerText?: string;
+      showLogo?: boolean;
+      itemNameLanguage?: "en" | "am" | "om";
+    };
   };
   openingHours?: OpeningHour[];
   socialLinks?: SocialLink[];
@@ -252,7 +273,7 @@ export interface SendTestNotificationInput {
   channel: NotificationChannel;
   phone?: string;
   message?: string;
-  language?: "en" | "am";
+  language?: "en" | "am" | "om";
 }
 
 export interface RetryDeliveryResponse {

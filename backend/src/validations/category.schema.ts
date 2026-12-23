@@ -6,6 +6,7 @@ import { mongoId } from './auth.schema';
 export const createCategorySchema = z.object({
   name: z.string().min(1, 'Category name is required').max(100),
   nameAm: z.string().max(100).optional(),
+  nameOm: z.string().max(100).optional(),
   displayOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional().default(true),
 });
