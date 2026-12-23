@@ -6,7 +6,7 @@ module.exports = {
   // Suites share one test database (digital_menu_test) and seed/wipe it
   // themselves. Running in a single process keeps them from dropping each
   // other's data mid-run and keeps the in-memory rate limiter deterministic.
-  runInBand: true,
+  maxWorkers: 1,
   testTimeout: 30000,
   verbose: true,
   forceExit: true,

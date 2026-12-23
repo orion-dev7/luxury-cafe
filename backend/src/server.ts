@@ -7,6 +7,11 @@ import connectDB from './config/db';
 import { env } from './config/env';
 import { expireStaleOrders, startOrderExpiryJob } from './jobs/orderExpiry';
 import { startVerificationPoller } from './jobs/verificationPoller';
+import { startDailySummaryJob } from './jobs/dailySummary';
+import {
+  processDueDeliveries,
+  startOutboxWorker,
+} from './services/notify/worker';
 
 const PORT = env.PORT;
 
@@ -25,10 +30,17 @@ const startServer = async () => {
   startOrderExpiryJob();
   startVerificationPoller();
 
+  // Notification outbox worker (retry with backoff + dead-letter) and the
+  // daily 21:00 owner summary.
+  processDueDeliveries().catch((error) => {
+    console.error('[notify/outbox] Initial sweep failed:', error);
+  });
+  startOutboxWorker();
+  startDailySummaryJob();
+
   app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT} (${env.NODE_ENV})`);
   });
 };
 
 startServer();
-

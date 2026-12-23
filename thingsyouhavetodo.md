@@ -28,16 +28,34 @@ Everything the code cannot do for you. Details and context live in
 
 - [ ] Create a bot with `@BotFather`; put the token in `TELEGRAM_BOT_TOKEN`.
 - [ ] Pick a random webhook secret; put it in `TELEGRAM_WEBHOOK_SECRET`.
-- [ ] `TELEGRAM_OWNER_CHAT_ID` is filled by the `/start <code>` pairing flow
-      (Phase 5), or set it manually.
-- [ ] At launch: create one Telegram group per branch, add the bot, and save
-      each group's chat id in Branch settings.
+- [ ] Register the webhook with Telegram (the secret is sent back in the
+      `X-Telegram-Bot-Api-Secret-Token` header and validated by the API):
+      ```bash
+      curl -sS "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+        -d "url=https://<api-host>/api/webhooks/telegram" \
+        -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+        -d 'allowed_updates=["message","callback_query"]'
+      ```
+- [ ] Pair the owner chat: open **Admin → Notifications → Telegram**, generate
+      an owner pairing code, then open the deep link (or send `/start <code>`
+      to the bot in a private chat). Alternatively set `TELEGRAM_OWNER_CHAT_ID`
+      manually. Owner chat ids are stored on the owner user; env is a fallback.
+- [ ] Pair each branch group: create one Telegram group per branch, add the
+      bot, generate a **branch group** pairing code while that branch is selected
+      in the admin, and send `/start <code>` inside the group. The group chat id
+      is saved on the branch (`telegramGroupId`).
+- [ ] Test each channel from **Admin → Notifications → Test**.
 
 ### SMS sender ID (AfroMessage — needed for Phase 5, long lead time)
 
 - [ ] Create an AfroMessage account; put the API key in `AFROMESSAGE_API_KEY`.
 - [ ] Request sender-ID registration (alphanumeric sender ID approved by Ethio
       Telecom — takes days); put it in `AFROMESSAGE_SENDER_ID`.
+- [ ] Set `API_BASE_URL` to the public API origin (e.g.
+      `https://api.<domain>`) so each send includes the DLR callback
+      `https://<api-host>/api/webhooks/afromessage`; delivery reports update the
+      outbox delivery (`dlrStatus`, `deliveredAt`, errors).
+- [ ] Keep `SMS_PROVIDER=afromessage` (or `none` to disable sending).
 
 ### Cloudinary (menu item images)
 
@@ -51,13 +69,18 @@ Everything the code cannot do for you. Details and context live in
   - `JWT_SECRET` (long random string)
   - `CORS_ORIGINS` (comma-separated allowed browser origins)
   - `PUBLIC_BASE_URL`, `ADMIN_BASE_URL` (customer/admin URLs used in QR codes and links)
+  - `API_BASE_URL` (public API origin, used for the SMS DLR callback URL)
   - `ORDER_EXPIRY_MINUTES` (default 30), `ORDER_TIMEZONE` (`Africa/Addis_Ababa`)
   - `ERROR_WEBHOOK_URL` (optional)
 - [ ] Generate production Web Push VAPID keys:
       `node backend/scripts/generateVapidKeys.cjs` → `VAPID_PUBLIC_KEY`,
-      `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+      `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Web Push needs HTTPS (localhost is
+      allowed during development) and the service worker at `/sw.js`.
+      On iOS 16.4+ Safari, push only works after **Share → Add to Home Screen**
+      (the admin Notifications page shows this hint on iOS).
 - [ ] Set `NEXT_PUBLIC_API_URL` for the deployed frontend.
-- [ ] Run `npm run env:check` from `backend/` to confirm what is ready.
+- [ ] Run `npm run env:check` from `backend/` to confirm what is ready, then
+      use **Admin → Notifications** to send test notifications per channel.
 
 ---
 

@@ -14,27 +14,18 @@ import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { env } from '../config/env';
 import { createNotification } from '../utils/notification';
 import { NotificationType } from '../models/Notification';
-import { broadcastToAdmin } from './sseController';
 import { priceOrder, PricingError } from '../services/pricing';
 import { hashToken } from '../services/tokens';
 import { markOrderExpired } from '../services/orderLifecycle';
 import {
+  applyOrderStatusTransition,
+  OrderTransitionError,
+  PUBLIC_STATUSES,
+} from '../services/orderTransitions';
+import {
   loadLatestAttempt,
   serializePublicOrder,
 } from '../services/orderView';
-
-/**
- * Statuses visible to staff on the kitchen/order board. Unpaid orders
- * (AWAITING_PAYMENT, EXPIRED) are deliberately excluded everywhere here.
- */
-const PUBLIC_STATUSES = [
-  OrderStatus.PAID,
-  OrderStatus.PREPARING,
-  OrderStatus.READY,
-  OrderStatus.OUT_FOR_DELIVERY,
-  OrderStatus.COMPLETED,
-  OrderStatus.CANCELLED,
-];
 
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
@@ -527,13 +518,6 @@ export const getOrder = async (req: Request, res: Response) => {
   }
 };
 
-const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
-  [OrderStatus.PAID]: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
-  [OrderStatus.PREPARING]: [OrderStatus.READY, OrderStatus.CANCELLED],
-  [OrderStatus.READY]: [OrderStatus.COMPLETED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED],
-  [OrderStatus.OUT_FOR_DELIVERY]: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
-};
-
 // @desc    Move a paid order through the kitchen/delivery flow
 // @route   PATCH /api/admin/orders/:id/status
 // @access  Private
@@ -551,31 +535,22 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    if (!PUBLIC_STATUSES.includes(order.status) || order.status === OrderStatus.CANCELLED) {
-      return res.status(409).json({ success: false, message: 'Unpaid or cancelled orders cannot move forward' });
-    }
-
-    const allowed = ALLOWED_TRANSITIONS[order.status] || [];
-    if (!allowed.includes(nextStatus)) {
-      return res.status(409).json({
-        success: false,
-        message: `Cannot move an order from ${order.status} to ${nextStatus}`,
+    try {
+      await applyOrderStatusTransition(order, nextStatus, {
+        actorId: req.user?._id as mongoose.Types.ObjectId,
+        note: typeof req.body.note === 'string' ? req.body.note : undefined,
+        source: 'admin',
       });
+    } catch (error) {
+      if (error instanceof OrderTransitionError) {
+        return res.status(error.status).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+        });
+      }
+      throw error;
     }
-
-    order.status = nextStatus;
-    order.statusHistory.push({
-      status: nextStatus,
-      at: new Date(),
-      by: req.user?._id as mongoose.Types.ObjectId,
-      note: typeof req.body.note === 'string' ? req.body.note.slice(0, 300) : undefined,
-    });
-    await order.save();
-
-    broadcastToAdmin(String(order.branchId), 'order-updated', {
-      orderId: order._id,
-      status: order.status,
-    });
 
     res.status(200).json({ success: true, data: order });
   } catch {
@@ -621,12 +596,11 @@ export const cancelOrder = async (req: Request, res: Response) => {
       type: NotificationType.ORDER_CANCELLED,
       title: 'Order cancelled',
       message: `Order ${order.orderNumber} was cancelled`,
-      data: { orderId: order._id, orderNumber: order.orderNumber },
-    });
-
-    broadcastToAdmin(String(order.branchId), 'order-updated', {
-      orderId: order._id,
-      status: order.status,
+      data: {
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        reason: order.cancelReason,
+      },
     });
 
     res.status(200).json({ success: true, data: order });
@@ -729,10 +703,6 @@ export const devMarkOrderPaid = async (req: Request, res: Response) => {
       title: 'Order paid',
       message: `Order ${order.orderNumber} was marked paid (dev)`,
       data: { orderId: order._id, orderNumber: order.orderNumber },
-    });
-    broadcastToAdmin(String(order.branchId), 'order-paid', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
     });
 
     const items = await OrderItem.find({ orderId: order._id }).lean();

@@ -19,6 +19,9 @@ import '../models/Table';
 import '../models/Order';
 import '../models/OrderItem';
 import '../models/Notification';
+import '../models/NotificationEvent';
+import '../models/PushSubscription';
+import '../models/TelegramPairing';
 import '../models/PaymentAttempt';
 import '../models/WebhookEvent';
 
@@ -41,6 +44,9 @@ async function createIndexes(): Promise<void> {
     'Order',
     'OrderItem',
     'Notification',
+    'NotificationEvent',
+    'PushSubscription',
+    'TelegramPairing',
     'PaymentAttempt',
     'WebhookEvent',
   ];

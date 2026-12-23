@@ -36,6 +36,8 @@ const envSchema = z.object({
   // Public URLs
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:4000'),
   ADMIN_BASE_URL: z.string().url().default('http://localhost:4000'),
+  // Public base URL of this API (used for provider callbacks such as SMS DLR)
+  API_BASE_URL: z.string().default(''),
 
   // Verify.ET — receipt verification
   VERIFY_ET_BASE_URL: z.string().url().default('https://verify.et'),

@@ -5,8 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
   Building2,
+  Check,
   Clock,
+  Copy,
+  ExternalLink,
   Image as ImageIcon,
+  MessageCircle,
   Plus,
   Save,
   Settings as SettingsIcon,
@@ -26,7 +30,9 @@ import type {
   PaymentProvider,
   RestaurantSettings,
   SocialLink,
+  TelegramPairingCode,
 } from "@/types";
+import { formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
@@ -83,6 +89,227 @@ function buildDays(hours?: OpeningHour[]): OpeningHour[] {
       isClosed: existing?.isClosed ?? false,
     };
   });
+}
+
+function TelegramPairingSection() {
+  const { selectedBranch, userRole } = useBranch();
+  const { t } = useLanguage();
+  const { toast } = useToast();
+
+  const [busy, setBusy] = useState<"OWNER" | "BRANCH" | null>(null);
+  const [ownerCode, setOwnerCode] = useState<TelegramPairingCode | null>(null);
+  const [branchCode, setBranchCode] = useState<TelegramPairingCode | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const branchId = selectedBranch?.id;
+  const statusQuery = useQuery({
+    queryKey: ["adminNotificationStatus", branchId ?? "all"],
+    queryFn: () => adminApi.getNotificationStatus(),
+    refetchInterval: 15_000,
+  });
+  const status = statusQuery.data;
+  const isOwner = userRole === "OWNER";
+  const configured = Boolean(status?.telegram.configured);
+
+  const generate = async (purpose: "OWNER" | "BRANCH") => {
+    setBusy(purpose);
+    try {
+      const result = await adminApi.createTelegramPairing(purpose);
+      if (purpose === "OWNER") setOwnerCode(result);
+      else setBranchCode(result);
+      toast({
+        title: t("Pairing code generated"),
+        description: t("Send the /start command from Telegram within 15 minutes."),
+        type: "success",
+      });
+      void statusQuery.refetch();
+    } catch (error) {
+      toast({
+        title: t("Could not generate pairing code"),
+        description:
+          error instanceof Error ? error.message : t("Please try again."),
+        type: "error",
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copyCommand = async (code: string, key: string) => {
+    const command = `/start ${code}`;
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+      toast({ title: t("Command copied"), type: "success" });
+    } catch {
+      toast({
+        title: t("Copy failed"),
+        description: command,
+        type: "warning",
+      });
+    }
+  };
+
+  const renderCode = (pairing: TelegramPairingCode, key: string) => (
+    <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-lg font-bold tracking-[0.2em] text-on-surface">
+          {pairing.code}
+        </span>
+        <button
+          type="button"
+          onClick={() => void copyCommand(pairing.code, key)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface"
+        >
+          {copiedKey === key ? (
+            <Check className="w-3.5 h-3.5 text-emerald-600" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
+          {t("Copy /start command")}
+        </button>
+      </div>
+      <p className="text-[11px] text-on-surface-muted">
+        {t("Send this in Telegram")}:{" "}
+        <code className="font-mono text-on-surface">/start {pairing.code}</code>
+      </p>
+      <p className="text-[10px] text-on-surface-faint">
+        {t("Expires")} {formatDateTime(pairing.expiresAt)}
+      </p>
+      {pairing.deepLink && (
+        <a
+          href={pairing.deepLink}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+        >
+          {t("Open private chat with the bot")}
+          <ExternalLink className="w-3 h-3" />
+        </a>
+      )}
+    </div>
+  );
+
+  return (
+    <section
+      id="telegram-pairing"
+      className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+    >
+      <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-outline-variant/40">
+        <div className="flex items-center gap-2">
+          <MessageCircle className="w-4 h-4 text-on-surface-faint" />
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Telegram pairing")}
+          </h2>
+        </div>
+        {status?.telegram.botUsername && (
+          <span className="text-[11px] font-medium text-on-surface-faint">
+            @{status.telegram.botUsername}
+          </span>
+        )}
+      </div>
+
+      <div className="p-5 space-y-4">
+        {status && !configured && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
+            {t("Telegram bot is not configured on the server yet. Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET, then register the webhook at /api/webhooks/telegram.")}
+          </p>
+        )}
+
+        <p className="text-xs text-on-surface-muted leading-relaxed">
+          {t("Use a short-lived pairing code instead of copying chat ids. The bot handles /start <code> and validates every inline action with an HMAC signature.")}
+        </p>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {isOwner && (
+            <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-on-surface">
+                  {t("Owner DM")}
+                </p>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    status?.telegram.ownerPaired
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-slate-50 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {status?.telegram.ownerPaired
+                    ? t("Paired")
+                    : t("Not paired")}
+                </span>
+              </div>
+              <ol className="text-[11px] text-on-surface-muted space-y-1 list-decimal list-inside">
+                <li>{t("Generate a code, then open the bot in a private chat.")}</li>
+                <li>
+                  {t("Send /start <code> to the bot (or tap the deep link below).")}
+                </li>
+                <li>{t("Paid-order and review alerts will arrive in that DM.")}</li>
+              </ol>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={busy === "OWNER"}
+                disabled={Boolean(busy) || !configured}
+                onClick={() => void generate("OWNER")}
+              >
+                {t("Generate owner code")}
+              </Button>
+              {ownerCode && renderCode(ownerCode, "owner")}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-on-surface">
+                {t("Branch group")}
+                {selectedBranch ? ` · ${selectedBranch.name}` : ""}
+              </p>
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                  status?.telegram.branchGroupPaired
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-slate-50 text-slate-600 border-slate-200"
+                }`}
+              >
+                {status?.telegram.branchGroupPaired
+                  ? t("Paired")
+                  : t("Not paired")}
+              </span>
+            </div>
+            {status?.telegram.branchGroupPaired && status.telegram.branchGroupId && (
+              <p className="text-[11px] text-on-surface-faint font-mono break-all">
+                {t("Group id")}: {status.telegram.branchGroupId}
+              </p>
+            )}
+            <ol className="text-[11px] text-on-surface-muted space-y-1 list-decimal list-inside">
+              <li>{t("Create a Telegram group for this branch and add the bot.")}</li>
+              <li>{t("Select the branch in the header and generate a code.")}</li>
+              <li>{t("Send /start <code> inside that group.")}</li>
+            </ol>
+            {!selectedBranch && (
+              <p className="text-[11px] text-amber-700">
+                {t("Select a branch in the header first.")}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={busy === "BRANCH"}
+              disabled={Boolean(busy) || !configured || !selectedBranch}
+              onClick={() => void generate("BRANCH")}
+            >
+              {t("Generate group code")}
+            </Button>
+            {branchCode && renderCode(branchCode, "branch")}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function buildForm(data: RestaurantSettings): SettingsFormState {
@@ -1137,6 +1364,8 @@ export default function AdminSettingsPage() {
           </div>
         </div>
       </section>
+
+      <TelegramPairingSection />
 
       <div className="flex justify-end pb-4">
         <Button

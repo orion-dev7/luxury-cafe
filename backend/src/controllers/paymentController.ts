@@ -10,7 +10,6 @@ import PaymentAttempt, {
 import Notification, { NotificationType } from '../models/Notification';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { createNotification } from '../utils/notification';
-import { broadcastToAdmin } from './sseController';
 import { markOrderExpired } from '../services/orderLifecycle';
 import {
   PaymentServiceError,
@@ -410,12 +409,7 @@ export const rejectPayment = async (req: Request, res: Response) => {
       type: NotificationType.PAYMENT_FAILED,
       title: 'Payment rejected',
       message: `Payment for order ${order.orderNumber} was rejected`,
-      data: { orderId: order._id, orderNumber: order.orderNumber, note },
-    });
-    broadcastToAdmin(String(order.branchId), 'payment-failed', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
-      note,
+      data: { orderId: order._id, orderNumber: order.orderNumber, note, status: order.status },
     });
 
     res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
@@ -507,11 +501,9 @@ export const refundPayment = async (req: Request, res: Response) => {
         orderId: order._id,
         orderNumber: order.orderNumber,
         refundedAmount: order.refundedAmount,
+        reason: note,
+        status: order.status,
       },
-    });
-    broadcastToAdmin(String(order.branchId), 'order-refunded', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
     });
 
     res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });

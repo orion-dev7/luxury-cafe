@@ -44,9 +44,16 @@ const checks: Check[] = [
     detail: env.VERIFY_ET_IMAGE_PROCESSING ? 'enabled (uses image credits)' : 'off — reference entry only',
   },
   {
+    name: 'API callback base',
+    ready: Boolean(env.API_BASE_URL),
+    detail: env.API_BASE_URL
+      ? `${env.API_BASE_URL} — SMS DLR callback`
+      : 'set API_BASE_URL for SMS delivery reports',
+  },
+  {
     name: 'Telegram bot',
     ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET),
-    detail: 'token + webhook secret',
+    detail: 'token + webhook secret; pair owner/branches in Settings',
   },
   {
     name: 'SMS (AfroMessage)',

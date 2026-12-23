@@ -13,6 +13,8 @@ export interface IUser extends Document {
   role: UserRole;
   /** Branches this user may manage. Empty for an OWNER (all branches). */
   branchIds: Types.ObjectId[];
+  /** Telegram private chat id linked via the `/start <code>` pairing flow. */
+  telegramChatId?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -49,6 +51,10 @@ const UserSchema: Schema = new Schema(
         ref: 'Branch',
       },
     ],
+    telegramChatId: {
+      type: String,
+      trim: true,
+    },
     isActive: {
       type: Boolean,
       default: true,

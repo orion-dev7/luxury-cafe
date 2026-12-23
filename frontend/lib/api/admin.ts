@@ -9,9 +9,16 @@ import type {
   DashboardData,
   DeliveryZone,
   Food,
+  DeliveryStatus,
+  NotificationChannel,
+  NotificationChannelStatus,
+  NotificationEventItem,
+  NotificationEventsResponse,
   NotificationItem,
   NotificationsResponse,
   OpeningHour,
+  PushConfig,
+  TelegramPairingCode,
   OrderStatus,
   OrderType,
   PaymentAccount,
@@ -222,6 +229,31 @@ export interface NotificationQueryParams {
   limit?: number;
   unreadOnly?: boolean;
   type?: string;
+}
+
+export interface NotificationEventsQueryParams {
+  limit?: number;
+  type?: string;
+  channel?: NotificationChannel | "";
+  status?: DeliveryStatus | "";
+}
+
+export interface SendTestNotificationInput {
+  channel: NotificationChannel;
+  phone?: string;
+  message?: string;
+  language?: "en" | "am";
+}
+
+export interface RetryDeliveryResponse {
+  event: NotificationEventItem;
+  outcome: { sent: boolean; failed: boolean; skipped: boolean };
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  userAgent?: string;
 }
 
 /* ─── Reports ───────────────────────────────────────────────────────── */
@@ -604,6 +636,58 @@ export const adminApi = {
   markAllNotificationsRead: () =>
     fetcher<{ modified: number }>("/api/admin/notifications/read-all", {
       method: "PATCH",
+    }),
+
+  getNotificationStatus: () =>
+    fetcher<NotificationChannelStatus>("/api/admin/notifications/status"),
+
+  getNotificationEvents: (params?: NotificationEventsQueryParams) =>
+    fetcher<NotificationEventsResponse>(
+      `/api/admin/notifications/events${toQuery({
+        limit: params?.limit,
+        type: params?.type,
+        channel: params?.channel,
+        status: params?.status,
+      })}`,
+    ),
+
+  sendTestNotification: (data: SendTestNotificationInput) =>
+    fetcher<{ event: NotificationEventItem | null }>(
+      "/api/admin/notifications/test",
+      {
+        method: "POST",
+        body: JSON.stringify({ channel: data.channel, phone: data.phone, message: data.message, language: data.language }),
+      },
+    ),
+
+  retryNotificationDelivery: (eventId: string, deliveryId: string) =>
+    fetcher<RetryDeliveryResponse>(
+      `/api/admin/notifications/events/${eventId}/deliveries/${deliveryId}/retry`,
+      { method: "POST" },
+    ),
+
+  createTelegramPairing: (purpose: "OWNER" | "BRANCH") =>
+    fetcher<TelegramPairingCode>("/api/admin/notifications/telegram/pairing", {
+      method: "POST",
+      body: JSON.stringify({ purpose }),
+    }),
+
+  getPushConfig: () =>
+    fetcher<PushConfig>("/api/admin/notifications/push/config"),
+
+  subscribePush: (data: PushSubscriptionInput) =>
+    fetcher<{ id: string; endpoint: string; isActive: boolean }>(
+      "/api/admin/notifications/push/subscribe",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    ),
+
+  unsubscribePush: (endpoint: string) =>
+    fetcher<{ removed: number }>("/api/admin/notifications/push/unsubscribe", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
     }),
 };
 

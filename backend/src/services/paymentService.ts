@@ -9,7 +9,6 @@ import PaymentAttempt, {
 import WebhookEvent from '../models/WebhookEvent';
 import { createNotification } from '../utils/notification';
 import { NotificationType } from '../models/Notification';
-import { broadcastToAdmin } from '../controllers/sseController';
 import { isExpiredUnpaid, markOrderExpired } from './orderLifecycle';
 import {
   evaluateVerifyRecords,
@@ -82,45 +81,31 @@ export const notifyOrderPaid = async (order: any, note?: string) => {
       message: note
         ? `Order ${order.orderNumber} was paid — ${note}`
         : `Order ${order.orderNumber} was marked paid`,
-      data: { orderId: order._id, orderNumber: order.orderNumber },
-    });
-    broadcastToAdmin(String(order.branchId), 'order-paid', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
+      data: { orderId: order._id, orderNumber: order.orderNumber, status: order.status },
     });
   });
 };
 
-const notifyNeedsReview = async (order: any, reason?: string) => {
+export const notifyNeedsReview = async (order: any, reason?: string) => {
   await safeNotify(async () => {
     await createNotification({
       branchId: order.branchId,
       type: NotificationType.PAYMENT_NEEDS_REVIEW,
       title: 'Payment needs review',
       message: `Order ${order.orderNumber} needs payment review${reason ? ` — ${reason}` : ''}`,
-      data: { orderId: order._id, orderNumber: order.orderNumber, reason },
-    });
-    broadcastToAdmin(String(order.branchId), 'payment-needs-review', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
-      reason,
+      data: { orderId: order._id, orderNumber: order.orderNumber, reason, status: order.status },
     });
   });
 };
 
-const notifyPaymentFailed = async (order: any, reason?: string) => {
+export const notifyPaymentFailed = async (order: any, reason?: string) => {
   await safeNotify(async () => {
     await createNotification({
       branchId: order.branchId,
       type: NotificationType.PAYMENT_FAILED,
       title: 'Payment verification failed',
       message: `Payment for order ${order.orderNumber} could not be verified${reason ? ` — ${reason}` : ''}`,
-      data: { orderId: order._id, orderNumber: order.orderNumber, reason },
-    });
-    broadcastToAdmin(String(order.branchId), 'payment-failed', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
-      reason,
+      data: { orderId: order._id, orderNumber: order.orderNumber, reason, status: order.status },
     });
   });
 };

@@ -462,7 +462,102 @@ export type NotificationType =
   | "ORDER_OUT_FOR_DELIVERY"
   | "ORDER_DELIVERED"
   | "ORDER_CANCELLED"
+  | "DAILY_SUMMARY"
   | "SYSTEM";
+
+export type NotificationChannel =
+  | "SSE"
+  | "PUSH"
+  | "TELEGRAM_OWNER"
+  | "TELEGRAM_BRANCH"
+  | "SMS";
+
+export type DeliveryStatus =
+  | "PENDING"
+  | "SENT"
+  | "FAILED"
+  | "DEAD"
+  | "SKIPPED";
+
+export interface NotificationDelivery {
+  id: string;
+  channel: NotificationChannel;
+  status: DeliveryStatus;
+  attempts: number;
+  nextAttemptAt?: string;
+  leaseUntil?: string;
+  lockedBy?: string;
+  lastError?: string;
+  providerMessageId?: string;
+  target?: string;
+  sentAt?: string;
+  deliveredAt?: string;
+  dlrStatus?: string;
+}
+
+export interface NotificationEventItem {
+  id: string;
+  type: NotificationType | string;
+  branchId: string;
+  orderId?: string;
+  dedupeKey: string;
+  title: string;
+  message: string;
+  payload?: Record<string, unknown>;
+  sseEvent?: string;
+  deliveries: NotificationDelivery[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface NotificationEventsResponse {
+  events: NotificationEventItem[];
+  totalCount: number;
+}
+
+export interface NotificationChannelStatus {
+  branchId: string | null;
+  orderTimezone: string;
+  telegram: {
+    configured: boolean;
+    webhookSecretConfigured: boolean;
+    botUsername: string | null;
+    ownerPaired: boolean;
+    ownerChatCount: number;
+    branchGroupPaired: boolean;
+    branchGroupId: string | null;
+  };
+  sms: {
+    provider: string;
+    configured: boolean;
+    senderId: string | null;
+  };
+  push: {
+    configured: boolean;
+    publicKey: string | null;
+    activeSubscriptions: number;
+    mySubscriptions: number;
+  };
+  sse: {
+    connectedClients: number;
+  };
+}
+
+export interface TelegramPairingCode {
+  code: string;
+  purpose: "OWNER" | "BRANCH";
+  expiresAt: string;
+  botUsername: string | null;
+  deepLink: string | null;
+  command: string;
+}
+
+export interface PushConfig {
+  configured: boolean;
+  publicKey: string | null;
+  activeSubscriptions: number;
+  mySubscriptions: number;
+}
 
 export interface NotificationItem {
   id: string;

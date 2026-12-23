@@ -19,6 +19,9 @@ import Table from '../models/Table';
 import Order, { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import Notification, { NotificationType } from '../models/Notification';
+import NotificationEvent from '../models/NotificationEvent';
+import PushSubscription from '../models/PushSubscription';
+import TelegramPairing from '../models/TelegramPairing';
 import PaymentAttempt from '../models/PaymentAttempt';
 import WebhookEvent from '../models/WebhookEvent';
 import { buildTableUrl, createTableToken } from '../services/tokens';
@@ -136,6 +139,9 @@ const seed = async () => {
     Order.deleteMany({}),
     OrderItem.deleteMany({}),
     Notification.deleteMany({}),
+    NotificationEvent.deleteMany({}),
+    PushSubscription.deleteMany({}),
+    TelegramPairing.deleteMany({}),
     PaymentAttempt.deleteMany({}),
     WebhookEvent.deleteMany({}),
   ]);

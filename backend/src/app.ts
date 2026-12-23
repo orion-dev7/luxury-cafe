@@ -20,7 +20,7 @@ import adminPaymentRoutes from './routes/adminPaymentRoutes';
 import adminDashboardRoutes from './routes/adminDashboardRoutes';
 import adminReportRoutes from './routes/adminReportRoutes';
 import adminNotificationRoutes from './routes/adminNotificationRoutes';
-import adminEventRoutes from './routes/adminEventRoutes';
+import adminEventRoutes, { sseTicketRouter } from './routes/adminEventRoutes';
 import publicMenuRoutes from './routes/publicMenuRoutes';
 import publicOrderRoutes from './routes/publicOrderRoutes';
 import webhookRoutes from './routes/webhookRoutes';
@@ -101,6 +101,7 @@ app.use('/api/admin/dashboard', adminDashboardRoutes);
 app.use('/api/admin/reports', adminReportRoutes);
 app.use('/api/admin/notifications', adminNotificationRoutes);
 app.use('/api/admin/events', adminEventRoutes);
+app.use('/api/admin/sse-ticket', sseTicketRouter);
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
   next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));
