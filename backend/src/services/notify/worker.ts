@@ -149,7 +149,9 @@ const deliverPush = async (event: any): Promise<DeliverySendOutcome> => {
     body: event.message,
     tag: `${event.type}:${event.orderId ? String(event.orderId) : String(event.branchId)}`,
     data: {
-      url: `${env.ADMIN_BASE_URL.replace(/\/+$/, '')}/admin/orders`,
+      url: `${env.ADMIN_BASE_URL.replace(/\/+$/, '')}/admin/orders${
+        event.orderId ? `?order=${encodeURIComponent(String(event.orderId))}` : ''
+      }`,
       orderId: event.orderId ? String(event.orderId) : undefined,
       type: event.type,
     },

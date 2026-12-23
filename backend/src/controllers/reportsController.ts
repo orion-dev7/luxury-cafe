@@ -8,6 +8,7 @@ import {
   getLocalDayBounds,
   localDateKey,
 } from '../utils/time';
+import { previousPeriodRange, summarizeOrders } from '../services/reportPeriod';
 
 const PAID_STATUSES = [
   OrderStatus.PAID,
@@ -63,16 +64,7 @@ const buildReport = async (req: Request) => {
   const ids = orders.map((o: any) => o._id);
   const items = await OrderItem.find({ orderId: { $in: ids } }).lean();
 
-  const summary = {
-    orderCount: orders.length,
-    revenue: round2(orders.reduce((s: number, o: any) => s + (o.total || 0), 0)),
-    vat: round2(orders.reduce((s: number, o: any) => s + (o.vat || 0), 0)),
-    deliveryFees: round2(orders.reduce((s: number, o: any) => s + (o.deliveryFee || 0), 0)),
-    avgOrder: 0,
-    from: range.start.toISOString(),
-    to: new Date(range.end.getTime() - 1).toISOString(),
-  };
-  summary.avgOrder = summary.orderCount ? round2(summary.revenue / summary.orderCount) : 0;
+  const summary = summarizeOrders(orders, range);
 
   const days = new Map<string, { date: string; orders: number; revenue: number }>();
   for (const order of orders as any[]) {
@@ -111,8 +103,22 @@ const buildReport = async (req: Request) => {
   }
   const topItems = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
 
+  let compare:
+    | { summary: ReturnType<typeof summarizeOrders> }
+    | undefined;
+  if (req.query.compare === 'true' || req.query.compare === '1') {
+    const previousRange = previousPeriodRange(range);
+    const previousOrders = await Order.find({
+      ...scope,
+      status: { $in: PAID_STATUSES },
+      createdAt: { $gte: previousRange.start, $lt: previousRange.end },
+    }).lean();
+    compare = { summary: summarizeOrders(previousOrders, previousRange) };
+  }
+
   return {
     summary,
+    ...(compare ? { compare } : {}),
     byDay,
     byType: [...types.values()],
     byPaymentMethod,

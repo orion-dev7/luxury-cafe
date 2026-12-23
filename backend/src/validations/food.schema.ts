@@ -1,5 +1,51 @@
 import { z } from 'zod';
 import { mongoId } from './auth.schema';
+import { ALLERGENS } from '../models/Food';
+
+const foodOptionSchema = z.object({
+  id: z.string().trim().min(1).max(64).optional(),
+  name: z.string().trim().min(1, 'Option name is required').max(120),
+  nameAm: z.string().trim().max(120).optional(),
+  nameOm: z.string().trim().max(120).optional(),
+  priceDelta: z.number().min(0, 'Price delta cannot be negative').max(1_000_000).optional().default(0),
+  isDefault: z.boolean().optional().default(false),
+  isAvailable: z.boolean().optional().default(true),
+  sortOrder: z.number().int().min(0).optional().default(0),
+});
+
+const foodOptionGroupSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    name: z.string().trim().min(1, 'Group name is required').max(120),
+    nameAm: z.string().trim().max(120).optional(),
+    nameOm: z.string().trim().max(120).optional(),
+    description: z.string().trim().max(300).optional(),
+    descriptionAm: z.string().trim().max(300).optional(),
+    descriptionOm: z.string().trim().max(300).optional(),
+    required: z.boolean().optional().default(false),
+    minSelections: z.number().int().min(0).max(20).optional().default(0),
+    maxSelections: z.number().int().min(1).max(20).optional().default(1),
+    sortOrder: z.number().int().min(0).optional().default(0),
+    isActive: z.boolean().optional().default(true),
+    options: z.array(foodOptionSchema).min(1, 'Add at least one option').max(20, 'Too many options'),
+  })
+  .superRefine((group, ctx) => {
+    if (group.minSelections > group.maxSelections) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Minimum selections cannot exceed maximum selections',
+        path: ['minSelections'],
+      });
+    }
+    const ids = group.options.map((option) => option.id).filter(Boolean);
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Option ids must be unique within a group',
+        path: ['options'],
+      });
+    }
+  });
 
 // ─── Create Food ────────────────────────────────────────────────────────────
 
@@ -25,6 +71,14 @@ export const createFoodSchema = z.object({
   isSpicy: z.boolean().optional().default(false),
   containsNuts: z.boolean().optional().default(false),
   isGlutenFree: z.boolean().optional().default(false),
+  optionGroups: z
+    .array(foodOptionGroupSchema)
+    .max(8, 'Too many option groups')
+    .optional()
+    .default([]),
+  allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length).optional().default([]),
+  prepMinutes: z.number().int().min(0).max(240).optional(),
+  relatedFoodIds: z.array(mongoId).max(4, 'Choose up to 4 paired dishes').optional().default([]),
 });
 
 // ─── Update Food (all fields optional) ──────────────────────────────────────

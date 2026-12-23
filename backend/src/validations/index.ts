@@ -44,6 +44,7 @@ export {
   submitPaymentSchema,
   approvePaymentSchema,
   rejectPaymentSchema,
+  requestProofSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
 } from './payment.schema';

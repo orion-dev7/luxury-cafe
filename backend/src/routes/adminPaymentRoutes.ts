@@ -4,6 +4,7 @@ import {
   getPaymentsSummary,
   approvePayment,
   rejectPayment,
+  requestPaymentProof,
   refundPayment,
   recordCashPayment,
 } from '../controllers/paymentController';
@@ -13,6 +14,7 @@ import { ORDER_ADMIN_ROLES } from '../config/permissions';
 import {
   approvePaymentSchema,
   rejectPaymentSchema,
+  requestProofSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
   idParamSchema,
@@ -35,6 +37,12 @@ router.post(
   validate(idParamSchema('orderId'), 'params'),
   validate(rejectPaymentSchema),
   rejectPayment
+);
+router.post(
+  '/:orderId/request-proof',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(requestProofSchema),
+  requestPaymentProof
 );
 router.post(
   '/:orderId/refund',

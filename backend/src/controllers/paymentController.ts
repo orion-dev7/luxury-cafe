@@ -115,7 +115,9 @@ export const getPaymentsSummary = async (req: Request, res: Response) => {
         $or: [
           {
             status: OrderStatus.AWAITING_PAYMENT,
-            paymentStatus: { $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED] },
+            paymentStatus: {
+              $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
+            },
           },
           { status: OrderStatus.EXPIRED, paymentStatus: PaymentStatus.UNPAID },
         ],
@@ -154,7 +156,9 @@ export const getPayments = async (req: Request, res: Response) => {
         $or: [
           {
             status: OrderStatus.AWAITING_PAYMENT,
-            paymentStatus: { $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED] },
+            paymentStatus: {
+              $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
+            },
           },
           { status: OrderStatus.EXPIRED, paymentStatus: PaymentStatus.UNPAID },
         ],
@@ -410,6 +414,93 @@ export const rejectPayment = async (req: Request, res: Response) => {
       title: 'Payment rejected',
       message: `Payment for order ${order.orderNumber} was rejected`,
       data: { orderId: order._id, orderNumber: order.orderNumber, note, status: order.status },
+    });
+
+    res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Ask the customer for a new payment proof (rejected attempt, unpaid stays unpaid)
+// @route   POST /api/admin/payments/:orderId/request-proof
+// @route   POST /api/admin/orders/:orderId/payment/request-proof
+// @access  Private
+export const requestPaymentProof = async (req: Request, res: Response) => {
+  try {
+    const order = await loadOrder(req);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (
+      order.paymentStatus === PaymentStatus.PAID ||
+      order.paymentStatus === PaymentStatus.REFUNDED
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'A paid or refunded order cannot request new payment proof',
+      });
+    }
+    if (
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.COMPLETED ||
+      order.status === OrderStatus.EXPIRED
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order can no longer accept payment proof',
+      });
+    }
+    if (
+      ![
+        PaymentStatus.SUBMITTED,
+        PaymentStatus.VERIFYING,
+        PaymentStatus.NEEDS_REVIEW,
+      ].includes(order.paymentStatus as PaymentStatus)
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'There is no payment proof awaiting review for this order',
+      });
+    }
+
+    const note =
+      typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
+    const now = new Date();
+
+    order.paymentStatus = PaymentStatus.NEEDS_PROOF;
+    order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
+    order.reviewedAt = now;
+    order.reviewNote = note || 'Please submit a new payment proof for this order.';
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: order.status,
+      at: now,
+      by: req.user?._id as mongoose.Types.ObjectId,
+      note: `New payment proof requested${note ? `: ${note}` : ''}`,
+    });
+
+    const attempt = await loadLatestAttemptDoc(order._id);
+    if (attempt) {
+      attempt.reviewDecision = PaymentAttemptDecision.REJECTED;
+      attempt.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
+      attempt.reviewedAt = now;
+      attempt.reviewNote = order.reviewNote;
+      await attempt.save();
+    }
+    await order.save();
+
+    await createNotification({
+      branchId: order.branchId,
+      type: NotificationType.PAYMENT_FAILED,
+      title: 'New payment proof requested',
+      message: `A new payment proof was requested for order ${order.orderNumber}`,
+      data: {
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        reason: order.reviewNote,
+        language: 'en',
+      },
     });
 
     res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });

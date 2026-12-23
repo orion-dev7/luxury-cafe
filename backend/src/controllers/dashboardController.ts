@@ -5,6 +5,10 @@ import Branch from '../models/Branch';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { env } from '../config/env';
 import { getLocalDayBounds } from '../utils/time';
+import {
+  buildDashboardComparison,
+  previousDayBounds,
+} from '../services/dashboardMetrics';
 
 const PAID_STATUSES = [
   OrderStatus.PAID,
@@ -50,7 +54,9 @@ const attachItems = async (orders: any[]) => {
 export const getDashboard = async (req: Request, res: Response) => {
   try {
     const scope = await branchFilter(req);
-    const { start, end } = getLocalDayBounds(new Date(), env.ORDER_TIMEZONE);
+    const now = new Date();
+    const { start, end } = getLocalDayBounds(now, env.ORDER_TIMEZONE);
+    const previousBounds = previousDayBounds(now, env.ORDER_TIMEZONE);
 
     const [
       todayOrders,
@@ -59,6 +65,8 @@ export const getDashboard = async (req: Request, res: Response) => {
       needsReview,
       recentOrders,
       branchCount,
+      previousOrders,
+      previousNeedsReviewCount,
     ] = await Promise.all([
       Order.find({
         ...scope,
@@ -81,11 +89,48 @@ export const getDashboard = async (req: Request, res: Response) => {
         .limit(8)
         .lean(),
       Branch.countDocuments({ isActive: true }),
+      Order.find({
+        ...scope,
+        status: { $in: PAID_STATUSES },
+        $or: [
+          { paidAt: { $gte: previousBounds.start, $lt: previousBounds.end } },
+          { paidAt: null, createdAt: { $gte: previousBounds.start, $lt: previousBounds.end } },
+        ],
+      }).lean(),
+      Order.countDocuments({
+        ...scope,
+        paymentStatus: {
+          $in: [PaymentStatus.SUBMITTED, PaymentStatus.VERIFYING, PaymentStatus.NEEDS_REVIEW],
+        },
+        createdAt: { $gte: previousBounds.start, $lt: previousBounds.end },
+      }),
     ]);
 
     const todayRevenue = round2(todayOrders.reduce((sum, o: any) => sum + (o.total || 0), 0));
     const todayOrderCount = todayOrders.length;
     const avgOrder = todayOrderCount ? round2(todayRevenue / todayOrderCount) : 0;
+    const previousRevenue = round2(
+      previousOrders.reduce((sum, o: any) => sum + (o.total || 0), 0)
+    );
+    const previousOrderCount = previousOrders.length;
+    const previousAvgOrder = previousOrderCount
+      ? round2(previousRevenue / previousOrderCount)
+      : 0;
+    const comparison = buildDashboardComparison(
+      {
+        revenue: todayRevenue,
+        orderCount: todayOrderCount,
+        avgOrder,
+        needsReview,
+      },
+      {
+        revenue: previousRevenue,
+        orderCount: previousOrderCount,
+        avgOrder: previousAvgOrder,
+        needsReview: previousNeedsReviewCount,
+      },
+      previousBounds.dateKey
+    );
 
     const todayItems = await OrderItem.find({
       orderId: { $in: todayOrders.map((o: any) => o._id) },
@@ -115,6 +160,7 @@ export const getDashboard = async (req: Request, res: Response) => {
         activeOrders,
         awaitingPayment,
         needsReview,
+        comparison,
         topItems,
         recentOrders: await attachItems(recentOrders),
         branchCount,

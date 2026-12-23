@@ -14,7 +14,12 @@ export type PricingErrorCode =
   | 'FOOD_SOLD_OUT'
   | 'DELIVERY_DISABLED'
   | 'INVALID_ZONE'
-  | 'MIN_ORDER';
+  | 'MIN_ORDER'
+  | 'INVALID_OPTIONS'
+  | 'OPTION_REQUIRED'
+  | 'OPTION_MIN'
+  | 'OPTION_MAX'
+  | 'OPTION_UNAVAILABLE';
 
 export class PricingError extends Error {
   code: PricingErrorCode;
@@ -43,6 +48,30 @@ export interface PricingBranch {
   deliveryZones?: PricingZone[];
 }
 
+export interface PricingFoodOption {
+  id?: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  priceDelta?: number;
+  isDefault?: boolean;
+  isAvailable?: boolean;
+  sortOrder?: number;
+}
+
+export interface PricingFoodOptionGroup {
+  id?: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  required?: boolean;
+  minSelections?: number;
+  maxSelections?: number;
+  sortOrder?: number;
+  isActive?: boolean;
+  options?: PricingFoodOption[];
+}
+
 export interface PricingFood {
   _id?: unknown;
   id?: unknown;
@@ -53,12 +82,27 @@ export interface PricingFood {
   price: number;
   isAvailable?: boolean;
   isSoldOut?: boolean;
+  optionGroups?: PricingFoodOptionGroup[];
 }
 
 export interface PricingItemInput {
   foodId: string;
   quantity: number;
   notes?: string;
+  /** Client-selected option ids. Prices are always resolved server-side. */
+  selectedOptionIds?: string[];
+}
+
+export interface PricedSelectedOption {
+  groupId: string;
+  groupName: string;
+  groupNameAm?: string;
+  groupNameOm?: string;
+  optionId: string;
+  optionName: string;
+  optionNameAm?: string;
+  optionNameOm?: string;
+  priceDelta: number;
 }
 
 export interface PricedItem {
@@ -66,6 +110,9 @@ export interface PricedItem {
   name: string;
   nameAm?: string;
   nameOm?: string;
+  basePrice: number;
+  optionsPrice: number;
+  selectedOptions: PricedSelectedOption[];
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -100,6 +147,143 @@ export function extractInclusiveVat(
 }
 
 const idOf = (value: unknown): string => (value == null ? '' : String(value));
+
+const optionKey = (group: PricingFoodOptionGroup, index: number, option?: PricingFoodOption, optionIndex?: number) => {
+  const fallbackGroup = `group-${index}`;
+  const groupId = group.id ? String(group.id) : fallbackGroup;
+  if (option === undefined || optionIndex === undefined) return groupId;
+  return option.id ? String(option.id) : `${groupId}-option-${optionIndex}`;
+};
+
+const resolveSelectedOptions = (
+  food: PricingFood,
+  selectedOptionIds: unknown
+): { selectedOptions: PricedSelectedOption[]; optionsPrice: number } => {
+  if (selectedOptionIds !== undefined && !Array.isArray(selectedOptionIds)) {
+    throw new PricingError('INVALID_OPTIONS', 'Selected options must be a list');
+  }
+  const ids = ((selectedOptionIds as unknown[]) || []).map((value) => String(value));
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (!id || seen.has(id)) {
+      throw new PricingError('INVALID_OPTIONS', 'Duplicate or empty option selection');
+    }
+    seen.add(id);
+  }
+
+  const groups = (Array.isArray(food.optionGroups) ? food.optionGroups : [])
+    .map((group, index) => ({
+      group,
+      index,
+      groupId: optionKey(group, index),
+      active: group.isActive !== false,
+    }))
+    .filter((entry) => entry.active)
+    .sort((a, b) => (a.group.sortOrder ?? a.index) - (b.group.sortOrder ?? b.index));
+
+  const resolved: {
+    groupId: string;
+    group: PricingFoodOptionGroup;
+    option: PricingFoodOption;
+    optionId: string;
+    sortGroup: number;
+    sortOption: number;
+  }[] = [];
+  const groupCounts = new Map<string, number>();
+
+  for (const id of ids) {
+    let found: (typeof resolved)[number] | undefined;
+    for (const entry of groups) {
+      const options = Array.isArray(entry.group.options) ? entry.group.options : [];
+      for (let oi = 0; oi < options.length; oi++) {
+        if (optionKey(entry.group, entry.index, options[oi], oi) === id) {
+          found = {
+            groupId: entry.groupId,
+            group: entry.group,
+            option: options[oi],
+            optionId: id,
+            sortGroup: entry.group.sortOrder ?? entry.index,
+            sortOption: options[oi].sortOrder ?? oi,
+          };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (!found) {
+      throw new PricingError(
+        'INVALID_OPTIONS',
+        `One of the selected options is not available for ${food.name}`
+      );
+    }
+    if (found.option.isAvailable === false) {
+      throw new PricingError(
+        'OPTION_UNAVAILABLE',
+        `${found.option.name} is not available for ${food.name}`,
+        409
+      );
+    }
+    groupCounts.set(found.groupId, (groupCounts.get(found.groupId) || 0) + 1);
+    resolved.push(found);
+  }
+
+  for (const entry of groups) {
+    const { group, groupId } = entry;
+    const count = groupCounts.get(groupId) || 0;
+    const minSelections = Math.max(
+      group.required ? 1 : 0,
+      Number.isFinite(Number(group.minSelections)) ? Number(group.minSelections) : 0
+    );
+    const configuredMax = Number(group.maxSelections);
+    const maxSelections = Number.isFinite(configuredMax) && configuredMax > 0
+      ? configuredMax
+      : group.required
+        ? 1
+        : Math.max(1, (group.options || []).length);
+    if (group.required && count === 0) {
+      throw new PricingError(
+        'OPTION_REQUIRED',
+        `Choose an option for ${group.name}`,
+        400
+      );
+    }
+    if (count < minSelections) {
+      throw new PricingError(
+        'OPTION_MIN',
+        `Choose at least ${minSelections} option${minSelections === 1 ? '' : 's'} for ${group.name}`,
+        400
+      );
+    }
+    if (count > maxSelections) {
+      throw new PricingError(
+        'OPTION_MAX',
+        `Choose at most ${maxSelections} option${maxSelections === 1 ? '' : 's'} for ${group.name}`,
+        400
+      );
+    }
+  }
+
+  const sorted = resolved.sort(
+    (a, b) => a.sortGroup - b.sortGroup || a.sortOption - b.sortOption
+  );
+  const selectedOptions: PricedSelectedOption[] = sorted.map(
+    ({ group, option, groupId, optionId }) => ({
+      groupId,
+      groupName: group.name,
+      groupNameAm: group.nameAm,
+      groupNameOm: group.nameOm,
+      optionId,
+      optionName: option.name,
+      optionNameAm: option.nameAm,
+      optionNameOm: option.nameOm,
+      priceDelta: roundMoney(Math.max(0, Number(option.priceDelta) || 0)),
+    })
+  );
+  const optionsPrice = roundMoney(
+    selectedOptions.reduce((sum, option) => sum + option.priceDelta, 0)
+  );
+  return { selectedOptions, optionsPrice };
+};
 
 /**
  * Price an order from the branch's own menu data. Never trusts client prices.
@@ -150,12 +334,20 @@ export function priceOrder(input: {
       );
     }
 
-    const unitPrice = roundMoney(Number(food.price) || 0);
+    const basePrice = roundMoney(Number(food.price) || 0);
+    const { selectedOptions, optionsPrice } = resolveSelectedOptions(
+      food,
+      item.selectedOptionIds
+    );
+    const unitPrice = roundMoney(basePrice + optionsPrice);
     return {
       foodId: idOf(food._id ?? food.id),
       name: food.name,
       nameAm: food.nameAm,
       nameOm: food.nameOm,
+      basePrice,
+      optionsPrice,
+      selectedOptions,
       unitPrice,
       quantity,
       subtotal: roundMoney(unitPrice * quantity),

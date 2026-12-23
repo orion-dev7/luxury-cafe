@@ -12,6 +12,11 @@ const orderItemInput = z.object({
   foodId: mongoId,
   quantity: z.number().int().min(1).max(99),
   notes: z.string().trim().max(300, 'Item note is too long').optional(),
+  /** Option ids resolved against the food's own option groups server-side. */
+  selectedOptionIds: z
+    .array(z.string().trim().min(1).max(64))
+    .max(40, 'Too many options selected')
+    .optional(),
 });
 
 export const createOrderSchema = z.object({

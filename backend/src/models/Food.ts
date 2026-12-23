@@ -1,5 +1,45 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
+export const ALLERGENS = [
+  'NUTS',
+  'GLUTEN',
+  'DAIRY',
+  'EGGS',
+  'SOY',
+  'SESAME',
+  'FISH',
+  'SHELLFISH',
+] as const;
+
+export type Allergen = (typeof ALLERGENS)[number];
+
+export interface IFoodOption {
+  id: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  priceDelta: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+  sortOrder: number;
+}
+
+export interface IFoodOptionGroup {
+  id: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  description?: string;
+  descriptionAm?: string;
+  descriptionOm?: string;
+  required: boolean;
+  minSelections: number;
+  maxSelections: number;
+  sortOrder: number;
+  isActive: boolean;
+  options: IFoodOption[];
+}
+
 export interface IFood extends Document {
   branchId: Types.ObjectId;
   categoryId: Types.ObjectId;
@@ -23,9 +63,48 @@ export interface IFood extends Document {
   isSpicy: boolean;
   containsNuts: boolean;
   isGlutenFree: boolean;
+  optionGroups: IFoodOptionGroup[];
+  allergens: Allergen[];
+  prepMinutes?: number;
+  relatedFoodIds: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
 }
+
+const optionIdDefault = () => new mongoose.Types.ObjectId().toString();
+
+const FoodOptionSchema = new Schema(
+  {
+    id: { type: String, required: true, default: optionIdDefault },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    nameAm: { type: String, trim: true, maxlength: 120 },
+    nameOm: { type: String, trim: true, maxlength: 120 },
+    priceDelta: { type: Number, default: 0, min: 0 },
+    isDefault: { type: Boolean, default: false },
+    isAvailable: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
+const FoodOptionGroupSchema = new Schema(
+  {
+    id: { type: String, required: true, default: optionIdDefault },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    nameAm: { type: String, trim: true, maxlength: 120 },
+    nameOm: { type: String, trim: true, maxlength: 120 },
+    description: { type: String, trim: true, maxlength: 300 },
+    descriptionAm: { type: String, trim: true, maxlength: 300 },
+    descriptionOm: { type: String, trim: true, maxlength: 300 },
+    required: { type: Boolean, default: false },
+    minSelections: { type: Number, default: 0, min: 0 },
+    maxSelections: { type: Number, default: 1, min: 1 },
+    sortOrder: { type: Number, default: 0 },
+    isActive: { type: Boolean, default: true },
+    options: { type: [FoodOptionSchema], default: [] },
+  },
+  { _id: false }
+);
 
 const FoodSchema: Schema = new Schema(
   {
@@ -120,6 +199,23 @@ const FoodSchema: Schema = new Schema(
     isGlutenFree: {
       type: Boolean,
       default: false,
+    },
+    optionGroups: {
+      type: [FoodOptionGroupSchema],
+      default: [],
+    },
+    allergens: {
+      type: [{ type: String, enum: ALLERGENS }],
+      default: [],
+    },
+    prepMinutes: {
+      type: Number,
+      min: 0,
+      max: 240,
+    },
+    relatedFoodIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Food' }],
+      default: [],
     },
   },
   {

@@ -1,4 +1,6 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
+import mongoose from 'mongoose';
 import Food from '../models/Food';
 import Category from '../models/Category';
 import cloudinary from '../utils/cloudinary';
@@ -19,6 +21,52 @@ const branchScope = async (req: Request): Promise<Record<string, unknown>> =>
   req.branchId
     ? { branchId: req.branchId }
     : { branchId: { $in: await accessibleBranchIds(req.user!) } };
+
+const newOptionId = () => new mongoose.Types.ObjectId().toString();
+
+/** Fill missing option/group ids and keep min/max coherent before saving. */
+const normalizeOptionGroups = (groups: any): any[] | undefined => {
+  if (!Array.isArray(groups)) return groups;
+  return groups.map((group: any) => {
+    const minSelections = group.required
+      ? Math.max(1, Number(group.minSelections) || 1)
+      : Math.max(0, Number(group.minSelections) || 0);
+    const maxSelections = Math.max(minSelections, Number(group.maxSelections) || 1);
+    return {
+      ...group,
+      id: typeof group.id === 'string' && group.id.trim() ? group.id.trim() : newOptionId(),
+      minSelections,
+      maxSelections,
+      options: (Array.isArray(group.options) ? group.options : []).map((option: any) => ({
+        ...option,
+        id:
+          typeof option.id === 'string' && option.id.trim()
+            ? option.id.trim()
+            : newOptionId(),
+      })),
+    };
+  });
+};
+
+/** Paired dishes must belong to the same branch. Returns an error message when invalid. */
+const validateRelatedFoodIds = async (
+  branchId: unknown,
+  relatedFoodIds: unknown
+): Promise<string | null> => {
+  if (!Array.isArray(relatedFoodIds) || relatedFoodIds.length === 0) return null;
+  const unique = [...new Set(relatedFoodIds.map(String))];
+  if (unique.some((id) => !isValidObjectId(id))) {
+    return 'One or more paired dishes are invalid';
+  }
+  const count = await Food.countDocuments({
+    _id: { $in: unique },
+    branchId,
+  } as any);
+  if (count !== unique.length) {
+    return 'One or more paired dishes are not on this branch’s menu';
+  }
+  return null;
+};
 
 /** Destroy a Cloudinary asset only when no other food still references the URL. */
 async function destroyImageIfUnused(url: string, exceptFoodId?: unknown) {
@@ -69,6 +117,14 @@ export const createFood = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Invalid category for this branch' });
     }
 
+    const relatedError = await validateRelatedFoodIds(
+      req.branchId,
+      req.body.relatedFoodIds
+    );
+    if (relatedError) {
+      return res.status(400).json({ success: false, message: relatedError });
+    }
+
     let sortOrder = req.body.sortOrder;
     if (sortOrder === undefined) {
       const last = await Food.findOne({ branchId: req.branchId, categoryId: category._id })
@@ -80,6 +136,7 @@ export const createFood = async (req: Request, res: Response) => {
 
     const food = await Food.create({
       ...req.body,
+      optionGroups: normalizeOptionGroups(req.body.optionGroups) ?? [],
       branchId: req.branchId,
       categoryId: category._id,
       sortOrder,
@@ -132,9 +189,22 @@ export const updateFood = async (req: Request, res: Response) => {
       }
     }
 
+    if (req.body.relatedFoodIds !== undefined) {
+      const relatedError = await validateRelatedFoodIds(
+        existing.branchId,
+        req.body.relatedFoodIds
+      );
+      if (relatedError) {
+        return res.status(400).json({ success: false, message: relatedError });
+      }
+    }
+
     const payload = { ...req.body };
     delete payload.branchId;
     delete payload._id;
+    if (payload.optionGroups !== undefined) {
+      payload.optionGroups = normalizeOptionGroups(payload.optionGroups);
+    }
 
     const food = await Food.findOneAndUpdate(
       { _id: existing._id },
@@ -143,6 +213,52 @@ export const updateFood = async (req: Request, res: Response) => {
     );
     invalidateMenuCache(existing.branchId);
     res.status(200).json({ success: true, data: food });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Duplicate a food item as an inactive copy
+// @route   POST /api/admin/foods/:foodId/duplicate
+// @access  Private
+export const duplicateFood = async (req: Request, res: Response) => {
+  try {
+    const source = await Food.findOne({
+      _id: req.params.foodId,
+      ...(await branchScope(req)),
+    }).lean();
+    if (!source) {
+      return res.status(404).json({ success: false, message: 'Food not found' });
+    }
+
+    const last = await Food.findOne({
+      branchId: source.branchId,
+      categoryId: source.categoryId,
+    })
+      .sort({ sortOrder: -1 })
+      .select('sortOrder')
+      .lean();
+
+    const { _id: _sourceId, __v: _version, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } =
+      source as any;
+    const copiedGroups = normalizeOptionGroups(rest.optionGroups) ?? [];
+    const suffix = ' (copy)';
+    const baseName = source.name.slice(0, 200 - suffix.length);
+
+    const copy = await Food.create({
+      ...rest,
+      name: `${baseName}${suffix}`,
+      optionGroups: copiedGroups,
+      isAvailable: false,
+      isSoldOut: false,
+      isNewItem: false,
+      isPopular: false,
+      isChefRecommended: false,
+      sortOrder: (last?.sortOrder ?? -1) + 1,
+    });
+
+    invalidateMenuCache(source.branchId);
+    res.status(201).json({ success: true, data: copy });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }

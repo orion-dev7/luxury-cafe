@@ -6,6 +6,7 @@ import {
   updateFood,
   deleteFood,
   changeFoodAvailability,
+  duplicateFood,
   uploadFoodImage,
   deleteFoodImage,
   reorderFoods,
@@ -34,6 +35,12 @@ router
   .post(validate(createFoodSchema), createFood);
 
 router.patch('/reorder', validate(reorderFoodsSchema), reorderFoods);
+
+router.post(
+  '/:foodId/duplicate',
+  validate(foodIdParamSchema, 'params'),
+  duplicateFood
+);
 
 router
   .route('/:foodId')

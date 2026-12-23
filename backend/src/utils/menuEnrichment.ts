@@ -20,8 +20,23 @@ export const enrichFoodForMenu = (food: any) => {
   if (doc.isVegan) dietarySummary.push('Vegan');
   if (doc.isGlutenFree) dietarySummary.push('Gluten-Free');
 
+  // Customers never see deactivated option groups; unavailable options stay
+  // visible (flagged) so the item sheet can disable them explicitly.
+  const optionGroups = Array.isArray(doc.optionGroups)
+    ? doc.optionGroups
+        .filter((group: any) => group && group.isActive !== false)
+        .map((group: any) => ({
+          ...group,
+          options: Array.isArray(group.options) ? group.options : [],
+        }))
+    : [];
+
   return {
     ...doc,
+    optionGroups,
+    allergens: Array.isArray(doc.allergens) ? doc.allergens : [],
+    prepMinutes: doc.prepMinutes,
+    relatedFoodIds: Array.isArray(doc.relatedFoodIds) ? doc.relatedFoodIds : [],
     thumbnailUrl: imageUrls[0] || doc.imageUrl || undefined,
     dietarySummary,
   };

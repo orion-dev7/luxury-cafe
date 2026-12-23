@@ -47,6 +47,21 @@ export const serializePublicOrder = (
   notes: order.notes,
   expiresAt: order.expiresAt,
   createdAt: order.createdAt,
+  updatedAt: order.updatedAt,
+  paidAt: order.paidAt,
+  cancelledAt: order.cancelledAt,
+  refundedAt: order.refundedAt,
+  paymentMethod: order.paymentMethod,
+  paymentReference: order.paymentReference,
+  proofRequestNote:
+    order.paymentStatus === 'NEEDS_PROOF' ? order.reviewNote || undefined : undefined,
+  statusHistory: (Array.isArray(order.statusHistory) ? order.statusHistory : []).map(
+    (entry: any) => ({
+      status: entry.status,
+      at: entry.at,
+      note: entry.note,
+    })
+  ),
   latestPaymentAttempt: sanitizePublicAttempt(latestAttempt),
   branch: {
     id: branch?._id,
@@ -72,6 +87,9 @@ export const serializePublicOrder = (
     name: item.name,
     nameAm: item.nameAm,
     nameOm: item.nameOm,
+    basePrice: item.basePrice ?? item.unitPrice,
+    optionsPrice: item.optionsPrice ?? 0,
+    selectedOptions: Array.isArray(item.selectedOptions) ? item.selectedOptions : [],
     unitPrice: item.unitPrice,
     quantity: item.quantity,
     subtotal: item.subtotal,

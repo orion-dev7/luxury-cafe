@@ -108,7 +108,7 @@ export const buildOrderKeyboard = (
   rows.push([
     {
       text: '🧾 View',
-      url: `${env.ADMIN_BASE_URL.replace(/\/+$/, '')}/admin/orders`,
+      url: `${env.ADMIN_BASE_URL.replace(/\/+$/, '')}/admin/orders?order=${encodeURIComponent(orderId)}`,
     },
   ]);
   return { inline_keyboard: rows };

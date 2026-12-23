@@ -301,4 +301,44 @@ describe('paymentService.submitReference', () => {
     ).rejects.toMatchObject({ code: 'INVALID_REFERENCE' });
     expect(createSpy).not.toHaveBeenCalled();
   });
-});
+
+  it('allows a customer to resubmit after NEEDS_PROOF', async () => {
+    const order = makeOrder({ paymentStatus: PaymentStatus.NEEDS_PROOF });
+    jest.spyOn(PaymentAttempt, 'findOne').mockReturnValue({
+      lean: jest.fn().mockResolvedValue(null),
+    } as any);
+    mockBranch();
+    mockAttemptCreate();
+    const stub = provider({
+      submit: jest.fn().mockResolvedValue({
+        kind: 'SYNC_RESULT',
+        raw: {
+          success: true,
+          data: [
+            {
+              status: 'success',
+              verified: true,
+              amount: 500,
+              currency: 'ETB',
+              senderName: 'Hana',
+              receiverName: 'Luxury Café Bole',
+              settlementAccountMatch: { matched: true, ambiguous: false, confidence: 1 },
+            },
+          ],
+        },
+        httpStatus: 200,
+      }),
+    });
+
+    const result = await submitReference({
+      order,
+      bank: 'telebirr',
+      reference: 'FT24NEW123',
+      provider: stub,
+    });
+
+    expect(result.outcome).toBe('PAID');
+    expect(order.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(stub.submit).toHaveBeenCalled();
+  });
+})
