@@ -10,8 +10,15 @@ import OrderItem from '../models/OrderItem';
 import Food from '../models/Food';
 import Branch from '../models/Branch';
 import Table from '../models/Table';
+import PaymentAttempt from '../models/PaymentAttempt';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { env } from '../config/env';
+import {
+  getLocalDayBounds,
+  getLocalDayStart,
+  isValidDateKey,
+  shiftDateKey,
+} from '../utils/time';
 import { createNotification } from '../utils/notification';
 import { NotificationType } from '../models/Notification';
 import { priceOrder, PricingError } from '../services/pricing';
@@ -444,6 +451,45 @@ export const getOrders = async (req: Request, res: Response) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
 
+    const paymentStatus =
+      typeof req.query.paymentStatus === 'string' && req.query.paymentStatus.trim()
+        ? req.query.paymentStatus.trim()
+        : undefined;
+    if (
+      paymentStatus &&
+      !Object.values(PaymentStatus).includes(paymentStatus as PaymentStatus)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid payment status: ${paymentStatus}`,
+      });
+    }
+
+    const fromKey =
+      typeof req.query.from === 'string' && req.query.from.trim()
+        ? req.query.from.trim()
+        : undefined;
+    const toKey =
+      typeof req.query.to === 'string' && req.query.to.trim()
+        ? req.query.to.trim()
+        : undefined;
+    if (fromKey && !isValidDateKey(fromKey)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid "from" date — expected YYYY-MM-DD' });
+    }
+    if (toKey && !isValidDateKey(toKey)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid "to" date — expected YYYY-MM-DD' });
+    }
+    if (fromKey && toKey && fromKey > toKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'The start date must be on or before the end date',
+      });
+    }
+
     const filter: Record<string, unknown> = {
       ...(await branchFilter(req)),
       status: { $in: PUBLIC_STATUSES },
@@ -456,8 +502,22 @@ export const getOrders = async (req: Request, res: Response) => {
     ) {
       filter.status = req.query.status;
     }
-    if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
+    if (paymentStatus) filter.paymentStatus = paymentStatus;
     if (req.query.orderType) filter.orderType = req.query.orderType;
+
+    if (fromKey || toKey) {
+      const createdAt: Record<string, Date> = {};
+      if (fromKey) {
+        createdAt.$gte = getLocalDayStart(fromKey, env.ORDER_TIMEZONE);
+      }
+      if (toKey) {
+        createdAt.$lt = getLocalDayStart(
+          shiftDateKey(toKey, 1),
+          env.ORDER_TIMEZONE
+        );
+      }
+      filter.createdAt = createdAt;
+    }
 
     if (req.query.search) {
       const search = String(req.query.search).trim();
@@ -508,10 +568,25 @@ export const getOrder = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    const items = await OrderItem.find({ orderId: order._id }).lean();
+    const [items, attempts] = await Promise.all([
+      OrderItem.find({ orderId: order._id }).lean(),
+      PaymentAttempt.find({ orderId: order._id })
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+    const paymentAttempts = (attempts as any[]).map((attempt) => ({
+      ...attempt,
+      id: attempt._id,
+    }));
     res.status(200).json({
       success: true,
-      data: { ...order, id: order._id, items },
+      data: {
+        ...order,
+        id: order._id,
+        items: (items as any[]).map((item) => ({ ...item, id: item._id })),
+        paymentAttempts,
+        latestAttempt: paymentAttempts[0] ?? null,
+      },
     });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
@@ -614,13 +689,12 @@ export const cancelOrder = async (req: Request, res: Response) => {
 // @access  Private
 export const getTodayOrders = async (req: Request, res: Response) => {
   try {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+    const { start, end } = getLocalDayBounds(new Date(), env.ORDER_TIMEZONE);
 
     const orders = await Order.find({
       ...(await branchFilter(req)),
       status: { $in: PUBLIC_STATUSES },
-      createdAt: { $gte: start },
+      createdAt: { $gte: start, $lt: end },
     })
       .sort({ createdAt: -1 })
       .lean();

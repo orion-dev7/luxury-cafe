@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Clock,
   FileText,
+  Power,
   Settings,
   ShoppingBag,
   Store,
@@ -23,6 +24,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
+import { useToast } from "@/components/shared/Toast";
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   AWAITING_PAYMENT: "Awaiting Payment",
@@ -45,13 +47,52 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export default function AdminDashboardPage() {
-  const { selectedBranch } = useBranch();
+  const { selectedBranch, branches, refreshBranches, userRole } = useBranch();
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const isOwner = userRole === "OWNER";
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["adminDashboard", selectedBranch?.id],
     queryFn: () => adminApi.getDashboard(),
     refetchInterval: 30_000,
+  });
+
+  const acceptingMutation = useMutation({
+    mutationFn: ({
+      id,
+      isAcceptingOrders,
+    }: {
+      id: string;
+      isAcceptingOrders: boolean;
+    }) => adminApi.updateBranch(id, { isAcceptingOrders }),
+    onSuccess: async (updated) => {
+      await refreshBranches();
+      queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["adminBranches"] });
+      queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
+      toast({
+        title: updated.isAcceptingOrders
+          ? t("Orders are open")
+          : t("Orders paused"),
+        description: updated.name
+          ? `${updated.name} — ${
+              updated.isAcceptingOrders
+                ? t("Customers can place new orders.")
+                : t("Customers cannot place new orders.")
+            }`
+          : undefined,
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not update branch"),
+        description: err.message,
+        type: "error",
+      });
+    },
   });
 
   if (isLoading) {
@@ -76,6 +117,23 @@ export default function AdminDashboardPage() {
   const branchClosed = Boolean(
     branch && (!branch.isOpen || !branch.isAcceptingOrders),
   );
+  const toggleBranches = isOwner
+    ? branch
+      ? [
+          {
+            id: branch.id,
+            name: branch.name,
+            isOpen: branch.isOpen,
+            isAcceptingOrders: branch.isAcceptingOrders,
+          },
+        ]
+      : branches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          isOpen: b.isOpen,
+          isAcceptingOrders: b.isAcceptingOrders,
+        }))
+    : [];
 
   const stats = [
     {
@@ -142,7 +200,11 @@ export default function AdminDashboardPage() {
                 : t("This branch is not accepting orders.")}
             </p>
             <p className="text-on-surface-muted mt-0.5">
-              {t("Customers cannot place new orders until you reopen it in Settings.")}
+              {!branch.isOpen
+                ? t("Open the branch in Settings before customers can order.")
+                : t(
+                    "Toggle accepting orders below to reopen ordering for this branch.",
+                  )}
             </p>
           </div>
           <Link
@@ -151,6 +213,66 @@ export default function AdminDashboardPage() {
           >
             {t("Open Settings")}
           </Link>
+        </div>
+      )}
+
+      {/* Accepting-orders toggle (owners) */}
+      {isOwner && toggleBranches.length > 0 && (
+        <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-xs space-y-3">
+          <div className="flex items-center gap-2">
+            <Power className="w-4 h-4 text-on-surface-faint" />
+            <h2 className="text-sm font-bold text-on-surface">
+              {t("Accepting orders")}
+            </h2>
+          </div>
+          <div className="divide-y divide-outline-variant/40">
+            {toggleBranches.map((b) => {
+              const isPending =
+                acceptingMutation.isPending &&
+                acceptingMutation.variables?.id === b.id;
+              const nextValue = !b.isAcceptingOrders;
+              return (
+                <div
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-on-surface">
+                      {b.name}
+                    </p>
+                    <p className="text-[11px] text-on-surface-muted mt-0.5">
+                      {b.isAcceptingOrders
+                        ? t("Customers can place new orders.")
+                        : t("New orders are paused.")}
+                      {!b.isOpen ? ` · ${t("Branch marked closed")}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={b.isAcceptingOrders}
+                    aria-label={`${t("Accepting orders")} — ${b.name}`}
+                    disabled={isPending}
+                    onClick={() =>
+                      acceptingMutation.mutate({
+                        id: b.id,
+                        isAcceptingOrders: nextValue,
+                      })
+                    }
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                      b.isAcceptingOrders ? "bg-success" : "bg-outline-variant"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        b.isAcceptingOrders ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -227,8 +349,12 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-2 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-outline-variant/40">
             <div>
-              <h2 className="text-sm font-bold text-on-surface">
-                {t("Recent Orders")}
+              <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
+                {t("Live Order Feed")}
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-success">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+                  {t("Live")}
+                </span>
               </h2>
               <p className="text-[11px] text-on-surface-muted mt-0.5">
                 {t("Paid orders only — unpaid drafts never reach the kitchen")}

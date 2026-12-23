@@ -42,3 +42,13 @@ export const refundPaymentSchema = z.object({
   method: z.string().trim().max(40).optional(),
   reference: z.string().trim().max(120).optional(),
 });
+
+export const recordCashPaymentSchema = z.object({
+  amount: z
+    .number()
+    .positive('Cash amount must be greater than 0')
+    .max(1_000_000)
+    .optional(),
+  note: z.string().trim().max(300, 'Note is too long').optional(),
+  reference: z.string().trim().max(120, 'Reference is too long').optional(),
+});

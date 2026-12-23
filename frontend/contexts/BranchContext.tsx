@@ -74,6 +74,29 @@ export const BranchProvider = ({
       const list = Array.isArray(branchesData) ? branchesData : [];
       setBranches(list);
 
+      const current = selectedBranchRef.current;
+      if (current) {
+        // Keep the selected branch object in sync with refreshed fields
+        // (e.g. isAcceptingOrders) and drop it if it is no longer accessible.
+        const refreshed = list.find((b) => b.id === current.id);
+        if (refreshed) {
+          commitSelectedBranch(refreshed);
+        } else if (isOwner) {
+          commitSelectedBranch(null);
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("selectedBranchId");
+          }
+        } else if (list.length > 0) {
+          commitSelectedBranch(list[0]);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("selectedBranchId", list[0].id);
+          }
+        } else {
+          commitSelectedBranch(null);
+        }
+        return;
+      }
+
       if (list.length > 0 && !selectedBranchRef.current) {
         const storedBranchId =
           typeof window !== "undefined"

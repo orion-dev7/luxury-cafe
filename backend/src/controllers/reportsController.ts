@@ -2,6 +2,12 @@ import { Request, Response } from 'express';
 import Order, { OrderStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
+import { env } from '../config/env';
+import {
+  getLocalDateRange,
+  getLocalDayBounds,
+  localDateKey,
+} from '../utils/time';
 
 const PAID_STATUSES = [
   OrderStatus.PAID,
@@ -12,31 +18,46 @@ const PAID_STATUSES = [
 ];
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const dayKey = (d: Date) => new Date(d).toISOString().slice(0, 10);
 
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
   return { branchId: { $in: await accessibleBranchIds(req.user!) } };
 };
 
-const dateRange = (query: Request['query']) => {
-  const to = query.to ? new Date(String(query.to)) : new Date();
-  const from = query.from
-    ? new Date(String(query.from))
-    : new Date(to.getTime() - 6 * 24 * 60 * 60 * 1000);
-  from.setHours(0, 0, 0, 0);
-  to.setHours(23, 59, 59, 999);
-  return { from, to };
+class DateRangeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DateRangeError';
+  }
+}
+
+const resolveRange = (query: Request['query']) => {
+  const fromKey =
+    typeof query.from === 'string' && query.from.trim()
+      ? query.from.trim()
+      : undefined;
+  const toKey =
+    typeof query.to === 'string' && query.to.trim()
+      ? query.to.trim()
+      : undefined;
+  try {
+    return getLocalDateRange(fromKey, toKey, { timeZone: env.ORDER_TIMEZONE });
+  } catch (error) {
+    throw new DateRangeError(
+      error instanceof Error ? error.message : 'Invalid date range'
+    );
+  }
 };
 
 const buildReport = async (req: Request) => {
   const scope = await branchFilter(req);
-  const { from, to } = dateRange(req.query);
+  const range = resolveRange(req.query);
+  const timeZone = env.ORDER_TIMEZONE;
 
   const orders = await Order.find({
     ...scope,
     status: { $in: PAID_STATUSES },
-    createdAt: { $gte: from, $lte: to },
+    createdAt: { $gte: range.start, $lt: range.end },
   }).lean();
 
   const ids = orders.map((o: any) => o._id);
@@ -48,14 +69,14 @@ const buildReport = async (req: Request) => {
     vat: round2(orders.reduce((s: number, o: any) => s + (o.vat || 0), 0)),
     deliveryFees: round2(orders.reduce((s: number, o: any) => s + (o.deliveryFee || 0), 0)),
     avgOrder: 0,
-    from: from.toISOString(),
-    to: to.toISOString(),
+    from: range.start.toISOString(),
+    to: new Date(range.end.getTime() - 1).toISOString(),
   };
   summary.avgOrder = summary.orderCount ? round2(summary.revenue / summary.orderCount) : 0;
 
   const days = new Map<string, { date: string; orders: number; revenue: number }>();
   for (const order of orders as any[]) {
-    const key = dayKey(order.createdAt);
+    const key = localDateKey(new Date(order.createdAt), timeZone);
     const entry = days.get(key) || { date: key, orders: 0, revenue: 0 };
     entry.orders += 1;
     entry.revenue = round2(entry.revenue + (order.total || 0));
@@ -71,6 +92,16 @@ const buildReport = async (req: Request) => {
     types.set(order.orderType, entry);
   }
 
+  const methods = new Map<string, { method: string; orders: number; revenue: number }>();
+  for (const order of orders as any[]) {
+    const method = String(order.paymentMethod || 'UNKNOWN').toUpperCase();
+    const entry = methods.get(method) || { method, orders: 0, revenue: 0 };
+    entry.orders += 1;
+    entry.revenue = round2(entry.revenue + (order.total || 0));
+    methods.set(method, entry);
+  }
+  const byPaymentMethod = [...methods.values()].sort((a, b) => b.revenue - a.revenue);
+
   const itemMap = new Map<string, { name: string; quantity: number; revenue: number }>();
   for (const item of items as any[]) {
     const entry = itemMap.get(item.name) || { name: item.name, quantity: 0, revenue: 0 };
@@ -84,6 +115,7 @@ const buildReport = async (req: Request) => {
     summary,
     byDay,
     byType: [...types.values()],
+    byPaymentMethod,
     topItems,
     orders: orders as any[],
   };
@@ -97,7 +129,10 @@ export const getReports = async (req: Request, res: Response) => {
     const report = await buildReport(req);
     const { orders: _orders, ...payload } = report;
     res.status(200).json({ success: true, data: payload });
-  } catch {
+  } catch (error) {
+    if (error instanceof DateRangeError) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
@@ -107,21 +142,19 @@ export const getReports = async (req: Request, res: Response) => {
 // @access  Private
 export const getTodayReport = async (req: Request, res: Response) => {
   try {
-    const today = new Date();
-    const from = new Date(today);
-    from.setHours(0, 0, 0, 0);
-    const to = new Date(today);
-    to.setHours(23, 59, 59, 999);
-
+    const { dateKey } = getLocalDayBounds(new Date(), env.ORDER_TIMEZONE);
     const reqLike = {
       ...req,
-      query: { ...req.query, from: from.toISOString(), to: to.toISOString() },
+      query: { ...req.query, from: dateKey, to: dateKey },
     } as unknown as Request;
 
     const report = await buildReport(reqLike);
     const { orders: _orders, ...payload } = report;
     res.status(200).json({ success: true, data: payload });
-  } catch {
+  } catch (error) {
+    if (error instanceof DateRangeError) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
@@ -131,7 +164,7 @@ const csvCell = (value: unknown) => {
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 };
 
-// @desc    Export report CSV (type: orders | items | days)
+// @desc    Export report CSV (type: orders | items | days | payments)
 // @route   GET /api/admin/reports/export/:type
 // @access  Private
 export const exportReportCSV = async (req: Request, res: Response) => {
@@ -144,6 +177,23 @@ export const exportReportCSV = async (req: Request, res: Response) => {
       rows = report.topItems;
     } else if (type === 'days') {
       rows = report.byDay;
+    } else if (type === 'payments') {
+      rows = report.orders.map((o: any) => ({
+        orderNumber: o.orderNumber,
+        paidAt: o.paidAt || '',
+        orderType: o.orderType,
+        customerName: o.customerName,
+        status: o.status,
+        paymentMethod: o.paymentMethod || '',
+        paymentReference: o.paymentReference || '',
+        paymentAccount: o.paymentAccount || '',
+        total: o.total,
+        paidAmount: o.paidAmount ?? o.total,
+        refundedAmount: o.refundedAmount ?? '',
+        refundMethod: o.refundMethod || '',
+        refundReference: o.refundReference || '',
+        refundedAt: o.refundedAt || '',
+      }));
     } else {
       rows = report.orders.map((o: any) => ({
         orderNumber: o.orderNumber,
@@ -170,7 +220,10 @@ export const exportReportCSV = async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="report-${type}.csv"`);
     res.status(200).send(csv);
-  } catch {
+  } catch (error) {
+    if (error instanceof DateRangeError) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };

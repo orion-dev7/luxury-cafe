@@ -15,6 +15,7 @@ import {
   List,
   MapPin,
   Phone,
+  RotateCcw,
   Search,
   Store,
   XCircle,
@@ -36,6 +37,7 @@ import EmptyState from "@/components/shared/EmptyState";
 import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
 
 const PAGE_SIZE = 20;
 
@@ -115,6 +117,16 @@ const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   REFUNDED: "Refunded",
 };
 
+const PAYMENT_STATUS_OPTIONS: PaymentStatus[] = [
+  "UNPAID",
+  "SUBMITTED",
+  "VERIFYING",
+  "NEEDS_REVIEW",
+  "PAID",
+  "FAILED",
+  "REFUNDED",
+];
+
 const PAYMENT_STYLES: Record<string, string> = {
   PAID: "bg-emerald-50 text-emerald-700 border-emerald-200",
   SUBMITTED: "bg-sky-50 text-sky-700 border-sky-200",
@@ -164,12 +176,24 @@ export default function AdminOrdersPage() {
   const [page, setPage] = useState(1);
   const [statusTab, setStatusTab] = useState<OrderStatus | "ALL">("ALL");
   const [orderType, setOrderType] = useState<OrderType | "ALL">("ALL");
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "ALL">(
+    "ALL",
+  );
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundNote, setRefundNote] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundMethod, setRefundMethod] = useState("");
+  const [refundReference, setRefundReference] = useState("");
+
+  const dateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -185,7 +209,10 @@ export default function AdminOrdersPage() {
       selectedBranch?.id ?? "all",
       page,
       statusTab,
+      paymentStatus,
       orderType,
+      dateFrom,
+      dateTo,
       search,
     ],
     queryFn: () =>
@@ -193,10 +220,13 @@ export default function AdminOrdersPage() {
         page,
         limit: PAGE_SIZE,
         status: statusTab === "ALL" ? undefined : statusTab,
+        paymentStatus: paymentStatus === "ALL" ? undefined : paymentStatus,
         orderType: orderType === "ALL" ? undefined : orderType,
+        from: dateFrom || undefined,
+        to: dateTo || undefined,
         search: search || undefined,
       }),
-    enabled: viewMode === "list",
+    enabled: viewMode === "list" && !dateRangeInvalid,
     placeholderData: (prev) => prev,
   });
 
@@ -205,17 +235,23 @@ export default function AdminOrdersPage() {
       "adminOrders",
       "board",
       selectedBranch?.id ?? "all",
+      paymentStatus,
       orderType,
+      dateFrom,
+      dateTo,
       search,
     ],
     queryFn: () =>
       adminApi.getOrders({
         page: 1,
         limit: 100,
+        paymentStatus: paymentStatus === "ALL" ? undefined : paymentStatus,
         orderType: orderType === "ALL" ? undefined : orderType,
+        from: dateFrom || undefined,
+        to: dateTo || undefined,
         search: search || undefined,
       }),
-    enabled: viewMode === "board",
+    enabled: viewMode === "board" && !dateRangeInvalid,
     placeholderData: (prev) => prev,
     refetchInterval: 15_000,
   });
@@ -331,28 +367,123 @@ export default function AdminOrdersPage() {
     },
   });
 
+  const resetRefundForm = () => {
+    setShowRefund(false);
+    setRefundNote("");
+    setRefundAmount("");
+    setRefundMethod("");
+    setRefundReference("");
+  };
+
+  const refundMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: {
+        note: string;
+        amount?: number;
+        method?: string;
+        reference?: string;
+      };
+    }) => adminApi.refundPayment(id, data),
+    onSuccess: () => {
+      invalidate();
+      resetRefundForm();
+      toast({
+        title: t("Refund recorded"),
+        description: t("The order was cancelled and marked as refunded."),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not record refund"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
   const order = detail ?? orders.find((o) => o.id === selectedOrderId) ?? null;
   const actions = order ? nextActions(order) : [];
   const canCancel =
     order &&
     !["CANCELLED", "COMPLETED"].includes(order.status) &&
     order.paymentStatus !== "REFUNDED";
+  const canRefund = Boolean(order && order.paymentStatus === "PAID");
+  const paymentAttempts =
+    order?.paymentAttempts && order.paymentAttempts.length > 0
+      ? order.paymentAttempts
+      : order?.latestAttempt
+        ? [order.latestAttempt]
+        : [];
+
+  const parsedRefundAmount = Number(refundAmount);
+  const refundAmountValid =
+    refundAmount.trim() === "" ||
+    (Number.isFinite(parsedRefundAmount) && parsedRefundAmount > 0);
 
   const openOrder = (id: string) => {
     setSelectedOrderId(id);
     setShowCancel(false);
     setCancelReason("");
+    resetRefundForm();
   };
 
   const closeOrder = () => {
     setSelectedOrderId(null);
     setShowCancel(false);
     setCancelReason("");
+    resetRefundForm();
   };
 
   const selectTab = (tab: OrderStatus | "ALL") => {
     setStatusTab(tab);
     setPage(1);
+  };
+
+  const hasActiveFilters =
+    statusTab !== "ALL" ||
+    orderType !== "ALL" ||
+    paymentStatus !== "ALL" ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo) ||
+    Boolean(searchInput);
+
+  const clearFilters = () => {
+    setStatusTab("ALL");
+    setOrderType("ALL");
+    setPaymentStatus("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setSearchInput("");
+    setSearch("");
+    setPage(1);
+  };
+
+  const openRefund = () => {
+    if (!order) return;
+    setShowCancel(false);
+    setShowRefund(true);
+    setRefundAmount(String(order.paidAmount ?? order.total));
+    setRefundMethod(order.paymentMethod ?? "");
+    setRefundNote("");
+    setRefundReference("");
+  };
+
+  const handleRefund = () => {
+    if (!order || !refundNote.trim() || !refundAmountValid) return;
+    refundMutation.mutate({
+      id: order.id,
+      data: {
+        note: refundNote.trim(),
+        amount: refundAmount.trim() ? parsedRefundAmount : undefined,
+        method: refundMethod.trim() || undefined,
+        reference: refundReference.trim() || undefined,
+      },
+    });
   };
 
   return (
@@ -416,8 +547,8 @@ export default function AdminOrdersPage() {
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+          <div className="relative flex-1 min-w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
             <input
               type="text"
@@ -441,7 +572,68 @@ export default function AdminOrdersPage() {
             <option value="PICKUP">{t("Pickup")}</option>
             <option value="DELIVERY">{t("Delivery")}</option>
           </select>
+          <select
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value as PaymentStatus | "ALL");
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
+            aria-label={t("Payment status")}
+          >
+            <option value="ALL">{t("All Payment Statuses")}</option>
+            {PAYMENT_STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {t(PAYMENT_LABELS[status])}
+              </option>
+            ))}
+          </select>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="orders-from" className="sr-only">
+              {t("From")}
+            </label>
+            <input
+              id="orders-from"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+              aria-label={t("From date")}
+              title={t("From date")}
+              className="px-2.5 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface focus:border-primary focus:outline-none"
+            />
+            <span className="text-[11px] text-on-surface-faint">–</span>
+            <label htmlFor="orders-to" className="sr-only">
+              {t("To")}
+            </label>
+            <input
+              id="orders-to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              aria-label={t("To date")}
+              title={t("To date")}
+              className="px-2.5 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              {t("Clear filters")}
+            </Button>
+          )}
         </div>
+        {dateRangeInvalid && (
+          <p className="text-[11px] font-semibold text-rose-600">
+            {t("The start date must be on or before the end date.")}
+          </p>
+        )}
       </div>
 
       {/* Board */}
@@ -896,7 +1088,9 @@ export default function AdminOrdersPage() {
             {(order.paymentReference ||
               order.paymentMethod ||
               order.paymentAccount ||
-              order.reviewNote) && (
+              order.paidAmount !== undefined ||
+              order.reviewNote ||
+              order.refundedAmount !== undefined) && (
               <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 text-xs space-y-1">
                 <p className="font-bold text-on-surface">{t("Payment details")}</p>
                 {order.paymentReference && (
@@ -909,9 +1103,25 @@ export default function AdminOrdersPage() {
                 )}
                 {(order.paymentMethod || order.paymentAccount) && (
                   <p className="text-on-surface-muted">
-                    {[order.paymentMethod, order.paymentAccount]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {t("Method")}:{" "}
+                    <span className="font-semibold text-on-surface">
+                      {[order.paymentMethod, order.paymentAccount]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </p>
+                )}
+                {order.paidAmount !== undefined && (
+                  <p className="text-on-surface-muted">
+                    {t("Paid amount")}:{" "}
+                    <span className="font-semibold text-on-surface">
+                      {formatCurrency(order.paidAmount)}
+                    </span>
+                  </p>
+                )}
+                {order.paidAt && (
+                  <p className="text-on-surface-faint">
+                    {t("Paid at")}: {formatDateTime(order.paidAt)}
                   </p>
                 )}
                 {order.reviewNote && (
@@ -919,6 +1129,50 @@ export default function AdminOrdersPage() {
                     {t("Review note")}: {order.reviewNote}
                   </p>
                 )}
+                {order.refundedAmount !== undefined && (
+                  <div className="pt-1.5 mt-1.5 border-t border-outline-variant/40 space-y-1">
+                    <p className="font-bold text-rose-700">
+                      {t("Refund")}: {formatCurrency(order.refundedAmount)}
+                      {order.refundMethod ? ` · ${order.refundMethod}` : ""}
+                    </p>
+                    {order.refundReference && (
+                      <p className="text-on-surface-muted">
+                        {t("Refund reference")}:{" "}
+                        <span className="font-mono font-semibold text-on-surface">
+                          {order.refundReference}
+                        </span>
+                      </p>
+                    )}
+                    {order.refundNote && (
+                      <p className="text-on-surface-muted">
+                        {t("Refund note")}: {order.refundNote}
+                      </p>
+                    )}
+                    {order.refundedAt && (
+                      <p className="text-on-surface-faint">
+                        {t("Refunded at")}: {formatDateTime(order.refundedAt)}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Payment evidence */}
+            {paymentAttempts.length > 0 && (
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
+                  {t("Payment evidence")}
+                </h3>
+                <div className="space-y-2.5">
+                  {paymentAttempts.map((attempt) => (
+                    <PaymentEvidenceCard
+                      key={attempt.id}
+                      attempt={attempt}
+                      orderTotal={order.total}
+                    />
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1005,14 +1259,141 @@ export default function AdminOrdersPage() {
               </div>
             )}
 
-            {/* Actions */}
-            {(actions.length > 0 || canCancel) && (
-              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-outline-variant/40">
-                {canCancel && !showCancel && (
+            {/* Refund panel */}
+            {showRefund && canRefund && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
+                <p className="text-xs font-bold text-on-surface">
+                  {t("Record a refund")}
+                </p>
+                <p className="text-[11px] leading-relaxed text-on-surface-muted">
+                  {t(
+                    "Recording a refund cancels the order and marks the payment as refunded.",
+                  )}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="order-refund-amount"
+                      className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                    >
+                      {t("Refund amount (ETB)")}
+                    </label>
+                    <input
+                      id="order-refund-amount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={refundAmount}
+                      onChange={(e) => setRefundAmount(e.target.value)}
+                      placeholder={String(order.paidAmount ?? order.total)}
+                      className={`w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none ${
+                        refundAmountValid
+                          ? "border-outline-variant/60 focus:border-primary"
+                          : "border-rose-400 focus:border-rose-500"
+                      }`}
+                    />
+                    {!refundAmountValid && (
+                      <p className="mt-1 text-[10px] font-semibold text-rose-600">
+                        {t("Refund amount must be greater than 0.")}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="order-refund-method"
+                      className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                    >
+                      {t("Refund method (optional)")}
+                    </label>
+                    <input
+                      id="order-refund-method"
+                      type="text"
+                      value={refundMethod}
+                      onChange={(e) => setRefundMethod(e.target.value)}
+                      placeholder={t("e.g. Telebirr, cash")}
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="order-refund-reference"
+                    className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                  >
+                    {t("Refund reference (optional)")}
+                  </label>
+                  <input
+                    id="order-refund-reference"
+                    type="text"
+                    value={refundReference}
+                    onChange={(e) => setRefundReference(e.target.value)}
+                    placeholder={t("e.g. Bank transfer reference")}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="order-refund-note"
+                    className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                  >
+                    {t("Refund note")}
+                  </label>
+                  <textarea
+                    id="order-refund-note"
+                    rows={2}
+                    value={refundNote}
+                    onChange={(e) => setRefundNote(e.target.value)}
+                    placeholder={t("e.g. Customer requested a refund")}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setShowCancel(true)}
+                    onClick={resetRefundForm}
+                    disabled={refundMutation.isPending}
+                  >
+                    {t("Cancel")}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    loading={refundMutation.isPending}
+                    disabled={
+                      refundMutation.isPending ||
+                      !refundNote.trim() ||
+                      !refundAmountValid
+                    }
+                    onClick={handleRefund}
+                  >
+                    {t("Confirm refund")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            {(actions.length > 0 || canCancel || canRefund) && (
+              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-outline-variant/40">
+                {canRefund && !showRefund && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={openRefund}
+                    icon={<RotateCcw className="w-4 h-4" />}
+                  >
+                    {t("Refund Payment")}
+                  </Button>
+                )}
+                {canCancel && !showCancel && !showRefund && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      resetRefundForm();
+                      setShowCancel(true);
+                    }}
                     icon={<XCircle className="w-4 h-4" />}
                   >
                     {t("Cancel Order")}

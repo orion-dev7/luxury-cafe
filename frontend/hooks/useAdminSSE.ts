@@ -107,6 +107,7 @@ export function useAdminSSE(branchId: string | undefined) {
         ["adminNotificationEvents"],
         ["adminNotificationStatus"],
         ["adminOrders"],
+        ["adminOrder"],
         ["adminPayments"],
         ["adminDashboard"],
         ["adminReports"],
@@ -118,6 +119,7 @@ export function useAdminSSE(branchId: string | undefined) {
     const refreshOrderQueries = () => {
       for (const key of [
         ["adminOrders"],
+        ["adminOrder"],
         ["adminPayments"],
         ["adminDashboard"],
         ["adminReports"],

@@ -638,9 +638,16 @@ export interface ReportItemRow {
   revenue: number;
 }
 
+export interface ReportMethodRow {
+  method: string;
+  orders: number;
+  revenue: number;
+}
+
 export interface ReportsData {
   summary: ReportSummary;
   byDay: ReportDayRow[];
   byType: ReportTypeRow[];
+  byPaymentMethod: ReportMethodRow[];
   topItems: ReportItemRow[];
 }

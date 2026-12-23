@@ -7,9 +7,7 @@ import {
   Banknote,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Eye,
-  Image as ImageIcon,
   RotateCcw,
   XCircle,
   Zap,
@@ -18,12 +16,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
-import type {
-  AdminOrder,
-  PaymentAttemptEvidence,
-  PaymentStatus,
-  VerifyStatus,
-} from "@/types";
+import type { AdminOrder, PaymentStatus } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
@@ -31,8 +24,9 @@ import EmptyState from "@/components/shared/EmptyState";
 import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
+import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
 
-type ActionMode = "reject" | "refund";
+type ActionMode = "reject" | "refund" | "cash";
 
 const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   UNPAID: "Unpaid",
@@ -52,35 +46,6 @@ const PAYMENT_STYLES: Record<string, string> = {
   FAILED: "bg-rose-50 text-rose-700 border-rose-200",
   REFUNDED: "bg-slate-50 text-slate-700 border-slate-200",
   UNPAID: "bg-surface-container text-on-surface-muted border-outline-variant/50",
-};
-
-const VERIFY_STATUS_LABELS: Record<VerifyStatus, string> = {
-  PENDING: "Pending",
-  VERIFIED: "Verified",
-  NOT_FOUND: "Not found",
-  MISMATCH: "Mismatch",
-  ERROR: "Provider error",
-};
-
-const VERIFY_STATUS_STYLES: Record<string, string> = {
-  PENDING: "bg-sky-50 text-sky-700 border-sky-200",
-  VERIFIED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  NOT_FOUND: "bg-rose-50 text-rose-700 border-rose-200",
-  MISMATCH: "bg-amber-50 text-amber-700 border-amber-200",
-  ERROR: "bg-rose-50 text-rose-700 border-rose-200",
-};
-
-const BANK_LABELS: Record<string, string> = {
-  cbe: "CBE",
-  telebirr: "Telebirr",
-  cbebirr: "CBE Birr",
-  mpesa: "M-Pesa",
-  boa: "Bank of Abyssinia",
-  dashen: "Dashen Bank",
-  awash: "Awash Bank",
-  siinqee: "Siinqee Bank",
-  kaafiebirr: "Kaafi Birr",
-  coopayebirr: "Coopay Birr",
 };
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
@@ -107,246 +72,6 @@ function PaymentBadge({ status }: { status: PaymentStatus }) {
   );
 }
 
-function VerifyBadge({ status }: { status: VerifyStatus }) {
-  return (
-    <span
-      className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-        VERIFY_STATUS_STYLES[status] ??
-        "bg-surface-container text-on-surface-muted border-outline-variant/50"
-      }`}
-    >
-      {VERIFY_STATUS_LABELS[status] ?? status}
-    </span>
-  );
-}
-
-function AmountComparison({
-  attempt,
-  orderTotal,
-}: {
-  attempt: PaymentAttemptEvidence;
-  orderTotal: number;
-}) {
-  const { t } = useLanguage();
-  const amount = attempt.verifiedAmount;
-  if (typeof amount !== "number" || !Number.isFinite(amount)) {
-    return (
-      <span className="text-on-surface-faint">
-        {t("Verify.ET did not return an amount")}
-      </span>
-    );
-  }
-  const diff = Math.round((amount - orderTotal) * 100) / 100;
-  if (Math.abs(diff) < 0.01) {
-    return (
-      <span className="font-semibold text-emerald-700">
-        {t("Amount matches order total", "መጠኑ ከትዕዛዙ ድምር ጋር ይመሳሰላል")} (
-        {formatCurrency(orderTotal)})
-      </span>
-    );
-  }
-  if (diff < 0) {
-    return (
-      <span className="font-semibold text-rose-700">
-        {t("Underpaid by", "ያነሰ ተከፍሏል")} {formatCurrency(Math.abs(diff))} —{" "}
-        {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
-        {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
-      </span>
-    );
-  }
-  return (
-    <span className="font-semibold text-amber-700">
-      {t("Overpaid by", "በላይ ተከፍሏል")} {formatCurrency(diff)} —{" "}
-      {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
-      {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
-    </span>
-  );
-}
-
-function SettlementMatchLine({ attempt }: { attempt: PaymentAttemptEvidence }) {
-  const { t } = useLanguage();
-  const match = attempt.settlementMatch;
-  if (!match) {
-    return (
-      <span className="text-on-surface-faint">
-        {t("Not returned by Verify.ET")}
-      </span>
-    );
-  }
-  if (match.matched && !match.ambiguous) {
-    const confidence =
-      typeof match.confidence === "number"
-        ? ` (${Math.round(match.confidence * 100)}%)`
-        : "";
-    return (
-      <span className="font-semibold text-emerald-700">
-        {t("Receiver matched")} {confidence}
-      </span>
-    );
-  }
-  return (
-    <span className="font-semibold text-rose-700">
-      {match.reason ||
-        (match.ambiguous
-          ? t("Receiver match is ambiguous")
-          : t("Paid to a different account"))}
-    </span>
-  );
-}
-
-function AttemptEvidenceCard({
-  attempt,
-  orderTotal,
-}: {
-  attempt: PaymentAttemptEvidence;
-  orderTotal: number;
-}) {
-  const { t } = useLanguage();
-  const payload =
-    attempt.rawResult !== undefined && attempt.rawResult !== null
-      ? JSON.stringify(attempt.rawResult, null, 2)
-      : null;
-  const submitted =
-    attempt.rawSubmit !== undefined && attempt.rawSubmit !== null
-      ? JSON.stringify(attempt.rawSubmit, null, 2)
-      : null;
-
-  return (
-    <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-3.5 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-on-surface">
-          {BANK_LABELS[attempt.bank] ?? attempt.bank}
-        </span>
-        <span className="font-mono text-[11px] font-semibold text-on-surface-muted">
-          {attempt.referenceRaw || attempt.reference}
-        </span>
-        <VerifyBadge status={attempt.verifyStatus} />
-        {attempt.verifyHttpStatus !== undefined && (
-          <span className="text-[10px] text-on-surface-faint">
-            HTTP {attempt.verifyHttpStatus}
-          </span>
-        )}
-        <span className="ml-auto text-[10px] text-on-surface-faint">
-          {formatDateTime(attempt.createdAt)}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-2">
-        <div>
-          <span className="text-on-surface-faint">{t("Submitted by")}: </span>
-          <span className="font-semibold text-on-surface">
-            {attempt.submittedBy ?? "CUSTOMER"}
-          </span>
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Phone")}: </span>
-          <span className="font-semibold text-on-surface">
-            {attempt.phone || "—"}
-          </span>
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Amount check")}: </span>
-          <AmountComparison attempt={attempt} orderTotal={orderTotal} />
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Currency")}: </span>
-          <span className="font-semibold text-on-surface">
-            {attempt.currency || "—"}
-          </span>
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Settlement match")}: </span>
-          <SettlementMatchLine attempt={attempt} />
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Sender")}: </span>
-          <span className="font-semibold text-on-surface">
-            {attempt.senderName || "—"}
-          </span>
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Receiver")}: </span>
-          <span className="font-semibold text-on-surface">
-            {attempt.receiverName || "—"}
-          </span>
-        </div>
-        <div>
-          <span className="text-on-surface-faint">{t("Verify.ET request")}: </span>
-          <span className="font-mono text-[10px] text-on-surface">
-            {attempt.verifyRequestId || "—"}
-          </span>
-        </div>
-      </div>
-
-      {attempt.reason && (
-        <p className="rounded-lg border border-amber-200/70 bg-amber-50/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800">
-          {attempt.reason}
-        </p>
-      )}
-
-      {attempt.reviewDecision && (
-        <p className="text-[11px] text-on-surface-muted">
-          <span className="font-semibold text-on-surface">
-            {t("Decision")}:
-          </span>{" "}
-          {attempt.reviewDecision}
-          {attempt.reviewedAt
-            ? ` · ${formatDateTime(attempt.reviewedAt)}`
-            : ""}
-          {attempt.reviewNote ? ` — ${attempt.reviewNote}` : ""}
-        </p>
-      )}
-
-      {attempt.screenshotUrl && (
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-faint flex items-center gap-1.5">
-            <ImageIcon className="w-3.5 h-3.5" />
-            {t("Receipt screenshot")}
-          </p>
-          <a
-            href={attempt.screenshotUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex items-end gap-2"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={attempt.screenshotUrl}
-              alt={t("Payment receipt screenshot")}
-              className="max-h-36 rounded-lg border border-outline-variant/60 object-contain bg-surface-container"
-            />
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary group-hover:underline">
-              <ExternalLink className="w-3 h-3" />
-              {t("Open")}
-            </span>
-          </a>
-        </div>
-      )}
-
-      {payload && (
-        <details className="rounded-lg border border-outline-variant/40 bg-surface-container/30">
-          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-on-surface-muted hover:text-on-surface">
-            {t("Verify.ET payload")}
-          </summary>
-          <pre className="max-h-52 overflow-auto border-t border-outline-variant/40 p-3 text-[10px] leading-relaxed text-on-surface-muted whitespace-pre-wrap break-all">
-            {payload}
-          </pre>
-        </details>
-      )}
-      {submitted && (
-        <details className="rounded-lg border border-outline-variant/40 bg-surface-container/30">
-          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-on-surface-muted hover:text-on-surface">
-            {t("Submitted details")}
-          </summary>
-          <pre className="max-h-40 overflow-auto border-t border-outline-variant/40 p-3 text-[10px] leading-relaxed text-on-surface-muted whitespace-pre-wrap break-all">
-            {submitted}
-          </pre>
-        </details>
-      )}
-    </div>
-  );
-}
-
 export default function AdminPaymentsPage() {
   const { selectedBranch } = useBranch();
   const { t } = useLanguage();
@@ -364,6 +89,9 @@ export default function AdminPaymentsPage() {
   const [refundAmount, setRefundAmount] = useState("");
   const [refundMethod, setRefundMethod] = useState("");
   const [refundReference, setRefundReference] = useState("");
+  const [cashAmount, setCashAmount] = useState("");
+  const [cashNote, setCashNote] = useState("");
+  const [cashReference, setCashReference] = useState("");
 
   const paymentsQuery = useQuery({
     queryKey: ["adminPayments", selectedBranch?.id ?? "all"],
@@ -397,6 +125,9 @@ export default function AdminPaymentsPage() {
     setRefundAmount("");
     setRefundMethod("");
     setRefundReference("");
+    setCashAmount("");
+    setCashNote("");
+    setCashReference("");
     setMode(null);
   };
 
@@ -410,6 +141,10 @@ export default function AdminPaymentsPage() {
       setMode("refund");
       setRefundAmount(String(order.paidAmount ?? order.total));
       setRefundMethod(order.paymentMethod ?? "");
+    }
+    if (initialMode === "cash") {
+      setMode("cash");
+      setCashAmount(String(order.total));
     }
   };
 
@@ -516,10 +251,36 @@ export default function AdminPaymentsPage() {
     },
   });
 
+  const cashMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      adminApi.recordCashPayment(orderId, {
+        amount: cashAmount.trim() ? Number(cashAmount) : undefined,
+        note: cashNote.trim() || undefined,
+        reference: cashReference.trim() || undefined,
+      }),
+    onSuccess: () => {
+      invalidate();
+      closeOrder();
+      toast({
+        title: t("Cash payment recorded"),
+        description: t("The order is now paid and visible to the kitchen."),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t("Could not record cash payment"),
+        description: err.message,
+        type: "error",
+      });
+    },
+  });
+
   const isBusy =
     approveMutation.isPending ||
     rejectMutation.isPending ||
     refundMutation.isPending ||
+    cashMutation.isPending ||
     devMarkPaidMutation.isPending;
 
   const showDevActions = process.env.NODE_ENV !== "production";
@@ -537,6 +298,12 @@ export default function AdminPaymentsPage() {
       selectedOrder.paymentStatus !== "REFUNDED" &&
       selectedOrder.status !== "CANCELLED",
   );
+  const canRecordCash = Boolean(
+    selectedOrder &&
+      selectedOrder.status === "AWAITING_PAYMENT" &&
+      selectedOrder.paymentStatus !== "PAID" &&
+      selectedOrder.paymentStatus !== "REFUNDED",
+  );
 
   const parseRefundAmount = (): number | null => {
     if (!refundAmount.trim()) return null;
@@ -547,6 +314,15 @@ export default function AdminPaymentsPage() {
   const refundAmountValid =
     refundAmount.trim() === "" || parseRefundAmount() !== null;
 
+  const cashAmountNumber = Number(cashAmount);
+  const cashAmountValid = Boolean(
+    cashAmount.trim() &&
+      Number.isFinite(cashAmountNumber) &&
+      cashAmountNumber > 0 &&
+      selectedOrder &&
+      cashAmountNumber + 0.005 >= selectedOrder.total,
+  );
+
   const handleReject = () => {
     if (!selectedOrder || !rejectNote.trim()) return;
     rejectMutation.mutate(selectedOrder.id);
@@ -555,6 +331,11 @@ export default function AdminPaymentsPage() {
   const handleRefund = () => {
     if (!selectedOrder || !refundNote.trim() || !refundAmountValid) return;
     refundMutation.mutate(selectedOrder.id);
+  };
+
+  const handleCash = () => {
+    if (!selectedOrder || !cashAmountValid) return;
+    cashMutation.mutate(selectedOrder.id);
   };
 
   const renderOrderRow = (
@@ -711,6 +492,19 @@ export default function AdminPaymentsPage() {
                   renderOrderRow(order, {
                     rightAction: (
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {order.status === "AWAITING_PAYMENT" &&
+                          order.paymentStatus !== "PAID" &&
+                          order.paymentStatus !== "REFUNDED" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={<Banknote className="w-3.5 h-3.5" />}
+                              disabled={isBusy}
+                              onClick={() => openOrder(order, "cash")}
+                            >
+                              {t("Cash")}
+                            </Button>
+                          )}
                         {showDevActions && order.status === "AWAITING_PAYMENT" && (
                           <Button
                             variant="secondary"
@@ -851,6 +645,14 @@ export default function AdminPaymentsPage() {
                     </span>
                   </p>
                 )}
+                {selectedOrder.paymentMethod && (
+                  <p className="text-on-surface-muted">
+                    {t("Method")}:{" "}
+                    <span className="font-semibold text-on-surface">
+                      {selectedOrder.paymentMethod}
+                    </span>
+                  </p>
+                )}
                 {selectedOrder.paymentAccount && (
                   <p className="text-on-surface-muted">
                     {t("Account")}: {selectedOrder.paymentAccount}
@@ -865,15 +667,35 @@ export default function AdminPaymentsPage() {
                   </p>
                 )}
                 {selectedOrder.refundedAmount !== undefined && (
-                  <p className="text-on-surface-muted">
-                    {t("Refunded")}:{" "}
-                    <span className="font-semibold text-on-surface">
-                      {formatCurrency(selectedOrder.refundedAmount)}
-                      {selectedOrder.refundMethod
-                        ? ` · ${selectedOrder.refundMethod}`
-                        : ""}
-                    </span>
-                  </p>
+                  <>
+                    <p className="text-on-surface-muted">
+                      {t("Refunded")}:{" "}
+                      <span className="font-semibold text-on-surface">
+                        {formatCurrency(selectedOrder.refundedAmount)}
+                        {selectedOrder.refundMethod
+                          ? ` · ${selectedOrder.refundMethod}`
+                          : ""}
+                      </span>
+                    </p>
+                    {selectedOrder.refundReference && (
+                      <p className="text-on-surface-muted">
+                        {t("Refund reference")}:{" "}
+                        <span className="font-mono font-semibold text-on-surface">
+                          {selectedOrder.refundReference}
+                        </span>
+                      </p>
+                    )}
+                    {selectedOrder.refundedAt && (
+                      <p className="text-on-surface-faint">
+                        {t("Refunded at")}: {formatDateTime(selectedOrder.refundedAt)}
+                      </p>
+                    )}
+                    {selectedOrder.refundNote && (
+                      <p className="text-on-surface-muted">
+                        {t("Refund note")}: {selectedOrder.refundNote}
+                      </p>
+                    )}
+                  </>
                 )}
                 {(selectedOrder.expiresAt &&
                   selectedOrder.status === "AWAITING_PAYMENT") ||
@@ -920,7 +742,7 @@ export default function AdminPaymentsPage() {
               ) : (
                 <div className="space-y-2.5">
                   {attempts.map((attempt) => (
-                    <AttemptEvidenceCard
+                    <PaymentEvidenceCard
                       key={attempt.id}
                       attempt={attempt}
                       orderTotal={selectedOrder.total}
@@ -968,6 +790,24 @@ export default function AdminPaymentsPage() {
                   onClick={() => setMode(mode === "reject" ? null : "reject")}
                 >
                   {t("Reject Payment")}
+                </Button>
+              )}
+              {canRecordCash && (
+                <Button
+                  variant={mode === "cash" ? "primary" : "ghost"}
+                  size="sm"
+                  icon={<Banknote className="w-4 h-4" />}
+                  disabled={isBusy}
+                  onClick={() => {
+                    if (mode === "cash") {
+                      setMode(null);
+                    } else {
+                      setMode("cash");
+                      setCashAmount(String(selectedOrder.total));
+                    }
+                  }}
+                >
+                  {t("Record cash payment")}
                 </Button>
               )}
               {isPaidSelected && (
@@ -1095,6 +935,105 @@ export default function AdminPaymentsPage() {
                     onClick={handleReject}
                   >
                     {t("Confirm Rejection")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Cash payment form */}
+            {mode === "cash" && canRecordCash && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3">
+                <p className="text-xs font-bold text-on-surface">
+                  {t("Record a cash payment")}
+                </p>
+                <p className="text-[11px] leading-relaxed text-on-surface-muted">
+                  {t(
+                    "Cash is not a customer-facing option. Record it here as an audited exception — the order will be marked paid and sent to the kitchen.",
+                  )}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="cash-amount"
+                      className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                    >
+                      {t("Amount received (ETB)")}
+                    </label>
+                    <input
+                      id="cash-amount"
+                      type="number"
+                      min={selectedOrder.total}
+                      step="0.01"
+                      value={cashAmount}
+                      onChange={(e) => setCashAmount(e.target.value)}
+                      placeholder={String(selectedOrder.total)}
+                      className={`w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none ${
+                        cashAmountValid
+                          ? "border-outline-variant/60 focus:border-primary"
+                          : "border-rose-400 focus:border-rose-500"
+                      }`}
+                    />
+                    <p className="mt-1 text-[10px] text-on-surface-faint">
+                      {t("Order total")}: {formatCurrency(selectedOrder.total)}
+                      {cashAmount.trim() &&
+                        !Number.isNaN(cashAmountNumber) &&
+                        cashAmountNumber + 0.005 < selectedOrder.total && (
+                          <span className="ml-1 font-semibold text-rose-600">
+                            — {t("cannot be less than the total")}
+                          </span>
+                        )}
+                    </p>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cash-reference"
+                      className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                    >
+                      {t("Reference (optional)")}
+                    </label>
+                    <input
+                      id="cash-reference"
+                      type="text"
+                      value={cashReference}
+                      onChange={(e) => setCashReference(e.target.value)}
+                      placeholder={t("e.g. Receipt no. or counter note")}
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="cash-note"
+                    className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+                  >
+                    {t("Note (optional)")}
+                  </label>
+                  <textarea
+                    id="cash-note"
+                    rows={2}
+                    value={cashNote}
+                    onChange={(e) => setCashNote(e.target.value)}
+                    placeholder={t("e.g. Paid at the counter before pickup")}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => setMode(null)}
+                  >
+                    {t("Cancel")}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={cashMutation.isPending}
+                    disabled={isBusy || !cashAmountValid}
+                    onClick={handleCash}
+                  >
+                    {t("Confirm cash payment")}
                   </Button>
                 </div>
               </div>

@@ -3,6 +3,8 @@ import Order, { OrderStatus, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import Branch from '../models/Branch';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
+import { env } from '../config/env';
+import { getLocalDayBounds } from '../utils/time';
 
 const PAID_STATUSES = [
   OrderStatus.PAID,
@@ -22,12 +24,6 @@ const ACTIVE_STATUSES = [
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
   return { branchId: { $in: await accessibleBranchIds(req.user!) } };
-};
-
-const startOfToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -54,7 +50,7 @@ const attachItems = async (orders: any[]) => {
 export const getDashboard = async (req: Request, res: Response) => {
   try {
     const scope = await branchFilter(req);
-    const today = startOfToday();
+    const { start, end } = getLocalDayBounds(new Date(), env.ORDER_TIMEZONE);
 
     const [
       todayOrders,
@@ -64,7 +60,14 @@ export const getDashboard = async (req: Request, res: Response) => {
       recentOrders,
       branchCount,
     ] = await Promise.all([
-      Order.find({ ...scope, status: { $in: PAID_STATUSES }, createdAt: { $gte: today } }).lean(),
+      Order.find({
+        ...scope,
+        status: { $in: PAID_STATUSES },
+        $or: [
+          { paidAt: { $gte: start, $lt: end } },
+          { paidAt: null, createdAt: { $gte: start, $lt: end } },
+        ],
+      }).lean(),
       Order.countDocuments({ ...scope, status: { $in: ACTIVE_STATUSES } }),
       Order.countDocuments({ ...scope, status: OrderStatus.AWAITING_PAYMENT }),
       Order.countDocuments({

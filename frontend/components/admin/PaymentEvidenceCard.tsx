@@ -1,0 +1,277 @@
+"use client";
+
+import { ExternalLink, Image as ImageIcon } from "lucide-react";
+
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { PaymentAttemptEvidence, VerifyStatus } from "@/types";
+import { formatCurrency, formatDateTime } from "@/lib/format";
+
+const VERIFY_STATUS_LABELS: Record<VerifyStatus, string> = {
+  PENDING: "Pending",
+  VERIFIED: "Verified",
+  NOT_FOUND: "Not found",
+  MISMATCH: "Mismatch",
+  ERROR: "Provider error",
+};
+
+const VERIFY_STATUS_STYLES: Record<string, string> = {
+  PENDING: "bg-sky-50 text-sky-700 border-sky-200",
+  VERIFIED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  NOT_FOUND: "bg-rose-50 text-rose-700 border-rose-200",
+  MISMATCH: "bg-amber-50 text-amber-700 border-amber-200",
+  ERROR: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+export const BANK_LABELS: Record<string, string> = {
+  cbe: "CBE",
+  telebirr: "Telebirr",
+  cbebirr: "CBE Birr",
+  mpesa: "M-Pesa",
+  boa: "Bank of Abyssinia",
+  dashen: "Dashen Bank",
+  awash: "Awash Bank",
+  siinqee: "Siinqee Bank",
+  kaafiebirr: "Kaafi Birr",
+  coopayebirr: "Coopay Birr",
+};
+
+function VerifyBadge({ status }: { status: VerifyStatus }) {
+  const { t } = useLanguage();
+  return (
+    <span
+      className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+        VERIFY_STATUS_STYLES[status] ??
+        "bg-surface-container text-on-surface-muted border-outline-variant/50"
+      }`}
+    >
+      {t(VERIFY_STATUS_LABELS[status] ?? status)}
+    </span>
+  );
+}
+
+function AmountComparison({
+  attempt,
+  orderTotal,
+}: {
+  attempt: PaymentAttemptEvidence;
+  orderTotal: number;
+}) {
+  const { t } = useLanguage();
+  const amount = attempt.verifiedAmount;
+  if (typeof amount !== "number" || !Number.isFinite(amount)) {
+    return (
+      <span className="text-on-surface-faint">
+        {t("Verify.ET did not return an amount")}
+      </span>
+    );
+  }
+  const diff = Math.round((amount - orderTotal) * 100) / 100;
+  if (Math.abs(diff) < 0.01) {
+    return (
+      <span className="font-semibold text-emerald-700">
+        {t("Amount matches order total", "መጠኑ ከትዕዛዙ ድምር ጋር ይመሳሰላል")} (
+        {formatCurrency(orderTotal)})
+      </span>
+    );
+  }
+  if (diff < 0) {
+    return (
+      <span className="font-semibold text-rose-700">
+        {t("Underpaid by", "ያነሰ ተከፍሏል")} {formatCurrency(Math.abs(diff))} —{" "}
+        {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
+        {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
+      </span>
+    );
+  }
+  return (
+    <span className="font-semibold text-amber-700">
+      {t("Overpaid by", "በላይ ተከፍሏል")} {formatCurrency(diff)} —{" "}
+      {t("verified", "የተረጋገጠ")} {formatCurrency(amount)} /{" "}
+      {t("order total", "የትዕዛዝ ድምር")} {formatCurrency(orderTotal)}
+    </span>
+  );
+}
+
+function SettlementMatchLine({ attempt }: { attempt: PaymentAttemptEvidence }) {
+  const { t } = useLanguage();
+  const match = attempt.settlementMatch;
+  if (!match) {
+    return (
+      <span className="text-on-surface-faint">
+        {t("Not returned by Verify.ET")}
+      </span>
+    );
+  }
+  if (match.matched && !match.ambiguous) {
+    const confidence =
+      typeof match.confidence === "number"
+        ? ` (${Math.round(match.confidence * 100)}%)`
+        : "";
+    return (
+      <span className="font-semibold text-emerald-700">
+        {t("Receiver matched")} {confidence}
+      </span>
+    );
+  }
+  return (
+    <span className="font-semibold text-rose-700">
+      {match.reason ||
+        (match.ambiguous
+          ? t("Receiver match is ambiguous")
+          : t("Paid to a different account"))}
+    </span>
+  );
+}
+
+export function PaymentEvidenceCard({
+  attempt,
+  orderTotal,
+}: {
+  attempt: PaymentAttemptEvidence;
+  orderTotal: number;
+}) {
+  const { t } = useLanguage();
+  const payload =
+    attempt.rawResult !== undefined && attempt.rawResult !== null
+      ? JSON.stringify(attempt.rawResult, null, 2)
+      : null;
+  const submitted =
+    attempt.rawSubmit !== undefined && attempt.rawSubmit !== null
+      ? JSON.stringify(attempt.rawSubmit, null, 2)
+      : null;
+
+  return (
+    <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-on-surface">
+          {BANK_LABELS[attempt.bank] ?? attempt.bank}
+        </span>
+        <span className="font-mono text-[11px] font-semibold text-on-surface-muted">
+          {attempt.referenceRaw || attempt.reference}
+        </span>
+        <VerifyBadge status={attempt.verifyStatus} />
+        {attempt.verifyHttpStatus !== undefined && (
+          <span className="text-[10px] text-on-surface-faint">
+            HTTP {attempt.verifyHttpStatus}
+          </span>
+        )}
+        <span className="ml-auto text-[10px] text-on-surface-faint">
+          {formatDateTime(attempt.createdAt)}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-2">
+        <div>
+          <span className="text-on-surface-faint">{t("Submitted by")}: </span>
+          <span className="font-semibold text-on-surface">
+            {attempt.submittedBy ?? "CUSTOMER"}
+          </span>
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Phone")}: </span>
+          <span className="font-semibold text-on-surface">
+            {attempt.phone || "—"}
+          </span>
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Amount check")}: </span>
+          <AmountComparison attempt={attempt} orderTotal={orderTotal} />
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Currency")}: </span>
+          <span className="font-semibold text-on-surface">
+            {attempt.currency || "—"}
+          </span>
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Settlement match")}: </span>
+          <SettlementMatchLine attempt={attempt} />
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Sender")}: </span>
+          <span className="font-semibold text-on-surface">
+            {attempt.senderName || "—"}
+          </span>
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Receiver")}: </span>
+          <span className="font-semibold text-on-surface">
+            {attempt.receiverName || "—"}
+          </span>
+        </div>
+        <div>
+          <span className="text-on-surface-faint">{t("Verify.ET request")}: </span>
+          <span className="font-mono text-[10px] text-on-surface">
+            {attempt.verifyRequestId || "—"}
+          </span>
+        </div>
+      </div>
+
+      {attempt.reason && (
+        <p className="rounded-lg border border-amber-200/70 bg-amber-50/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800">
+          {attempt.reason}
+        </p>
+      )}
+
+      {attempt.reviewDecision && (
+        <p className="text-[11px] text-on-surface-muted">
+          <span className="font-semibold text-on-surface">
+            {t("Decision")}:
+          </span>{" "}
+          {attempt.reviewDecision}
+          {attempt.reviewedAt
+            ? ` · ${formatDateTime(attempt.reviewedAt)}`
+            : ""}
+          {attempt.reviewNote ? ` — ${attempt.reviewNote}` : ""}
+        </p>
+      )}
+
+      {attempt.screenshotUrl && (
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-faint flex items-center gap-1.5">
+            <ImageIcon className="w-3.5 h-3.5" />
+            {t("Receipt screenshot")}
+          </p>
+          <a
+            href={attempt.screenshotUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-end gap-2"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={attempt.screenshotUrl}
+              alt={t("Payment receipt screenshot")}
+              className="max-h-36 rounded-lg border border-outline-variant/60 object-contain bg-surface-container"
+            />
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary group-hover:underline">
+              <ExternalLink className="w-3 h-3" />
+              {t("Open")}
+            </span>
+          </a>
+        </div>
+      )}
+
+      {payload && (
+        <details className="rounded-lg border border-outline-variant/40 bg-surface-container/30">
+          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-on-surface-muted hover:text-on-surface">
+            {t("Verify.ET payload")}
+          </summary>
+          <pre className="max-h-52 overflow-auto border-t border-outline-variant/40 p-3 text-[10px] leading-relaxed text-on-surface-muted whitespace-pre-wrap break-all">
+            {payload}
+          </pre>
+        </details>
+      )}
+      {submitted && (
+        <details className="rounded-lg border border-outline-variant/40 bg-surface-container/30">
+          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-on-surface-muted hover:text-on-surface">
+            {t("Submitted details")}
+          </summary>
+          <pre className="max-h-40 overflow-auto border-t border-outline-variant/40 p-3 text-[10px] leading-relaxed text-on-surface-muted whitespace-pre-wrap break-all">
+            {submitted}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}

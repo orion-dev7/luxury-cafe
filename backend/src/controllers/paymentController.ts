@@ -76,7 +76,7 @@ const attachAttempts = async (orders: any[]) => {
 const enrichOrders = async (orders: any[]) => attachAttempts(await attachItems(orders));
 
 const loadOrder = async (req: Request) => {
-  const orderId = req.params.orderId;
+  const orderId = req.params.orderId || req.params.id;
   if (!isValidId(orderId)) return null;
   return Order.findOne({
     _id: orderId,
@@ -505,6 +505,96 @@ export const refundPayment = async (req: Request, res: Response) => {
         status: order.status,
       },
     });
+
+    res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Record a cash payment manually (exception path) — audited
+// @route   POST /api/admin/payments/:orderId/cash
+// @route   POST /api/admin/orders/:id/record-cash
+// @access  Private
+export const recordCashPayment = async (req: Request, res: Response) => {
+  try {
+    const order = await loadOrder(req);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (
+      order.paymentStatus === PaymentStatus.PAID ||
+      order.status === OrderStatus.COMPLETED
+    ) {
+      return res.status(409).json({ success: false, message: 'This order is already paid' });
+    }
+    if (order.status === OrderStatus.CANCELLED) {
+      return res.status(409).json({ success: false, message: 'This order was cancelled' });
+    }
+    if (order.status === OrderStatus.EXPIRED) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order has expired and can no longer be paid',
+        code: 'ORDER_EXPIRED',
+      });
+    }
+    if (markOrderExpired(order)) {
+      await order.save();
+      return res.status(409).json({
+        success: false,
+        message: 'This order has expired and can no longer be paid',
+        code: 'ORDER_EXPIRED',
+      });
+    }
+    if (order.status !== OrderStatus.AWAITING_PAYMENT) {
+      return res.status(409).json({
+        success: false,
+        message: `Cash can only be recorded for an unpaid order (current status: ${order.status})`,
+      });
+    }
+
+    const body = req.body || {};
+    const rawAmount =
+      body.amount === undefined || body.amount === null || body.amount === ''
+        ? order.total
+        : Number(body.amount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Cash amount must be greater than 0' });
+    }
+    if (rawAmount + 0.005 < (order.total || 0)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cash amount cannot be less than the order total (${order.total} ETB)`,
+      });
+    }
+    const amount = Math.round(rawAmount * 100) / 100;
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
+    const reference =
+      typeof body.reference === 'string' ? body.reference.trim().slice(0, 120) : '';
+
+    const now = new Date();
+    order.status = OrderStatus.PAID;
+    order.paymentStatus = PaymentStatus.PAID;
+    order.paymentMethod = 'CASH';
+    if (reference) order.paymentReference = reference;
+    order.paidAmount = amount;
+    order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
+    order.reviewedAt = now;
+    order.reviewNote = note || 'Cash payment recorded';
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: OrderStatus.PAID,
+      at: now,
+      by: req.user?._id as mongoose.Types.ObjectId,
+      note: `Cash payment recorded (${amount} ETB)${reference ? ` · ${reference}` : ''}${
+        note ? ` — ${note}` : ''
+      }`,
+    });
+    await order.save();
+
+    await notifyOrderPaid(order, 'cash payment recorded');
 
     res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
   } catch {

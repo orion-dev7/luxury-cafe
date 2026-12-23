@@ -3,82 +3,13 @@ import Order, { PaymentStatus } from '../models/Order';
 import { NotificationType } from '../models/Notification';
 import { env } from '../config/env';
 import { createNotification } from '../utils/notification';
+import {
+  computeNextDailyRunAt,
+  getLocalDayBounds,
+  getZonedParts,
+} from '../utils/time';
 
-interface ZonedParts {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  second: number;
-}
-
-/** Wall-clock parts of an instant in a given IANA timezone. */
-export const getZonedParts = (date: Date, timeZone: string): ZonedParts => {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts: Record<string, number> = {};
-  for (const part of formatter.formatToParts(date)) {
-    if (part.type !== 'literal') parts[part.type] = Number(part.value);
-  }
-  return {
-    year: parts.year,
-    month: parts.month,
-    day: parts.day,
-    hour: parts.hour,
-    minute: parts.minute,
-    second: parts.second,
-  };
-};
-
-const offsetAt = (date: Date, timeZone: string): number => {
-  const p = getZonedParts(date, timeZone);
-  const localAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return localAsUtc - date.getTime();
-};
-
-/** Next instant (>= now) at which the local clock reaches `hour:00`. */
-export const computeNextDailyRunAt = (
-  now: Date,
-  hour: number = 21,
-  timeZone: string = env.ORDER_TIMEZONE
-): Date => {
-  const p = getZonedParts(now, timeZone);
-  const offset = offsetAt(now, timeZone);
-  let candidate =
-    Date.UTC(p.year, p.month - 1, p.day, hour, 0, 0) - offset;
-  if (candidate <= now.getTime()) {
-    candidate =
-      Date.UTC(p.year, p.month - 1, p.day + 1, hour, 0, 0) - offset;
-  }
-  return new Date(candidate);
-};
-
-/** Local calendar day bounds [start, end) as UTC instants. */
-export const getLocalDayBounds = (
-  now: Date,
-  timeZone: string = env.ORDER_TIMEZONE
-): { start: Date; end: Date; dateKey: string } => {
-  const p = getZonedParts(now, timeZone);
-  const offset = offsetAt(now, timeZone);
-  const startMs = Date.UTC(p.year, p.month - 1, p.day, 0, 0, 0) - offset;
-  const dateKey = `${p.year}-${String(p.month).padStart(2, '0')}-${String(
-    p.day
-  ).padStart(2, '0')}`;
-  return {
-    start: new Date(startMs),
-    end: new Date(startMs + 24 * 60 * 60 * 1000),
-    dateKey,
-  };
-};
+export { computeNextDailyRunAt, getLocalDayBounds, getZonedParts };
 
 export interface DailySummaryResult {
   branchId: string;

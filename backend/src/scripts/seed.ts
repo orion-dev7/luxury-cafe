@@ -252,6 +252,7 @@ const seed = async () => {
     customerName: string;
     phone?: string;
     reference?: string;
+    paymentMethod?: string;
     reviewNote?: string;
   }) => {
     const subtotal = opts.food.price * opts.qty;
@@ -274,6 +275,8 @@ const seed = async () => {
       deliveryFee: 0,
       total,
       paymentReference: opts.reference,
+      paymentMethod: opts.paymentMethod,
+      paidAmount: opts.paymentStatus === PaymentStatus.PAID ? total : undefined,
       reviewNote: opts.reviewNote,
       paidAt: opts.paymentStatus === PaymentStatus.PAID ? now : undefined,
       expiresAt: opts.paymentStatus === PaymentStatus.UNPAID ? new Date(now.getTime() + 30 * 60 * 1000) : undefined,
@@ -307,6 +310,7 @@ const seed = async () => {
     customerName: 'Hanna Tesfaye',
     phone: '+251911223344',
     reference: 'TB-DEMO-1001',
+    paymentMethod: 'TELEBIRR',
   });
 
   await createDemoOrder({
@@ -320,6 +324,7 @@ const seed = async () => {
     customerName: 'Samuel Bekele',
     phone: '+251922334455',
     reference: 'CBE-DEMO-2002',
+    paymentMethod: 'CBE',
   });
 
   await createDemoOrder({
@@ -333,6 +338,7 @@ const seed = async () => {
     customerName: 'Meron Alemu',
     phone: '+251933445566',
     reference: 'TB-DEMO-3003',
+    paymentMethod: 'TELEBIRR',
     reviewNote: 'Demo: Verify.ET is not configured yet — approve manually.',
   });
 

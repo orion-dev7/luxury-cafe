@@ -190,6 +190,10 @@ export interface OrderQueryParams {
   paymentStatus?: string;
   orderType?: OrderType | "";
   search?: string;
+  /** Local calendar date (YYYY-MM-DD) in the restaurant timezone. */
+  from?: string;
+  /** Local calendar date (YYYY-MM-DD) in the restaurant timezone. */
+  to?: string;
 }
 
 export interface OrdersResponse {
@@ -220,6 +224,12 @@ export interface RefundPaymentInput {
   note: string;
   amount?: number;
   method?: string;
+  reference?: string;
+}
+
+export interface RecordCashPaymentInput {
+  amount?: number;
+  note?: string;
   reference?: string;
 }
 
@@ -263,7 +273,7 @@ export interface ReportQueryParams {
   to?: string;
 }
 
-export type ReportExportType = "orders" | "items" | "days";
+export type ReportExportType = "orders" | "items" | "days" | "payments";
 
 /* ─── Admin API client ──────────────────────────────────────────────── */
 
@@ -519,6 +529,8 @@ export const adminApi = {
         paymentStatus: params?.paymentStatus,
         orderType: params?.orderType,
         search: params?.search,
+        from: params?.from,
+        to: params?.to,
       })}`,
     ),
 
@@ -566,6 +578,12 @@ export const adminApi = {
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/refund`, {
       method: "POST",
       body: JSON.stringify(typeof data === "string" ? { note: data } : data),
+    }),
+
+  recordCashPayment: (orderId: string, data?: RecordCashPaymentInput) =>
+    fetcher<AdminOrder>(`/api/admin/payments/${orderId}/cash`, {
+      method: "POST",
+      body: JSON.stringify(data ?? {}),
     }),
 
   /* Dashboard */

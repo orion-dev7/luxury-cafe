@@ -44,6 +44,21 @@ const TYPE_LABELS: Record<string, string> = {
   DELIVERY: "Delivery",
 };
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  TELEBIRR: "Telebirr",
+  CBE: "CBE",
+  MPESA: "M-Pesa",
+  CASH: "Cash",
+  CBEBIRR: "CBE Birr",
+  BOA: "Bank of Abyssinia",
+  DASHEN: "Dashen Bank",
+  AWASH: "Awash Bank",
+  SIINQEE: "Siinqee Bank",
+  KAAFIEBIRR: "Kaafi Birr",
+  COOPAYEBIRR: "Coopay Birr",
+  UNKNOWN: "Unknown",
+};
+
 export default function AdminReportsPage() {
   const { selectedBranch } = useBranch();
   const { t } = useLanguage();
@@ -213,6 +228,16 @@ export default function AdminReportsPage() {
             >
               {t("Days CSV")}
             </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Download className="w-3.5 h-3.5" />}
+              loading={exporting === "payments"}
+              disabled={rangeInvalid || Boolean(exporting)}
+              onClick={() => handleExport("payments")}
+            >
+              {t("Payments CSV")}
+            </Button>
           </div>
         </div>
 
@@ -372,6 +397,59 @@ export default function AdminReportsPage() {
               )}
             </section>
           </div>
+
+          {/* By payment method */}
+          <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+            <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+              <Banknote className="w-4 h-4 text-on-surface-faint" />
+              <div>
+                <h2 className="text-sm font-bold text-on-surface">
+                  {t("By Payment Method")}
+                </h2>
+                <p className="text-[11px] text-on-surface-muted mt-0.5">
+                  {t("Revenue per payment method")}
+                </p>
+              </div>
+            </div>
+
+            {!data.byPaymentMethod || data.byPaymentMethod.length === 0 ? (
+              <EmptyState
+                icon={<Banknote className="w-7 h-7" />}
+                title={t("No payments in this range")}
+                description={t("Paid orders will be summarised by method here.")}
+                className="py-10"
+              />
+            ) : (
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
+                    <th className="px-5 py-2.5 font-bold">{t("Method")}</th>
+                    <th className="px-5 py-2.5 font-bold text-right">
+                      {t("Orders")}
+                    </th>
+                    <th className="px-5 py-2.5 font-bold text-right">
+                      {t("Revenue")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40">
+                  {data.byPaymentMethod.map((row) => (
+                    <tr key={row.method}>
+                      <td className="px-5 py-2.5 font-semibold text-on-surface">
+                        {t(PAYMENT_METHOD_LABELS[row.method] ?? row.method)}
+                      </td>
+                      <td className="px-5 py-2.5 text-right text-on-surface-muted">
+                        {row.orders}
+                      </td>
+                      <td className="px-5 py-2.5 text-right font-bold text-on-surface">
+                        {formatCurrency(row.revenue)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
 
           {/* Top items */}
           <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">

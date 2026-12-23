@@ -116,27 +116,6 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-/** Known admin routes. Unknown /admin/* paths fall back to the dashboard. */
-const KNOWN_PREFIXES = [
-  "/admin/orders",
-  "/admin/payments",
-  "/admin/tables",
-  "/admin/notifications",
-  "/admin/categories",
-  "/admin/foods",
-  "/admin/reports",
-  "/admin/branches",
-  "/admin/staff",
-  "/admin/settings",
-];
-
-function isKnownRoute(pathname: string): boolean {
-  if (pathname === "/admin") return true;
-  return KNOWN_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
-
 function subscribe() {
   return () => {};
 }
@@ -559,6 +538,24 @@ function AdminShellInner({
           tabIndex={-1}
           className="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-7xl mx-auto w-full outline-none"
         >
+          {connectionStatus === "disconnected" && (
+            <div
+              role="status"
+              className="mb-4 flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-xs"
+            >
+              <span className="mt-1.5 w-2 h-2 rounded-full bg-danger animate-pulse shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-on-surface">
+                  {t("Connection lost — reconnecting…")}
+                </p>
+                <p className="text-on-surface-muted mt-0.5">
+                  {t(
+                    "Live updates are paused. Anything missed will be replayed automatically when the connection returns.",
+                  )}
+                </p>
+              </div>
+            </div>
+          )}
           {serverDeniedHere !== null ? (
             <AccessDenied role={role} message={serverDeniedHere || undefined} />
           ) : (
@@ -720,27 +717,6 @@ export default function AdminShell({ children }: AdminShellProps) {
     router,
     queryClient,
   ]);
-
-  /* Unknown /admin/* paths fall back to the dashboard. */
-  useEffect(() => {
-    if (
-      !isMounted ||
-      isLoginPage ||
-      !token ||
-      isUserLoading ||
-      !role
-    ) {
-      return;
-    }
-
-    if (
-      pathname.startsWith("/admin") &&
-      pathname !== "/admin" &&
-      !isKnownRoute(pathname)
-    ) {
-      router.replace("/admin");
-    }
-  }, [isMounted, isLoginPage, token, isUserLoading, role, pathname, router]);
 
   /* Login page does not use the admin shell. */
   if (isLoginPage) {

@@ -1,5 +1,6 @@
 import {
   approvePaymentSchema,
+  recordCashPaymentSchema,
   refundPaymentSchema,
   rejectPaymentSchema,
   submitPaymentSchema,
@@ -73,6 +74,28 @@ describe('payment validation schemas', () => {
     ).toBe(false);
     expect(
       refundPaymentSchema.safeParse({ note: 'Bad amount', amount: 0 }).success
+    ).toBe(false);
+  });
+
+  it('validates optional cash payment fields and trims text', () => {
+    expect(recordCashPaymentSchema.safeParse({}).success).toBe(true);
+    const parsed = recordCashPaymentSchema.safeParse({
+      amount: 480,
+      note: '  Paid at counter  ',
+      reference: '  CASH-1  ',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.note).toBe('Paid at counter');
+      expect(parsed.data.reference).toBe('CASH-1');
+    }
+    expect(recordCashPaymentSchema.safeParse({ amount: 0 }).success).toBe(false);
+    expect(recordCashPaymentSchema.safeParse({ amount: -10 }).success).toBe(false);
+    expect(
+      recordCashPaymentSchema.safeParse({ note: 'x'.repeat(301) }).success
+    ).toBe(false);
+    expect(
+      recordCashPaymentSchema.safeParse({ reference: 'x'.repeat(121) }).success
     ).toBe(false);
   });
 });
