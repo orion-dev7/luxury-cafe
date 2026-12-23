@@ -42,4 +42,7 @@ const CategorySchema: Schema = new Schema(
   }
 );
 
+CategorySchema.index({ branchId: 1, displayOrder: 1, name: 1 });
+CategorySchema.index({ branchId: 1, isActive: 1, displayOrder: 1 });
+
 export default mongoose.model<ICategory>('Category', CategorySchema);

@@ -54,6 +54,8 @@ const envSchema = z.object({
   SMS_PROVIDER: z.enum(['afromessage', 'ethiotelecom', 'none']).default('afromessage'),
   AFROMESSAGE_API_KEY: z.string().default(''),
   AFROMESSAGE_SENDER_ID: z.string().default(''),
+  /** Optional shared secret appended to the DLR callback URL and checked on delivery. */
+  AFROMESSAGE_DLR_SECRET: z.string().default(''),
 
   // Web Push (VAPID)
   VAPID_PUBLIC_KEY: z.string().default(''),

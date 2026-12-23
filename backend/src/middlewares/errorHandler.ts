@@ -2,9 +2,46 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError, ValidationError } from '../utils/errors';
 import { reportError } from '../utils/errorReporter';
 
+const MULTER_MESSAGES: Record<string, string> = {
+  LIMIT_FILE_COUNT: 'Too many files uploaded',
+  LIMIT_UNEXPECTED_FILE: 'Unexpected file upload field',
+  LIMIT_FIELD_COUNT: 'Too many form fields',
+  LIMIT_FIELD_KEY: 'Form field name is too long',
+  LIMIT_FIELD_VALUE: 'Form field value is too large',
+  LIMIT_PART_COUNT: 'Too many form parts',
+};
+
+const DUPLICATE_FIELD_MESSAGES: Record<string, string> = {
+  reference: 'This transaction reference has already been submitted',
+  idempotencyKey: 'This payment attempt was already submitted',
+  clientRequestId: 'This checkout request was already processed',
+  orderNumber: 'An order with that number already exists',
+  publicToken: 'Duplicate order token, please try again',
+  slug: 'That branch slug is already in use',
+  tokenHash: 'Duplicate table token',
+  endpoint: 'This device subscription already exists',
+  email: 'That email address is already in use',
+  dedupeKey: 'Duplicate notification event',
+  code: 'That pairing code is already in use',
+};
+
+const DUPLICATE_FIELD_PRIORITY = [
+  'reference',
+  'idempotencyKey',
+  'clientRequestId',
+  'orderNumber',
+  'publicToken',
+  'tokenHash',
+  'slug',
+  'email',
+  'endpoint',
+  'dedupeKey',
+  'code',
+];
+
 export const errorHandler = (
   err: Error,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) => {
@@ -24,6 +61,30 @@ export const errorHandler = (
     });
   }
 
+  // Body parser errors
+  const errorType = (err as any).type;
+  if (errorType === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'Request body is too large',
+    });
+  }
+  if (
+    errorType === 'entity.parse.failed' ||
+    (err instanceof SyntaxError && (err as any).status === 400 && 'body' in (err as any))
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid request body',
+    });
+  }
+  if (errorType === 'encoding.unsupported' || errorType === 'charset.unsupported') {
+    return res.status(400).json({
+      success: false,
+      message: 'Unsupported request encoding',
+    });
+  }
+
   // Mongoose validation error (from model validators)
   if (err.name === 'ValidationError') {
     const mongooseErr = err as any;
@@ -40,10 +101,16 @@ export const errorHandler = (
 
   // Mongoose duplicate key error
   if ((err as any).code === 11000) {
-    const field = Object.keys((err as any).keyValue || {})[0] || 'field';
+    const keyValue = (err as any).keyValue || {};
+    const keys = Object.keys(keyValue);
+    const field =
+      DUPLICATE_FIELD_PRIORITY.find((candidate) => keys.includes(candidate)) ||
+      keys[0] ||
+      'field';
     return res.status(409).json({
       success: false,
-      message: `Duplicate value for ${field}`,
+      message:
+        DUPLICATE_FIELD_MESSAGES[field] || `Duplicate value for ${field}`,
     });
   }
 
@@ -51,19 +118,26 @@ export const errorHandler = (
   if (err.name === 'CastError') {
     return res.status(400).json({
       success: false,
-      message: `Invalid ${(err as any).path}: ${(err as any).value}`,
+      message: `Invalid ${(err as any).path}`,
     });
   }
 
   // Upload errors (multer)
   if (err.name === 'MulterError') {
     const code = (err as any).code;
+    const url = req.originalUrl || req.url || '';
+    const isPaymentUpload = /\/payment(?:\/|\?|$)/.test(url);
+    if (code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        success: false,
+        message: isPaymentUpload
+          ? 'Screenshot must be 8 MB or smaller'
+          : 'Image must be 5 MB or smaller',
+      });
+    }
     return res.status(400).json({
       success: false,
-      message:
-        code === 'LIMIT_FILE_SIZE'
-          ? 'Screenshot must be 8 MB or smaller'
-          : 'Invalid upload',
+      message: MULTER_MESSAGES[code] || 'Invalid upload',
     });
   }
 
@@ -82,19 +156,20 @@ export const errorHandler = (
     });
   }
 
-  // Unknown error — log it and return generic 500
+  // Unknown error — log it and return generic 500 (never leak stack traces)
   reportError({
-    requestId: (_req as any).headers?.['x-request-id'],
-    method: _req.method,
-    url: _req.originalUrl,
+    requestId: (req as any).headers?.['x-request-id'],
+    method: req.method,
+    url: req.originalUrl,
     name: err.name,
     message: err.message,
     stack: err.stack,
   });
   return res.status(500).json({
     success: false,
-    message: process.env.NODE_ENV === 'production'
-      ? 'Internal server error'
-      : err.message || 'Internal server error',
+    message:
+      process.env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : err.message || 'Internal server error',
   });
 };

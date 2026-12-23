@@ -21,7 +21,7 @@ import {
   loadLatestAttempt,
   serializePublicOrder,
 } from '../services/orderView';
-import { bankToPaymentMethod } from '../services/verify/references';
+import { bankToPaymentMethod, normalizePhone } from '../services/verify/references';
 import type { VerifyScreenshot } from '../services/verify/provider';
 import cloudinary from '../utils/cloudinary';
 import { env } from '../config/env';
@@ -224,7 +224,7 @@ export const submitPublicPayment = async (req: Request, res: Response) => {
       order,
       bank: req.body?.bank,
       reference: req.body?.reference,
-      phone: req.body?.phone || undefined,
+      phone: normalizePhone(req.body?.phone),
       screenshot,
       screenshotUrl,
       submittedBy: PaymentSubmittedBy.CUSTOMER,

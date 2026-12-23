@@ -80,6 +80,35 @@ describe('paymentService.submitReference', () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
+  it('maps a concurrent duplicate-reference index error (11000) to DUPLICATE_REFERENCE', async () => {
+    const order = makeOrder();
+    jest.spyOn(PaymentAttempt, 'findOne').mockReturnValue({
+      lean: jest.fn().mockResolvedValue(null),
+    } as any);
+    mockBranch();
+    const duplicateError: any = new Error('E11000 duplicate key error');
+    duplicateError.code = 11000;
+    duplicateError.keyValue = {
+      branchId: order.branchId,
+      bank: 'telebirr',
+      reference: 'FT24ABC123',
+    };
+    jest.spyOn(PaymentAttempt, 'create').mockRejectedValue(duplicateError);
+
+    await expect(
+      submitReference({
+        order,
+        bank: 'telebirr',
+        reference: 'FT24ABC123',
+        provider: provider(),
+      })
+    ).rejects.toMatchObject({
+      code: 'DUPLICATE_REFERENCE',
+      status: 409,
+    });
+    expect(order.save).not.toHaveBeenCalled();
+  });
+
   it('sends an unavailable provider to NEEDS_REVIEW instead of losing the order', async () => {
     const order = makeOrder();
     jest.spyOn(PaymentAttempt, 'findOne').mockReturnValue({

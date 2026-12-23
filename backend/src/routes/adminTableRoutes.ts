@@ -17,6 +17,7 @@ import {
   createTableSchema,
   createBatchTablesSchema,
   updateTableSchema,
+  idParamSchema,
 } from '../validations';
 
 const router = Router();
@@ -29,13 +30,17 @@ router.post('/batch', validate(createBatchTablesSchema), createBatchTables);
 
 router.get('/qr-sheet', getTableQrSheet);
 
-router.get('/:id/qr', getTableQrPng);
-router.post('/:id/rotate-token', rotateTableToken);
+router.get('/:id/qr', validate(idParamSchema('id'), 'params'), getTableQrPng);
+router.post('/:id/rotate-token', validate(idParamSchema('id'), 'params'), rotateTableToken);
 
 router
   .route('/:id')
-  .get(getTable)
-  .put(validate(updateTableSchema), updateTable)
-  .delete(deleteTable);
+  .get(validate(idParamSchema('id'), 'params'), getTable)
+  .put(
+    validate(idParamSchema('id'), 'params'),
+    validate(updateTableSchema),
+    updateTable
+  )
+  .delete(validate(idParamSchema('id'), 'params'), deleteTable);
 
 export default router;

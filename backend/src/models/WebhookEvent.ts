@@ -24,6 +24,7 @@ const webhookEventSchema: Schema = new Schema(
 );
 
 webhookEventSchema.index({ provider: 1, eventId: 1 }, { unique: true });
+webhookEventSchema.index({ receivedAt: -1 });
 
 export default mongoose.models.WebhookEvent ||
   mongoose.model<IWebhookEvent>('WebhookEvent', webhookEventSchema);

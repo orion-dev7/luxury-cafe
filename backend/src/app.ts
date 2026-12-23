@@ -5,8 +5,8 @@ import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { errorHandler } from './middlewares/errorHandler';
 import { requestLogger } from './middlewares/requestLogger';
-import { NotFoundError } from './utils/errors';
-import { authLimiter, publicPostLimiter, apiLimiter } from './config/rateLimit';
+import { ForbiddenError, NotFoundError } from './utils/errors';
+import { authLimiter, webhookLimiter, apiLimiter } from './config/rateLimit';
 import { env } from './config/env';
 import authRoutes from './routes/authRoutes';
 import adminBranchRoutes from './routes/adminBranchRoutes';
@@ -46,20 +46,24 @@ app.use(
     origin:
       allowedOrigins.length > 0
         ? (origin, callback) => {
-            if (!origin || allowedOrigins.includes(origin.trim().replace(/\/+$/, '').toLowerCase())) {
+            if (
+              !origin ||
+              allowedOrigins.includes(origin.trim().replace(/\/+$/, '').toLowerCase())
+            ) {
               callback(null, true);
             } else {
-              callback(new Error(`Origin ${origin} not allowed by CORS_ORIGINS`));
+              callback(new ForbiddenError('Origin not allowed by CORS policy'));
             }
           }
         : true,
   })
 );
 
-// Verify.ET webhook needs the exact raw body for HMAC verification, so it is
-// mounted with express.raw BEFORE the global JSON parser.
+// Provider webhooks (Verify.ET HMAC needs the exact raw body, so mount raw
+// parsing BEFORE the global JSON parser). A loose limiter runs first.
 app.use(
   '/api/webhooks',
+  webhookLimiter,
   express.raw({ type: () => true, limit: '2mb' }),
   webhookRoutes
 );
@@ -68,8 +72,6 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 app.use('/api/auth/login', authLimiter);
-app.use('/api/orders', publicPostLimiter);
-app.use('/api/public/orders', publicPostLimiter);
 
 app.get('/api/health', (_req: Request, res: Response) => {
   const dbStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];

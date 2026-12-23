@@ -1,7 +1,11 @@
 import multer from 'multer';
 import { AppError } from '../utils/errors';
 
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 /**
  * Screenshot uploads for payment proof: kept in memory briefly so we can both
@@ -10,7 +14,12 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
  */
 const paymentUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  limits: {
+    fileSize: 8 * 1024 * 1024,
+    files: 1,
+    fields: 10,
+    fieldSize: 4096,
+  },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
       return callback(

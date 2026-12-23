@@ -10,7 +10,12 @@ import {
 import { protect, scopeToBranch, authorize } from '../middlewares/authMiddleware';
 import { MENU_MANAGER_ROLES } from '../config/permissions';
 import { validate } from '../middlewares/validate';
-import { createCategorySchema, updateCategorySchema, reorderCategoriesSchema } from '../validations';
+import {
+  createCategorySchema,
+  updateCategorySchema,
+  reorderCategoriesSchema,
+  idParamSchema,
+} from '../validations';
 
 const router = Router();
 
@@ -22,8 +27,12 @@ router.patch('/reorder', validate(reorderCategoriesSchema), reorderCategories);
 
 router
   .route('/:categoryId')
-  .get(getCategoryById)
-  .patch(validate(updateCategorySchema), updateCategory)
-  .delete(deleteCategory);
+  .get(validate(idParamSchema('categoryId'), 'params'), getCategoryById)
+  .patch(
+    validate(idParamSchema('categoryId'), 'params'),
+    validate(updateCategorySchema),
+    updateCategory
+  )
+  .delete(validate(idParamSchema('categoryId'), 'params'), deleteCategory);
 
 export default router;

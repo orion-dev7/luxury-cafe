@@ -20,6 +20,8 @@ import {
   toggleAvailabilitySchema,
   reorderFoodsSchema,
   foodQuerySchema,
+  foodIdParamSchema,
+  uploadFoodImagesSchema,
 } from '../validations';
 
 const router = Router();
@@ -35,15 +37,29 @@ router.patch('/reorder', validate(reorderFoodsSchema), reorderFoods);
 
 router
   .route('/:foodId')
-  .get(getFoodById)
-  .patch(validate(updateFoodSchema), updateFood)
-  .delete(deleteFood);
+  .get(validate(foodIdParamSchema, 'params'), getFoodById)
+  .patch(
+    validate(foodIdParamSchema, 'params'),
+    validate(updateFoodSchema),
+    updateFood
+  )
+  .delete(validate(foodIdParamSchema, 'params'), deleteFood);
 
-router.patch('/:foodId/availability', validate(toggleAvailabilitySchema), changeFoodAvailability);
+router.patch(
+  '/:foodId/availability',
+  validate(foodIdParamSchema, 'params'),
+  validate(toggleAvailabilitySchema),
+  changeFoodAvailability
+);
 
 router
   .route('/:foodId/image')
-  .post(upload.array('images', 5), uploadFoodImage)
-  .delete(deleteFoodImage);
+  .post(
+    validate(foodIdParamSchema, 'params'),
+    upload.array('images', 5),
+    validate(uploadFoodImagesSchema),
+    uploadFoodImage
+  )
+  .delete(validate(foodIdParamSchema, 'params'), deleteFoodImage);
 
 export default router;

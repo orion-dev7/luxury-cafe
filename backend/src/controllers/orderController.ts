@@ -21,6 +21,8 @@ import {
 } from '../utils/time';
 import { createNotification } from '../utils/notification';
 import { NotificationType } from '../models/Notification';
+import { escapeRegex } from '../utils/regex';
+import { normalizePhone } from '../services/verify/references';
 import { priceOrder, PricingError } from '../services/pricing';
 import { hashToken } from '../services/tokens';
 import { markOrderExpired } from '../services/orderLifecycle';
@@ -256,6 +258,20 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
 
+    // Defensive normalization (Zod already trims/transforms these fields).
+    const normalizedCustomerPhone = normalizePhone(customerPhone);
+    const normalizedDeliveryAddress = deliveryAddress
+      ? {
+          ...deliveryAddress,
+          line1: String(deliveryAddress.line1 || '').trim().slice(0, 300),
+          landmark:
+            typeof deliveryAddress.landmark === 'string' && deliveryAddress.landmark.trim()
+              ? deliveryAddress.landmark.trim().slice(0, 200)
+              : undefined,
+          phone: normalizePhone(deliveryAddress.phone),
+        }
+      : undefined;
+
     // Idempotent replay: a retry of the same checkout returns the same order,
     // even if the branch just closed in the meantime.
     if (clientRequestId) {
@@ -300,13 +316,13 @@ export const createPublicOrder = async (req: Request, res: Response) => {
           message: 'Delivery is not available at this branch',
         });
       }
-      if (!deliveryAddress?.line1) {
+      if (!normalizedDeliveryAddress?.line1) {
         return res.status(400).json({
           success: false,
           message: 'A delivery address is required',
         });
       }
-      if (!deliveryAddress?.phone && !customerPhone) {
+      if (!normalizedDeliveryAddress.phone && !normalizedCustomerPhone) {
         return res.status(400).json({
           success: false,
           message: 'A phone number is required for delivery orders',
@@ -343,10 +359,9 @@ export const createPublicOrder = async (req: Request, res: Response) => {
           tableId: resolvedTableId,
           tableNumber: resolvedTableNumber,
           customerName: String(customerName).trim().slice(0, 120),
-          customerPhone: customerPhone
-            ? String(customerPhone).trim().slice(0, 30)
-            : undefined,
-          deliveryAddress: orderType === OrderType.DELIVERY ? deliveryAddress : undefined,
+          customerPhone: normalizedCustomerPhone,
+          deliveryAddress:
+            orderType === OrderType.DELIVERY ? normalizedDeliveryAddress : undefined,
           deliveryZoneName: zoneName,
           status: OrderStatus.AWAITING_PAYMENT,
           paymentStatus: PaymentStatus.UNPAID,
@@ -519,8 +534,8 @@ export const getOrders = async (req: Request, res: Response) => {
       filter.createdAt = createdAt;
     }
 
-    if (req.query.search) {
-      const search = String(req.query.search).trim();
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
+      const search = escapeRegex(req.query.search.trim().slice(0, 100));
       filter.$or = [
         { orderNumber: { $regex: search, $options: 'i' } },
         { customerName: { $regex: search, $options: 'i' } },

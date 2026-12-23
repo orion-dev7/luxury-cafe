@@ -159,6 +159,7 @@ const orderSchema: Schema = new Schema(
 orderSchema.index({ branchId: 1, status: 1, createdAt: -1 });
 orderSchema.index({ branchId: 1, orderNumber: 1 }, { unique: true });
 orderSchema.index({ branchId: 1, paymentStatus: 1, createdAt: -1 });
+orderSchema.index({ createdAt: -1 });
 orderSchema.index({ expiresAt: 1 }, { sparse: true });
 // Idempotency: one order per clientRequestId within a branch (legacy/seed orders
 // without the key are excluded via the partial filter).

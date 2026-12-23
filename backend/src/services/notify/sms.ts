@@ -46,9 +46,13 @@ export const afromessageProvider: SmsProvider = {
       return { ok: false, skipped: true, error: 'AfroMessage is not configured' };
     }
     try {
-      const callback = env.API_BASE_URL
-        ? `${env.API_BASE_URL.replace(/\/+$/, '')}/api/webhooks/afromessage`
-        : undefined;
+      let callback: string | undefined;
+      if (env.API_BASE_URL) {
+        const base = `${env.API_BASE_URL.replace(/\/+$/, '')}/api/webhooks/afromessage`;
+        callback = env.AFROMESSAGE_DLR_SECRET
+          ? `${base}?secret=${encodeURIComponent(env.AFROMESSAGE_DLR_SECRET)}`
+          : base;
+      }
       const response = await fetch(AFROMESSAGE_SEND_URL, {
         method: 'POST',
         headers: {

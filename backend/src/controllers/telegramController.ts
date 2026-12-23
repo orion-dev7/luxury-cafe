@@ -220,6 +220,21 @@ export const telegramWebhook = async (req: Request, res: Response) => {
 // @route   POST /api/webhooks/afromessage
 // @access  Public
 export const afromessageWebhook = async (req: Request, res: Response) => {
+  const expectedSecret = env.AFROMESSAGE_DLR_SECRET;
+  if (expectedSecret) {
+    const rawHeader = req.headers['x-afromessage-secret'];
+    const headerSecret = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+    const rawQuery = req.query as Record<string, unknown>;
+    const querySecret =
+      typeof rawQuery.secret === 'string' ? rawQuery.secret : undefined;
+    const provided = headerSecret || querySecret || '';
+    if (!provided || !safeEqual(String(provided), expectedSecret)) {
+      return res
+        .status(401)
+        .json({ success: false, message: 'Invalid SMS webhook secret' });
+    }
+  }
+
   const payload = parsePayload(req.body) || {};
   const query = req.query as Record<string, string>;
   const messageId =

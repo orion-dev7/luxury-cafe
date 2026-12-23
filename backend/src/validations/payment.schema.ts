@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { VERIFY_BANKS, isValidReference } from '../services/verify/references';
+import { optionalPhoneSchema } from './common.schema';
 
 export const submitPaymentSchema = z.object({
   bank: z.enum(VERIFY_BANKS, { message: 'Choose a supported bank or wallet' }),
@@ -11,7 +12,7 @@ export const submitPaymentSchema = z.object({
     .refine((value) => isValidReference(value), {
       message: 'Enter a valid transaction reference (4–64 letters or digits)',
     }),
-  phone: z.string().trim().max(30).optional().or(z.literal('')),
+  phone: optionalPhoneSchema,
 });
 
 export const approvePaymentSchema = z.object({

@@ -55,6 +55,10 @@ Everything the code cannot do for you. Details and context live in
       `https://api.<domain>`) so each send includes the DLR callback
       `https://<api-host>/api/webhooks/afromessage`; delivery reports update the
       outbox delivery (`dlrStatus`, `deliveredAt`, errors).
+- [ ] Recommended: set a long random `AFROMESSAGE_DLR_SECRET`. It is appended
+      to the callback URL as `?secret=...` and enforced on the DLR webhook
+      (header `X-AfroMessage-Secret` is also accepted). If left blank, the DLR
+      webhook accepts unauthenticated posts.
 - [ ] Keep `SMS_PROVIDER=afromessage` (or `none` to disable sending).
 
 ### Cloudinary (menu item images)
@@ -66,10 +70,14 @@ Everything the code cannot do for you. Details and context live in
 
 - [ ] Fill the real server `backend/.env`:
   - `MONGODB_URI`
-  - `JWT_SECRET` (long random string)
-  - `CORS_ORIGINS` (comma-separated allowed browser origins)
+  - `JWT_SECRET` — at least 32 random characters; placeholders/weak values
+    make the production server refuse to boot (generate with
+    `openssl rand -base64 48`)
+  - `CORS_ORIGINS` — comma-separated allowed browser origins (required in
+    production; a blank value logs a warning and allows all origins)
   - `PUBLIC_BASE_URL`, `ADMIN_BASE_URL` (customer/admin URLs used in QR codes and links)
   - `API_BASE_URL` (public API origin, used for the SMS DLR callback URL)
+  - `AFROMESSAGE_DLR_SECRET` (optional shared secret for the SMS DLR callback)
   - `ORDER_EXPIRY_MINUTES` (default 30), `ORDER_TIMEZONE` (`Africa/Addis_Ababa`)
   - `ERROR_WEBHOOK_URL` (optional)
 - [ ] Generate production Web Push VAPID keys:
@@ -101,6 +109,11 @@ Per branch (2 branches at launch; owner can add more):
 
 - [ ] Run the seed on a fresh database (`cd backend && npm run seed`) — or
       create the real owner account and change the seeded demo passwords.
+- [ ] Create/sync the database indexes after configuring `MONGODB_URI`
+      (`cd backend && npm run db:indexes`). This is what enforces unique
+      `publicToken`, `(branchId, orderNumber)`, `(branchId, bank, reference)`
+      duplicate-receipt protection, and notification dedupe keys in production
+      (Mongoose autoIndex is off there).
 - [ ] Change the seeded demo credentials:
       `owner@luxurycafe.et / Owner123!`,
       `bole@luxurycafe.et / Admin123!`,

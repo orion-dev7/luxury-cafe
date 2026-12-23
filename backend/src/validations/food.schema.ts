@@ -57,4 +57,24 @@ export const reorderFoodsSchema = z.object({
 
 export const foodQuerySchema = z.object({
   categoryId: mongoId.optional(),
+  branchId: mongoId.optional(),
+});
+
+// ─── Params ─────────────────────────────────────────────────────────────────
+
+export const foodIdParamSchema = z.object({
+  foodId: mongoId,
+});
+
+// ─── Multipart upload body (existingImageUrls repeated per kept image) ───────
+
+const retainedImageUrl = z.string().trim().min(1).max(1000);
+
+export const uploadFoodImagesSchema = z.object({
+  existingImageUrls: z
+    .union([
+      retainedImageUrl,
+      z.array(retainedImageUrl).max(10, 'Too many retained images'),
+    ])
+    .optional(),
 });

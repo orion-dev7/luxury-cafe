@@ -5,6 +5,7 @@ import cloudinary from '../utils/cloudinary';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { enrichFoodsForMenu, enrichFoodForMenu } from '../utils/menuEnrichment';
 import { isValidObjectId } from '../utils/validObjectId';
+import { escapeRegex } from '../utils/regex';
 import { invalidateMenuCache } from '../services/menuCache';
 
 const getCloudinaryPublicId = (url: string) => {
@@ -329,11 +330,12 @@ export const getPublicFoods = async (req: Request, res: Response) => {
     if (req.query.branchId && isValidObjectId(req.query.branchId)) {
       filter.branchId = req.query.branchId;
     }
-    if (req.query.search) {
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
+      const search = escapeRegex(req.query.search.trim().slice(0, 100));
       filter.$or = [
-        { name: { $regex: String(req.query.search), $options: 'i' } },
-        { nameAm: { $regex: String(req.query.search), $options: 'i' } },
-        { description: { $regex: String(req.query.search), $options: 'i' } },
+        { name: { $regex: search, $options: 'i' } },
+        { nameAm: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
       ];
     }
 

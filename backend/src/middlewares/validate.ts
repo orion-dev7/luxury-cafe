@@ -40,7 +40,13 @@ function assignSource(req: Request, source: RequestSource, data: unknown) {
 export const validate = (schema: ZodSchema, source: RequestSource = 'body') => {
   return (req: Request, _res: Response, next: NextFunction) => {
     try {
-      const data = schema.parse(req[source]);
+      // Routes with no JSON body (empty POSTs, multipart without fields) should
+      // validate against an empty object instead of failing on `undefined`.
+      const raw =
+        source === 'body' && (req.body === undefined || req.body === null)
+          ? {}
+          : req[source];
+      const data = schema.parse(raw);
       // Replace with parsed data so controllers get clean, type-safe values
       assignSource(req, source, data);
       next();

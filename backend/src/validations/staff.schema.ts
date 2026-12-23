@@ -7,6 +7,8 @@ export const createStaffSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   role: z.enum(['OWNER', 'ADMIN']).default('ADMIN'),
   branchIds: z.array(mongoId).optional().default([]),
+  /** Legacy single-branch alias accepted by the controller. */
+  branchId: mongoId.optional(),
 });
 
 export const updateStaffSchema = z.object({

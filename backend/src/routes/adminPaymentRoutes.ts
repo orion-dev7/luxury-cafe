@@ -15,6 +15,7 @@ import {
   rejectPaymentSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
+  idParamSchema,
 } from '../validations';
 
 const router = Router();
@@ -23,9 +24,29 @@ router.use(protect, authorize(...ORDER_ADMIN_ROLES), scopeToBranch);
 
 router.get('/summary', getPaymentsSummary);
 router.get('/', getPayments);
-router.post('/:orderId/approve', validate(approvePaymentSchema), approvePayment);
-router.post('/:orderId/reject', validate(rejectPaymentSchema), rejectPayment);
-router.post('/:orderId/refund', validate(refundPaymentSchema), refundPayment);
-router.post('/:orderId/cash', validate(recordCashPaymentSchema), recordCashPayment);
+router.post(
+  '/:orderId/approve',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(approvePaymentSchema),
+  approvePayment
+);
+router.post(
+  '/:orderId/reject',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(rejectPaymentSchema),
+  rejectPayment
+);
+router.post(
+  '/:orderId/refund',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(refundPaymentSchema),
+  refundPayment
+);
+router.post(
+  '/:orderId/cash',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(recordCashPaymentSchema),
+  recordCashPayment
+);
 
 export default router;

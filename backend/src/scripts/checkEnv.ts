@@ -9,8 +9,19 @@ import { env } from '../config/env';
 
 type Check = { name: string; ready: boolean; detail: string };
 
-const isPlaceholder = (value: string) =>
-  !value || value.startsWith('change-me') || value === 'dev-secret-do-not-use-in-prod';
+const isPlaceholder = (value: string) => {
+  const normalized = value.trim().toLowerCase();
+  return (
+    !normalized ||
+    normalized.length < 32 ||
+    normalized.startsWith('change-me') ||
+    normalized === 'dev-secret-do-not-use-in-prod' ||
+    normalized === 'secret' ||
+    normalized === 'jwt-secret' ||
+    normalized === 'changeme' ||
+    /change-me|dev-secret|do-not-use/.test(normalized)
+  );
+};
 
 const checks: Check[] = [
   {
@@ -21,7 +32,9 @@ const checks: Check[] = [
   {
     name: 'JWT secret',
     ready: !isPlaceholder(env.JWT_SECRET),
-    detail: isPlaceholder(env.JWT_SECRET) ? 'using dev placeholder' : 'custom secret set',
+    detail: isPlaceholder(env.JWT_SECRET)
+      ? 'set a random 32+ character secret'
+      : 'strong custom secret set',
   },
   {
     name: 'Cloudinary',
@@ -61,6 +74,13 @@ const checks: Check[] = [
     detail: `provider=${env.SMS_PROVIDER} — key + sender ID`,
   },
   {
+    name: 'SMS DLR secret',
+    ready: Boolean(env.AFROMESSAGE_DLR_SECRET),
+    detail: env.AFROMESSAGE_DLR_SECRET
+      ? 'callback URL signed with shared secret'
+      : 'optional — DLR callback accepts unauthenticated posts',
+  },
+  {
     name: 'Web Push (VAPID)',
     ready: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
     detail: 'public + private key',
@@ -80,6 +100,8 @@ console.log(`\n  ${readyCount}/${checks.length} integrations ready.`);
 console.log(dim('  Pending items are expected until the matching phase; see docs/rebuild/phase-0.md.\n'));
 
 if (env.NODE_ENV === 'production' && isPlaceholder(env.JWT_SECRET)) {
-  console.error('ERROR: JWT_SECRET is still the development placeholder.');
+  console.error(
+    'ERROR: JWT_SECRET must be at least 32 characters and not a development placeholder.'
+  );
   process.exit(1);
 }
