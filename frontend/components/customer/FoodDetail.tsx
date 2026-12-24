@@ -37,7 +37,7 @@ export default function FoodDetail({
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
             href={backHref}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-on-surface-muted transition-colors hover:bg-surface-container-low hover:text-on-surface"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-on-surface-muted transition-colors hover:bg-surface-container-low hover:text-on-surface"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t("Menu", "ምናሌ", "Menyuu")}
@@ -46,7 +46,7 @@ export default function FoodDetail({
           {totalItems > 0 && (
             <Link
               href="/checkout"
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-3.5 text-xs font-semibold text-on-primary shadow-xs transition-opacity hover:opacity-95"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-on-primary shadow-xs transition-opacity hover:opacity-95"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>

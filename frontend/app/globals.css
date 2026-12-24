@@ -362,7 +362,7 @@ h3 {
 
 /* Anchor sections clear the sticky header + category rail. */
 .scroll-anchor {
-  scroll-margin-top: 7.25rem;
+  scroll-margin-top: var(--menu-sticky-offset, 7.25rem);
 }
 
 .skeleton-shimmer {

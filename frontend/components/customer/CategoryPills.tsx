@@ -15,6 +15,8 @@ interface CategoryPillsProps {
   favoritesCount?: number;
   favoritesActive?: boolean;
   onSelectFavorites?: () => void;
+  /** Measured height of the sticky header + category rail stack. */
+  stickyOffset?: number;
 }
 
 /**
@@ -30,6 +32,7 @@ export default function CategoryPills({
   favoritesCount,
   favoritesActive = false,
   onSelectFavorites,
+  stickyOffset = 148,
 }: CategoryPillsProps) {
   const { t } = useLanguage();
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -43,7 +46,7 @@ export default function CategoryPills({
       const sections = Array.from(
         document.querySelectorAll<HTMLElement>("[data-category-section]"),
       );
-      const offset = 148;
+      const offset = stickyOffset;
       let current: string | null = null;
       for (const section of sections) {
         const top = section.getBoundingClientRect().top;
@@ -71,7 +74,7 @@ export default function CategoryPills({
       window.removeEventListener("resize", onScroll);
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
     };
-  }, [mode, onActiveChange]);
+  }, [mode, onActiveChange, stickyOffset]);
 
   const activeKey = favoritesActive ? "__favorites__" : activeId ?? "__all__";
 

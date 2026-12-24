@@ -28,6 +28,7 @@ import type { PublicOrder } from "@/types";
 import { formatDateTime } from "@/lib/format";
 import { getIntlLocale } from "@/lib/i18n";
 import { getPollingIntervalMs } from "@/lib/tracking";
+import { saveRecentOrder } from "@/lib/recentOrder";
 import {
   ORDER_STATUS_META,
   ORDER_TYPE_LABELS,
@@ -160,6 +161,18 @@ export default function OrderTrackingPage({
   const lastUpdated = orderQuery.dataUpdatedAt
     ? new Date(orderQuery.dataUpdatedAt)
     : null;
+
+  // Remember this order so the menu drawer/footer can link back to it.
+  useEffect(() => {
+    if (!order) return;
+    saveRecentOrder({
+      token: order.publicToken || token,
+      orderNumber: order.orderNumber,
+      branchId: order.branch.id,
+      total: order.total,
+      createdAt: order.createdAt,
+    });
+  }, [order, token]);
 
   // Auto-print from the admin device preference: opens this page with
   // `?print=1`, waits for the receipt data, then opens the browser print dialog.

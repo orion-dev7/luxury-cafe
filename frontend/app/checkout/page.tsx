@@ -35,6 +35,7 @@ import { ApiError } from "@/lib/api/client";
 import type { OrderQuote, OrderType } from "@/types";
 import { formatCurrency } from "@/lib/format";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
+import { saveRecentOrder } from "@/lib/recentOrder";
 import {
   analyzeCartAgainstMenu,
   CHECKOUT_FIELD_IDS,
@@ -279,11 +280,29 @@ function SummaryContent({
       </div>
 
       <p className="rounded-lg bg-surface-container/50 px-3 py-2 text-[11px] leading-relaxed text-on-surface-muted">
-        {t(
-          "All prices include 15% VAT — there is no service charge. The branch recalculates and confirms this total when you place the order.",
-          "ሁሉም ዋጋዎች 15% ተጨማሪ እሴት ታክስን ያካትታሉ — የአገልግሎት ክፍያ የለም። ትዕዛዙን ሲያስቀምጡ ቅርንጫፉ ጠቅላላውን እንደገና አስልቶ ያረጋግጣል።",
-          "Gatiin hundi 15% VAT dabalatee dha — kaffaltiin tajaajilaa hin jiru. Yeroo ajaja kennitu dameen waliigala kana irra deebi'ee shallagitee mirkaneessa.",
-        )}
+        {(() => {
+          const rate =
+            typeof quote.taxRate === "number" && Number.isFinite(quote.taxRate)
+              ? quote.taxRate
+              : null;
+          const rateLabel =
+            rate === null
+              ? null
+              : Number.isInteger(rate)
+                ? String(rate)
+                : rate.toFixed(1);
+          return rateLabel
+            ? t(
+                `All prices include ${rateLabel}% VAT — there is no service charge. The branch recalculates and confirms this total when you place the order.`,
+                `ሁሉም ዋጋዎች ${rateLabel}% ተጨማሪ እሴት ታክስን ያካትታሉ — የአገልግሎት ክፍያ የለም። ትዕዛዙን ሲያስቀምጡ ቅርንጫፉ ጠቅላላውን እንደገና አስልቶ ያረጋግጣል።`,
+                `Gatiin hundi VAT ${rateLabel}% dabalatee dha — kaffaltiin tajaajilaa hin jiru. Yeroo ajaja kennitu dameen waliigala kana irra deebi'ee shallagitee mirkaneessa.`,
+              )
+            : t(
+                "All prices include VAT — there is no service charge. The branch recalculates and confirms this total when you place the order.",
+                "ሁሉም ዋጋዎች ተጨማሪ እሴት ታክስን ያካትታሉ — የአገልግሎት ክፍያ የለም። ትዕዛዙን ሲያስቀምጡ ቅርንጫፉ ጠቅላላውን እንደገና አስልቶ ያረጋግጣል።",
+                "Gatiin hundi VAT dabalatee dha — kaffaltiin tajaajilaa hin jiru. Yeroo ajaja kennitu dameen waliigala kana irra deebi'ee shallagitee mirkaneessa.",
+              );
+        })()}
       </p>
     </div>
   );
@@ -741,6 +760,13 @@ export default function CheckoutPage() {
   const createOrderMutation = useMutation({
     mutationFn: (input: CreateOrderInput) => publicApi.createOrder(input),
     onSuccess: (order) => {
+      saveRecentOrder({
+        token: order.publicToken,
+        orderNumber: order.orderNumber,
+        branchId,
+        total: order.total,
+        createdAt: order.createdAt,
+      });
       clearCart();
       requestIdRef.current = null;
       router.push(`/order/${order.publicToken}`);

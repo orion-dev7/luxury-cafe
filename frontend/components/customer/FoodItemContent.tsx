@@ -643,39 +643,8 @@ export default function FoodItemContent({
           </div>
         )}
 
-        {/* Quantity + notes */}
+        {/* Notes (quantity lives in the sticky add bar) */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-on-surface">
-              {t("Quantity", "ብዛት", "Baay'ina")}
-            </span>
-            <div className="inline-flex items-center gap-1 rounded-xl border border-outline-variant/70 bg-surface-container-low p-1">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
-                className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container disabled:opacity-40"
-                disabled={quantity <= 1}
-              >
-                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <span
-                className="w-8 text-center text-sm font-bold tabular-nums text-on-surface"
-                aria-live="polite"
-              >
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-                aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
-                className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
           <div>
             <label
               htmlFor={`item-notes-${food.id}`}

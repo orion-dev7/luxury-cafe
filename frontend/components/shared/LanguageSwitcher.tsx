@@ -1,11 +1,11 @@
 "use client";
 
-import { Globe } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LOCALE_LABELS, LOCALES, type Locale } from "@/lib/i18n";
 
 interface LanguageSwitcherProps {
-  variant?: "glass" | "admin";
+  variant?: "compact" | "admin";
   className?: string;
 }
 
@@ -23,34 +23,31 @@ export default function LanguageSwitcher({
 
   const groupLabel = t("Language", "ቋንቋ", "Afaan");
 
-  if (variant === "glass") {
+  if (variant === "compact") {
     return (
       <div
-        role="group"
-        aria-label={groupLabel}
-        className={`flex items-center gap-0.5 rounded-full border border-white/20 bg-white/15 p-0.5 backdrop-blur-xl shadow-md ${className}`}
+        className={`relative inline-flex h-11 min-w-[64px] items-center justify-center gap-1 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest px-2 text-on-surface shadow-xs transition-colors focus-within:border-primary/60 ${className}`}
       >
-        <Globe className="mx-1.5 h-3.5 w-3.5 text-white/90" aria-hidden="true" />
-        {LOCALES.map((locale) => {
-          const active = language === locale;
-          return (
-            <button
-              key={locale}
-              type="button"
-              onClick={() => setLanguage(locale)}
-              aria-pressed={active}
-              aria-label={LOCALE_LABELS[locale]}
-              title={LOCALE_LABELS[locale]}
-              className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer ${
-                active
-                  ? "bg-white text-primary shadow-sm"
-                  : "text-white/90 hover:bg-white/15"
-              }`}
-            >
-              {SHORT_LABELS[locale]}
-            </button>
-          );
-        })}
+        <Globe className="h-3.5 w-3.5 shrink-0 text-primary/80" aria-hidden="true" />
+        <span className="text-[11px] font-bold uppercase tracking-wide" aria-hidden="true">
+          {SHORT_LABELS[language]}
+        </span>
+        <ChevronDown
+          className="h-3 w-3 shrink-0 text-on-surface-muted"
+          aria-hidden="true"
+        />
+        <select
+          value={language}
+          onChange={(event) => setLanguage(event.target.value as Locale)}
+          aria-label={groupLabel}
+          className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+        >
+          {LOCALES.map((locale) => (
+            <option key={locale} value={locale}>
+              {LOCALE_LABELS[locale]}
+            </option>
+          ))}
+        </select>
       </div>
     );
   }

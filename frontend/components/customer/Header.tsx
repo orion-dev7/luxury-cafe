@@ -136,13 +136,14 @@ export default function CustomerHeader({
   return (
     <>
       <header
+        data-customer-header
         className={`sticky top-0 transition-colors duration-200 ${
           drawerOpen
             ? "pointer-events-none z-[70] border-b border-transparent bg-transparent"
             : "z-30 border-b border-outline-variant/60 bg-surface/92 backdrop-blur-xl"
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:px-8">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-1.5 px-3 sm:gap-2 sm:px-4 md:px-8">
           <button
             ref={menuTriggerRef}
             type="button"
@@ -180,12 +181,12 @@ export default function CustomerHeader({
 
           {/* Brand mark + localized branch name */}
           <div
-            className={`flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-150 ${
+            className={`flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-150 ${
               drawerOpen ? "pointer-events-none opacity-0" : "opacity-100"
             }`}
             aria-hidden={drawerOpen || undefined}
           >
-            <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-lg bg-primary text-on-primary sm:h-8 sm:w-8">
               {logoUrl ? (
                 <Image
                   src={logoSrc}
@@ -197,20 +198,30 @@ export default function CustomerHeader({
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
-                  <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
+                  <UtensilsCrossed className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                 </div>
               )}
+              <span
+                className={`absolute right-0 top-0 h-2.5 w-2.5 rounded-full ring-2 ring-surface xs:hidden ${
+                  closed
+                    ? "bg-danger"
+                    : notAccepting
+                      ? "bg-warning"
+                      : "bg-success"
+                }`}
+                aria-hidden="true"
+              />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="hidden text-[9px] font-semibold uppercase leading-none tracking-[0.16em] text-on-surface-faint sm:block">
                 {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
               </p>
-              <p className="truncate font-display text-[15px] font-semibold leading-tight text-on-surface">
+              <p className="truncate font-display text-sm font-semibold leading-tight text-on-surface sm:text-[15px]">
                 {currentName}
               </p>
             </div>
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              className={`hidden shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold xs:inline-flex ${
                 closed
                   ? "bg-danger-container text-on-danger-container"
                   : notAccepting
@@ -229,29 +240,36 @@ export default function CustomerHeader({
                 }`}
                 aria-hidden="true"
               />
-              <span className="hidden xs:inline">{openLabel}</span>
-              <span className="sr-only xs:hidden">{openLabel}</span>
+              <span>{openLabel}</span>
             </span>
+            <span className="sr-only xs:hidden">{openLabel}</span>
           </div>
 
           {/* Right-side controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <div
-              className={`flex items-center gap-1.5 transition-opacity duration-150 sm:gap-2 ${
+              className={`flex items-center gap-1 transition-opacity duration-150 sm:gap-2 ${
                 drawerOpen ? "pointer-events-none opacity-0" : "opacity-100"
               }`}
               aria-hidden={drawerOpen || undefined}
             >
               {tableNumber && (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 text-[11px] font-bold text-on-surface">
+                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2 text-[11px] font-bold text-on-surface">
                   <QrCode className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span>
-                    {t("Table", "ጠረጴዛ", "Minii")} #{tableNumber}
+                  <span className="hidden sm:inline">
+                    {t("Table", "ጠረጴዛ", "Minii")}
                   </span>
+                  <span className="sr-only sm:hidden">
+                    {t("Table", "ጠረጴዛ", "Minii")}
+                  </span>
+                  <span className="tabular-nums">#{tableNumber}</span>
                 </span>
               )}
 
-              <LanguageSwitcher variant="admin" />
+              <LanguageSwitcher variant="compact" className="sm:hidden" />
+              <div className="hidden sm:block">
+                <LanguageSwitcher variant="admin" />
+              </div>
 
               {hasBranches && (
                 <div className="relative" ref={menuRef}>
@@ -261,14 +279,14 @@ export default function CustomerHeader({
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     aria-label={t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
-                    className="inline-flex h-11 items-center gap-1 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest px-2.5 text-xs font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-container-low"
+                    className="inline-flex h-11 w-11 items-center justify-center gap-1 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-container-low md:w-auto md:px-2.5"
                   >
                     <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                     <span className="hidden md:inline">
                       {t("Branches", "ቅርንጫፎች", "Damee")}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 text-on-surface-muted transition-transform ${
+                      className={`hidden h-3.5 w-3.5 text-on-surface-muted transition-transform md:block ${
                         menuOpen ? "rotate-180" : ""
                       }`}
                       aria-hidden="true"

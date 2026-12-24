@@ -1,24 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  MessageSquarePlus,
   Minus,
+  PencilLine,
   Plus,
   ShoppingBag,
   Trash2,
   Utensils,
+  X,
 } from "lucide-react";
 
 import type { Food } from "@/types";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import Sheet from "@/components/shared/Sheet";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { formatCurrency } from "@/lib/format";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
-import { foodHasOptions } from "@/lib/menu";
+import {
+  foodHasOptions,
+  getMinimumUnitPrice,
+  hasVariablePrice,
+} from "@/lib/menu";
 
 interface CartSheetProps {
   isOpen: boolean;
@@ -26,6 +35,8 @@ interface CartSheetProps {
   /** Suggested extras (popular / chef picks not already in the cart). */
   upsellFoods?: Food[];
   closed?: boolean;
+  /** Branch VAT percentage, shown as "included" pricing copy. */
+  taxRate?: number;
   /** Open an item sheet for an upsell that has options. */
   onOpenFood: (food: Food) => void;
 }
@@ -35,6 +46,7 @@ export default function CartSheet({
   onClose,
   upsellFoods = [],
   closed = false,
+  taxRate,
   onOpenFood,
 }: CartSheetProps) {
   const { t } = useLanguage();
@@ -46,9 +58,32 @@ export default function CartSheet({
     removeFromCart,
     updateQuantity,
     updateItemNotes,
+    clearCart,
   } = useCart();
 
+  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+
   const isEmpty = cart.length === 0;
+  const vatRate =
+    typeof taxRate === "number" && Number.isFinite(taxRate) ? taxRate : null;
+  const vatLabel =
+    vatRate === null
+      ? null
+      : Number.isInteger(vatRate)
+        ? String(vatRate)
+        : vatRate.toFixed(1);
+  const vatNote = vatLabel
+    ? t(
+        `Prices include ${vatLabel}% VAT. Delivery fees, if any, are calculated at checkout.`,
+        `ዋጋዎች ${vatLabel}% ተ.እ.ታ ያካትታሉ። የማድረሻ ክፍያ ካለ በመክፈል ላይ ይሰላል።`,
+        `Gatiin VAT ${vatLabel}% dabalatee dha. Kaffaltiin geessuu yoo jiraate kaffaltii irratti shallagama.`,
+      )
+    : t(
+        "Prices include VAT. Delivery fees, if any, are calculated at checkout.",
+        "ዋጋዎች ተ.እ.ታ ያካትታሉ። የማድረሻ ክፍያ ካለ በመክፈል ላይ ይሰላል።",
+        "Gatiin VAT dabalatee dha. Kaffaltiin geessuu yoo jiraate kaffaltii irratti shallagama.",
+      );
 
   const handleUpsell = (food: Food) => {
     if (foodHasOptions(food)) {
@@ -60,6 +95,7 @@ export default function CartSheet({
   };
 
   return (
+    <>
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
@@ -227,7 +263,7 @@ export default function CartSheet({
                       )}
 
                       <div className="mt-1.5 flex items-center justify-between gap-2">
-                        <div className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-low p-0.5">
+                        <div className="inline-flex items-center rounded-full">
                           <button
                             type="button"
                             onClick={() => updateQuantity(item.id, -1)}
@@ -236,11 +272,11 @@ export default function CartSheet({
                               "ቁጥር ቀንስ",
                               "Baay'ina hir'isi",
                             )}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                            className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface active:bg-surface-container-high"
                           >
-                            <Minus className="h-3 w-3" aria-hidden="true" />
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
-                          <span className="w-6 text-center text-xs font-bold tabular-nums text-on-surface">
+                          <span className="min-w-6 text-center text-sm font-bold tabular-nums text-on-surface">
                             {item.quantity}
                           </span>
                           <button
@@ -251,9 +287,9 @@ export default function CartSheet({
                               "ቁጥር ጨምር",
                               "Baay'ina dabali",
                             )}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                            className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface active:bg-surface-container-high"
                           >
-                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
                         <span className="text-sm font-bold tabular-nums text-on-surface">
@@ -263,33 +299,110 @@ export default function CartSheet({
                     </div>
                   </div>
 
-                  <label className="block">
-                    <span className="sr-only">
-                      {t(
-                        "Note for this item",
-                        "ለዚህ እቃ ማስታወሻ",
-                        "Yaadannoo meeshaa kanaaf",
-                      )}
-                    </span>
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={item.notes ?? ""}
-                      onChange={(event) =>
-                        updateItemNotes(item.id, event.target.value)
-                      }
-                      placeholder={t(
-                        "Add a note — e.g. no onions",
-                        "ማስታወሻ ያክሉ — ለምሳሌ ሽንኩርት አይጨመር",
-                        "Yaadannoo dabali — fkn qullubbii hin qabu",
-                      )}
-                      className="h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
-                    />
-                  </label>
+                  {(() => {
+                    const hasNote = Boolean(item.notes?.trim());
+                    const expanded =
+                      openNotes[item.id] !== undefined
+                        ? openNotes[item.id]
+                        : hasNote;
+                    if (!expanded) {
+                      return hasNote ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenNotes((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
+                          className="flex min-h-11 w-full items-center gap-1.5 rounded-lg px-1 text-left text-[11px] text-on-surface-muted transition-colors hover:bg-surface-container-low hover:text-on-surface"
+                        >
+                          <PencilLine className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          <span className="truncate">{item.notes}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenNotes((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
+                          className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary-light"
+                        >
+                          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t("Add note", "ማስታወሻ ያክሉ", "Yaadannoo dabali")}
+                        </button>
+                      );
+                    }
+                    return (
+                      <div className="flex items-center gap-2">
+                        <div className="relative min-w-0 flex-1">
+                          <label className="block">
+                            <span className="sr-only">
+                              {t(
+                                "Note for this item",
+                                "ለዚህ እቃ ማስታወሻ",
+                                "Yaadannoo meeshaa kanaaf",
+                              )}
+                            </span>
+                            <input
+                              type="text"
+                              maxLength={300}
+                              value={item.notes ?? ""}
+                              onChange={(event) =>
+                                updateItemNotes(item.id, event.target.value)
+                              }
+                              placeholder={t(
+                                "Add a note — e.g. no onions",
+                                "ማስታወሻ ያክሉ — ለምሳሌ ሽንኩርት አይጨመር",
+                                "Yaadannoo dabali — fkn qullubbii hin qabu",
+                              )}
+                              className="h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 pr-10 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+                            />
+                          </label>
+                          {hasNote && (
+                            <button
+                              type="button"
+                              onClick={() => updateItemNotes(item.id, "")}
+                              aria-label={t("Remove note", "ማስታወሻ አስወግድ", "Yaadannoo balleessi")}
+                              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-faint transition-colors hover:text-on-surface"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenNotes((prev) => ({
+                              ...prev,
+                              [item.id]: false,
+                            }))
+                          }
+                          className="inline-flex h-11 shrink-0 items-center rounded-lg px-2 text-[11px] font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                        >
+                          {t("Done", "ተከናውኗል", "Xumurame")}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </li>
               );
             })}
           </ul>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setClearConfirmOpen(true)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent transition-colors hover:bg-accent-container/60"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("Clear cart", "ቅርጫት አጽዳ", "Gaarii haqi")}
+            </button>
+          </div>
 
           {/* Totals */}
           <div className="space-y-1.5 border-t border-outline-variant/60 pt-3">
@@ -302,11 +415,7 @@ export default function CartSheet({
               </span>
             </div>
             <p className="text-[11px] leading-relaxed text-on-surface-muted">
-              {t(
-                "Prices include 15% VAT. Delivery fees, if any, are calculated at checkout.",
-                "ዋጋዎች 15% ተ.እ.ታ ያካትታሉ። የማድረሻ ክፍያ ካለ በመክፈል ላይ ይሰላል።",
-                "Gatiin VAT 15% dabalatee dha. Kaffaltiin geessuu yoo jiraate kaffaltii irratti shallagama.",
-              )}
+              {vatNote}
             </p>
           </div>
 
@@ -325,6 +434,8 @@ export default function CartSheet({
                   const rawImage =
                     food.imageUrls?.[0] || food.thumbnailUrl || undefined;
                   const image = optimizedImageUrl(rawImage, 96);
+                  const variable = hasVariablePrice(food);
+                  const minimumPrice = getMinimumUnitPrice(food);
                   return (
                     <button
                       key={food.id}
@@ -356,7 +467,8 @@ export default function CartSheet({
                           {t(food.name, food.nameAm, food.nameOm)}
                         </span>
                         <span className="block text-[10px] font-semibold tabular-nums text-primary">
-                          + {formatCurrency(food.price)}
+                          + {variable ? `${t("From", "ከ", "Irraa")} ` : ""}
+                          {formatCurrency(minimumPrice)}
                         </span>
                       </span>
                       <Plus
@@ -372,5 +484,24 @@ export default function CartSheet({
         </div>
       )}
     </Sheet>
+    <ConfirmDialog
+      isOpen={clearConfirmOpen}
+      onClose={() => setClearConfirmOpen(false)}
+      onConfirm={() => {
+        clearCart();
+        setOpenNotes({});
+        setClearConfirmOpen(false);
+      }}
+      title={t("Clear cart?", "ቅርጫቱን ያጽዱ?", "Gaarii haquu?")}
+      description={t(
+        "This removes every item from your cart.",
+        "ይህ ሁሉንም እቃዎች ከቅርጫትዎ ያስወግዳል።",
+        "Kun meeshaalee hunda gaarii kee keessaa ni haqa.",
+      )}
+      confirmLabel={t("Clear cart", "ቅርጫት አጽዳ", "Gaarii haqi")}
+      cancelLabel={t("Cancel", "ሰርዝ", "Haqi")}
+      variant="danger"
+    />
+    </>
   );
 }

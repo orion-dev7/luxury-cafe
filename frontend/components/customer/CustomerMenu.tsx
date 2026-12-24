@@ -18,6 +18,7 @@ import {
   MapPin,
   Phone,
   Search,
+  ShoppingBag,
   Store,
   WifiOff,
   X,
@@ -52,6 +53,8 @@ import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
 import InstallPrompt from "@/components/shared/InstallPrompt";
 
 import CustomerHeader from "@/components/customer/Header";
+import { SocialLinks } from "@/components/customer/SocialLinks";
+import { getRecentOrder, type RecentOrder } from "@/lib/recentOrder";
 import FoodCard from "@/components/customer/FoodCard";
 import FeaturedDish from "@/components/customer/FeaturedDish";
 import CategoryPills from "@/components/customer/CategoryPills";
@@ -64,42 +67,6 @@ const FoodItemSheet = dynamic(
   () => import("@/components/customer/FoodItemSheet"),
   { ssr: false },
 );
-
-function FacebookIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.988 22 12z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-    </svg>
-  );
-}
 
 interface CustomerMenuProps {
   settings: RestaurantSettings;
@@ -161,8 +128,53 @@ export default function CustomerMenu({
     return new URLSearchParams(window.location.search).get("item");
   });
   const [crossBranchNotice, setCrossBranchNotice] = useState<string | null>(null);
+  const [recentOrder, setRecentOrder] = useState<RecentOrder | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(56);
+  const [stickyOffset, setStickyOffset] = useState(148);
+  const categoryRailRef = useRef<HTMLDivElement | null>(null);
 
   const sheetPushedRef = useRef(false);
+
+  useEffect(() => {
+    // localStorage is client-only; hydrate the stored order after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecentOrder(getRecentOrder());
+  }, []);
+
+  // Measure the sticky header + category rail so scroll-spy and anchor
+  // offsets stay accurate when fonts load, text wraps or breakpoints change.
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector<HTMLElement>(
+        "[data-customer-header]",
+      );
+      const rail = categoryRailRef.current;
+      if (!header || !rail) return;
+      const nextHeader = Math.round(header.getBoundingClientRect().height);
+      const railHeight = Math.round(rail.getBoundingClientRect().height);
+      if (nextHeader > 0) setHeaderHeight(nextHeader);
+      if (nextHeader + railHeight > 0) setStickyOffset(nextHeader + railHeight);
+    };
+    measure();
+    const header = document.querySelector<HTMLElement>(
+      "[data-customer-header]",
+    );
+    const rail = categoryRailRef.current;
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (header) observer?.observe(header);
+    if (rail) observer?.observe(rail);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(measure).catch(() => {});
+    }
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+  }, []);
 
   const [cachedMenu] = useState<MenuCache | null>(() => {
     if (typeof window === "undefined" || !branchId) return null;
@@ -584,6 +596,11 @@ export default function CustomerMenu({
       : {}),
   } as CSSProperties;
 
+  const rootStyle = {
+    ...dynamicThemeStyle,
+    "--menu-sticky-offset": `${stickyOffset}px`,
+  } as CSSProperties;
+
   const phone = effectiveSettings?.phone;
   const address = effectiveSettings?.address;
   const operatingHours = effectiveSettings?.operatingHours;
@@ -606,8 +623,6 @@ export default function CustomerMenu({
           .join(" · ")
       : "");
   const websiteUrl = effectiveSettings?.websiteUrl;
-  const instagramUrl = effectiveSettings?.instagramUrl;
-  const facebookUrl = effectiveSettings?.facebookUrl;
 
   const renderFoodCard = (food: Food, priority = false) => (
     <div key={food.id} data-food-id={food.id}>
@@ -634,7 +649,7 @@ export default function CustomerMenu({
 
   return (
     <div
-      style={dynamicThemeStyle}
+      style={rootStyle}
       className="relative min-h-screen bg-surface pb-28 font-sans shadow-2xl"
     >
       <a href="#main-content" className="skip-link">
@@ -779,7 +794,11 @@ export default function CustomerMenu({
       </div>
 
       {/* Sticky category rail */}
-      <div className="sticky top-14 z-20 border-y border-outline-variant/50 bg-surface/92 backdrop-blur-xl">
+      <div
+        ref={categoryRailRef}
+        style={{ top: headerHeight }}
+        className="sticky z-20 border-y border-outline-variant/50 bg-surface/92 backdrop-blur-xl"
+      >
         <div className="mx-auto max-w-7xl">
           <CategoryPills
             categories={menuCategories}
@@ -790,6 +809,7 @@ export default function CustomerMenu({
             favoritesCount={favoritesCount}
             favoritesActive={favoritesOnly}
             onSelectFavorites={handleToggleFavorites}
+            stickyOffset={stickyOffset}
           />
         </div>
       </div>
@@ -1077,6 +1097,7 @@ export default function CustomerMenu({
           onClose={() => setCartOpen(false)}
           upsellFoods={upsellFoods}
           closed={isClosed}
+          taxRate={effectiveSettings.taxRate}
           onOpenFood={(food) => openItem(food)}
         />
       )}
@@ -1151,6 +1172,26 @@ export default function CustomerMenu({
                 {address}
               </span>
             )}
+            {websiteUrl && (
+              <a
+                href={websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-on-surface"
+              >
+                <Globe className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {t("Website", "ድረ-ገጽ", "Marsariitii")}
+              </a>
+            )}
+            {recentOrder && (
+              <a
+                href={`/order/${recentOrder.token}`}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-container/50 px-3 text-xs font-semibold text-on-primary-container transition-colors hover:bg-primary-container"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {t("Track current order", "የአሁኑን ትዕዛዝ ይከታተሉ", "Ajaja ammaa hordofi")}
+              </a>
+            )}
           </div>
 
           {hoursText && (
@@ -1160,41 +1201,7 @@ export default function CustomerMenu({
             </span>
           )}
 
-          <div className="flex items-center gap-2">
-            {websiteUrl && (
-              <a
-                href={websiteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("Website", "ድረ-ገጽ", "Marsariitii")}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-low text-primary transition-colors hover:bg-surface-container"
-              >
-                <Globe className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
-            {instagramUrl && (
-              <a
-                href={instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("Instagram", "Instagram", "Instagram")}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-low text-primary transition-colors hover:bg-surface-container"
-              >
-                <InstagramIcon className="h-4 w-4" />
-              </a>
-            )}
-            {facebookUrl && (
-              <a
-                href={facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("Facebook", "Facebook", "Facebook")}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-low text-primary transition-colors hover:bg-surface-container"
-              >
-                <FacebookIcon className="h-4 w-4" />
-              </a>
-            )}
-          </div>
+          <SocialLinks settings={effectiveSettings} />
         </div>
       </footer>
 
