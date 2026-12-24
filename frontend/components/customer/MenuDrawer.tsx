@@ -123,23 +123,6 @@ function LocationGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
   );
 }
 
-function CloseGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  );
-}
-
 function CupGlyph({ className = "h-6 w-6" }: IconProps) {
   return (
     <svg
@@ -602,7 +585,7 @@ export default function MenuDrawer({
           >
             {/* Header */}
             <div className="relative shrink-0 border-b border-outline-variant/50 bg-gradient-to-b from-primary-container/45 via-surface-container-low/60 to-surface-container-lowest pl-[max(1.25rem,env(safe-area-inset-left))] pr-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
-              <div className="relative flex items-center justify-between gap-3 pl-14">
+              <div className="relative flex items-center gap-3 pl-14">
                 <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/25 bg-primary text-on-primary shadow-sm">
                   {logoUrl && logoSrc ? (
                     <Image
@@ -617,15 +600,6 @@ export default function MenuDrawer({
                     <CupGlyph className="h-5 w-5" />
                   )}
                 </span>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={t("Close menu", "ምናሌ ዝጋ", "Menyuu Cufi")}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest/85 text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface active:scale-95"
-                >
-                  <CloseGlyph />
-                </button>
               </div>
 
               <div className="relative mt-4">
