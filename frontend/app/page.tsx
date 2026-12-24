@@ -67,6 +67,7 @@ export default async function Page({
       foods={menu.foods}
       branchId={branch.id}
       updatedAt={menu.updatedAt}
+      branches={branches}
     />
   );
 }

@@ -87,31 +87,51 @@ export function DietaryBadge({ type, size = "sm" }: DietaryBadgeProps) {
 export function FoodBadges({
   food,
   size = "sm",
+  max,
+  hideHighlights = false,
 }: {
   food: Food;
   size?: "sm" | "md";
+  /** Limit the number of rendered badges (compact cards). */
+  max?: number;
+  /** Skip Popular/New highlights when the card shows its own overlay. */
+  hideHighlights?: boolean;
 }) {
   const { dietarySummary } = food;
+  const badges: Array<{ key: string; type: keyof typeof BADGE_STYLES }> = [];
+
+  if (!hideHighlights) {
+    if (food.isPopular) badges.push({ key: "popular", type: "POPULAR" });
+    if (food.isNewItem) badges.push({ key: "new", type: "NEW" });
+  }
+
+  if (Array.isArray(dietarySummary)) {
+    for (const label of dietarySummary) {
+      const type = label
+        .toUpperCase()
+        .replace(/[-\s]/g, "_") as keyof typeof BADGE_STYLES;
+      if (!BADGE_STYLES[type]) continue;
+      if (hideHighlights && (type === "POPULAR" || type === "NEW")) continue;
+      if (badges.some((badge) => badge.type === type)) continue;
+      badges.push({ key: `${type}-${label}`, type });
+    }
+  } else {
+    if (food.isSpicy) badges.push({ key: "spicy", type: "SPICY" });
+    if (food.isVegetarian)
+      badges.push({ key: "vegetarian", type: "VEGETARIAN" });
+    if (food.isVegan) badges.push({ key: "vegan", type: "VEGAN" });
+    if (food.isGlutenFree)
+      badges.push({ key: "gluten-free", type: "GLUTEN_FREE" });
+  }
+
+  const visible = typeof max === "number" ? badges.slice(0, max) : badges;
+  if (visible.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {food.isPopular && <DietaryBadge type="POPULAR" size={size} />}
-      {food.isNewItem && <DietaryBadge type="NEW" size={size} />}
-
-      {Array.isArray(dietarySummary) ? (
-        dietarySummary.map((label) => {
-          const type = label.toUpperCase().replace(/[-\s]/g, "_") as keyof typeof BADGE_STYLES;
-          if (!BADGE_STYLES[type]) return null;
-          return <DietaryBadge key={label} type={type} size={size} />;
-        })
-      ) : (
-        <>
-          {food.isSpicy && <DietaryBadge type="SPICY" size={size} />}
-          {food.isVegetarian && <DietaryBadge type="VEGETARIAN" size={size} />}
-          {food.isVegan && <DietaryBadge type="VEGAN" size={size} />}
-          {food.isGlutenFree && <DietaryBadge type="GLUTEN_FREE" size={size} />}
-        </>
-      )}
+      {visible.map((badge) => (
+        <DietaryBadge key={badge.key} type={badge.type} size={size} />
+      ))}
     </div>
   );
 }

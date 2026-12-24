@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Clock, MapPin, Phone, Store, UtensilsCrossed } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  MapPin,
+  Phone,
+  Store,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { PublicBranch } from "@/types";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
@@ -17,112 +24,131 @@ export default function BranchPicker({
   const { t } = useLanguage();
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-sans">
+    <div className="min-h-screen bg-surface font-sans text-on-surface">
       <OfflineIndicator />
-      <header className="relative overflow-hidden bg-primary text-on-primary">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 left-0 w-96 h-96 bg-surface-container-lowest rounded-full -translate-x-1/2 -translate-y-1/2" />
-          <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-surface-container-lowest rounded-full translate-x-1/3 translate-y-1/3" />
-        </div>
-        <div className="relative max-w-3xl mx-auto px-6 py-12 sm:py-16 text-center space-y-3">
-          <div className="flex justify-end">
-            <LanguageSwitcher variant="glass" />
+
+      <header className="border-b border-outline-variant/60 bg-surface-container-low/60">
+        <div className="mx-auto max-w-3xl px-4 pb-8 pt-4 sm:px-6 sm:pb-10">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">
+              <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
+            </span>
+            <LanguageSwitcher variant="admin" />
           </div>
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-surface-container-lowest/20">
-            <UtensilsCrossed className="w-6 h-6" />
+
+          <div className="mt-8 max-w-xl space-y-2">
+            <h1 className="font-display text-3xl font-semibold leading-tight tracking-[-0.01em] text-on-surface sm:text-4xl">
+              {t(
+                "Which branch are you visiting?",
+                "የትኛውን ቅርንጫፍ ነው የሚጎበኙት?",
+                "Damee kam dhaqxaa?",
+              )}
+            </h1>
+            <p className="text-sm leading-relaxed text-on-surface-muted sm:text-[15px]">
+              {t(
+                "Choose a branch to browse its menu and order from its kitchen.",
+                "ምናሌውን ለማየትና ከኩሽኑ ለማዘዝ ቅርንጫፍ ይምረጡ።",
+                "Menyuu ilaaluuf fi kushinaa isaa irraa ajaja kennuuf damee filadhaa.",
+              )}
+            </p>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-            {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
-          </h1>
-          <p className="text-sm sm:text-base text-white/80 max-w-lg mx-auto">
-            {t(
-              "Choose the branch you're ordering from to see its menu.",
-              "ምናሌውን ለማየት የሚያዝዙበትን ቅርንጫፍ ይምረጡ።",
-              "Menyuu isaa ilaaluuf damee ajaja itti gochaa jirtan filadhaa.",
-            )}
-          </p>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-4">
+      <main className="mx-auto max-w-3xl space-y-3 px-4 py-6 sm:px-6 sm:py-8">
         {branches.map((branch) => {
           const rawImage = branch.bannerUrl || branch.logoUrl || "";
-          const image = optimizedImageUrl(rawImage, 400);
-          const statusLabel =
-            branch.isOpen && branch.isAcceptingOrders
-              ? t("Open", "ክፍት", "Banameera")
-              : branch.isOpen
-                ? t("Not accepting orders", "ትዕዛዝ አይቀበልም", "Ajaja Hin Fudhatu")
-                : t("Closed", "ተዘግቷል", "Cufameera");
+          const image = optimizedImageUrl(rawImage, 320);
+          const isClosed = branch.isOpen === false;
+          const notAccepting = !isClosed && branch.isAcceptingOrders === false;
+          const statusLabel = isClosed
+            ? t("Closed", "ተዘግቷል", "Cufameera")
+            : notAccepting
+              ? t("Not accepting orders", "ትዕዛዝ አይቀበልም", "Ajaja Hin Fudhatu")
+              : t("Open now", "አሁን ክፍት", "Amma Banameera");
+
           return (
             <Link
               key={branch.id}
               href={`/b/${branch.slug}`}
-              className="group flex flex-col sm:flex-row sm:items-center gap-4 rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-5 shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+              className="group flex items-center gap-4 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-3.5 shadow-xs transition-all hover:border-primary/40 hover:shadow-md sm:p-4"
             >
-              <div className="relative w-full sm:w-36 h-32 sm:h-24 rounded-2xl overflow-hidden bg-surface-container shrink-0 flex items-center justify-center">
+              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-container sm:h-24 sm:w-28">
                 {rawImage ? (
                   <Image
                     src={image}
                     alt={t(branch.name, branch.nameAm, branch.nameOm)}
                     fill
-                    sizes="(max-width: 640px) 100vw, 144px"
+                    sizes="112px"
                     unoptimized={!shouldOptimizeImage(image)}
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <Store className="w-7 h-7 text-on-surface-faint" />
+                  <Store className="h-6 w-6 text-on-surface-faint" />
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-bold text-on-surface truncate">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="truncate font-display text-lg font-semibold leading-tight text-on-surface">
                     {t(branch.name, branch.nameAm, branch.nameOm)}
                   </h2>
                   <span
-                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      branch.isOpen && branch.isAcceptingOrders
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-amber-200 bg-amber-50 text-amber-700"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      isClosed
+                        ? "bg-danger-container text-on-danger-container"
+                        : notAccepting
+                          ? "bg-warning-container text-on-warning-container"
+                          : "bg-success-container text-on-success-container"
                     }`}
                   >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isClosed
+                          ? "bg-danger"
+                          : notAccepting
+                            ? "bg-warning"
+                            : "bg-success"
+                      }`}
+                      aria-hidden="true"
+                    />
                     {statusLabel}
                   </span>
                   {branch.deliveryEnabled && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
+                    <span className="rounded-full border border-outline-variant/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-on-surface-muted">
                       {t("Delivery", "ማድረስ", "Geessuu")}
                     </span>
                   )}
                 </div>
 
-                {branch.nameAm && (
-                  <p className="text-xs text-on-surface-muted">
-                    {branch.nameAm}
-                  </p>
-                )}
-                {branch.nameOm && (
-                  <p className="text-xs text-on-surface-muted">{branch.nameOm}</p>
-                )}
-
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-on-surface-muted">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-on-surface-muted">
                   {branch.address && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      {branch.address}
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <MapPin
+                        className="h-3.5 w-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{branch.address}</span>
                     </span>
                   )}
                   {branch.phone && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="inline-flex items-center gap-1">
+                      <Phone
+                        className="h-3.5 w-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
                       {branch.phone}
                     </span>
                   )}
                 </div>
               </div>
 
-              <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-on-primary group-hover:opacity-95 shrink-0">
-                {t("View menu", "ምናሌ ይመልከቱ", "Menyuu Ilaali")}
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary transition-transform group-hover:translate-x-0.5">
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">
+                  {t("View menu", "ምናሌ ይመልከቱ", "Menyuu Ilaali")}
+                </span>
               </span>
             </Link>
           );
@@ -130,8 +156,8 @@ export default function BranchPicker({
       </main>
 
       <footer className="pb-10 pt-2 text-center text-[11px] text-on-surface-faint">
-        <Clock className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
-        Luxury Café · {t("Digital Menu", "ዲጂታል ምናሌ", "Menyuu Dijitaalaa")}
+        <Clock className="mr-1.5 inline-block h-3.5 w-3.5 -mt-0.5" aria-hidden="true" />
+        {t("Digital menu", "ዲጂታል ምናሌ", "Menyuu dijitaalaa")}
       </footer>
     </div>
   );

@@ -125,11 +125,15 @@ export default function CheckoutPage() {
         foodId: item.food.id,
         quantity: item.quantity,
         notes: item.notes?.trim() ? item.notes.trim() : undefined,
+        selectedOptionIds: item.selectedOptions.map((option) => option.optionId),
       })),
     [cart],
   );
   const quoteKey = quoteItems
-    .map((item) => `${item.foodId}:${item.quantity}`)
+    .map(
+      (item) =>
+        `${item.foodId}:${item.quantity}:${(item.selectedOptionIds ?? []).join(",")}`,
+    )
     .join("|");
 
   const quoteEnabled =
@@ -184,9 +188,11 @@ export default function CheckoutPage() {
         customerPhone: customerPhone.trim(),
         orderNote: orderNote.trim(),
         items: cart.map((item) => [
+          item.lineKey,
           item.food.id,
           item.quantity,
           (item.notes ?? "").trim(),
+          item.selectedOptions.map((option) => option.optionId),
         ]),
       }),
     [
@@ -667,7 +673,7 @@ export default function CheckoutPage() {
                   undefined;
                 const image = optimizedImageUrl(rawImage, 128);
                 return (
-                  <div key={item.food.id} className="p-4 space-y-2.5">
+                  <div key={item.id} className="p-4 space-y-2.5">
                     <div className="flex items-center gap-3">
                       {image ? (
                         <Image
@@ -690,16 +696,29 @@ export default function CheckoutPage() {
                         </p>
                         <p className="text-[11px] text-outline mt-0.5">
                           <span className="tabular-nums">
-                            {formatCurrency(item.food.price)} × {item.quantity}
+                            {formatCurrency(item.unitPrice)} × {item.quantity}
                           </span>
                         </p>
+                        {item.selectedOptions.length > 0 && (
+                          <p className="mt-0.5 text-[11px] leading-snug text-on-surface-muted">
+                            {item.selectedOptions
+                              .map((option) =>
+                                t(
+                                  option.optionName,
+                                  option.optionNameAm,
+                                  option.optionNameOm,
+                                ),
+                              )
+                              .join(" · ")}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
-                          onClick={() => updateQuantity(item.food.id, -1)}
+                          onClick={() => updateQuantity(item.id, -1)}
                           className="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -712,7 +731,7 @@ export default function CheckoutPage() {
                         <button
                           type="button"
                           aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
-                          onClick={() => updateQuantity(item.food.id, 1)}
+                          onClick={() => updateQuantity(item.id, 1)}
                           className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -721,13 +740,13 @@ export default function CheckoutPage() {
 
                       <div className="flex flex-col items-end gap-1.5">
                         <span className="text-sm font-extrabold tabular-nums text-primary">
-                          {formatCurrency(item.food.price * item.quantity)}
+                          {formatCurrency(item.unitPrice * item.quantity)}
                         </span>
 
                         <button
                           type="button"
                           aria-label={t("Remove item", "እቃውን አስወግድ", "Meeshaa Balleessi")}
-                          onClick={() => removeFromCart(item.food.id)}
+                          onClick={() => removeFromCart(item.id)}
                           className="text-outline hover:text-red-500 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -740,7 +759,7 @@ export default function CheckoutPage() {
                       maxLength={300}
                       value={item.notes ?? ""}
                       onChange={(event) =>
-                        updateItemNotes(item.food.id, event.target.value)
+                        updateItemNotes(item.id, event.target.value)
                       }
                       placeholder={t("Add a note for this item (optional) — e.g. no onions", "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር", "Meeshaa kanaaf yaadannoo dabali (filannoo) — fakkeenyaaf qullubbii hin qabu")}
                       className="w-full rounded-xl border border-outline-variant/70 bg-surface px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"

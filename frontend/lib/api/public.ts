@@ -27,6 +27,8 @@ export interface CreateOrderItemInput {
   foodId: string;
   quantity: number;
   notes?: string;
+  /** Option ids within the food's option groups; server owns all pricing. */
+  selectedOptionIds?: string[];
 }
 
 export interface QuoteOrderInput {

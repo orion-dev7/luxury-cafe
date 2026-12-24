@@ -17,6 +17,10 @@ interface SheetProps {
   footer?: React.ReactNode;
   closeLabel?: string;
   className?: string;
+  /** Hide the title header (e.g. item sheets with a full-bleed hero). */
+  hideHeader?: boolean;
+  /** Override body padding/scroll classes. */
+  bodyClassName?: string;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -37,6 +41,8 @@ export default function Sheet({
   footer,
   closeLabel = "Close",
   className = "",
+  hideHeader = false,
+  bodyClassName = "",
 }: SheetProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -146,35 +152,62 @@ export default function Sheet({
             exit={{ ...offscreen, opacity: 1 }}
             transition={{ type: "tween", duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
           >
-            <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-outline-variant sm:hidden" />
-            <div className="flex items-start justify-between gap-4 border-b border-outline-variant/60 px-5 py-4 sm:px-6">
-              <div className="min-w-0">
-                <h2
-                  id={titleId}
-                  className="font-display truncate text-xl font-semibold leading-tight text-on-surface"
-                >
+            {!hideHeader && (
+              <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-outline-variant sm:hidden" />
+            )}
+            {hideHeader ? (
+              <>
+                <h2 id={titleId} className="sr-only">
                   {title}
                 </h2>
                 {description && (
-                  <p
-                    id={descriptionId}
-                    className="mt-1 text-sm text-on-surface-muted"
-                  >
+                  <p id={descriptionId} className="sr-only">
                     {description}
                   </p>
                 )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={closeLabel}
+                  className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-md transition-colors hover:bg-surface-container-lowest"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </>
+            ) : (
+              <div className="flex items-start justify-between gap-4 border-b border-outline-variant/60 px-5 py-4 sm:px-6">
+                <div className="min-w-0">
+                  <h2
+                    id={titleId}
+                    className="font-display truncate text-xl font-semibold leading-tight text-on-surface"
+                  >
+                    {title}
+                  </h2>
+                  {description && (
+                    <p
+                      id={descriptionId}
+                      className="mt-1 text-sm text-on-surface-muted"
+                    >
+                      {description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={closeLabel}
+                  className="-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={closeLabel}
-                className="-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
+            )}
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            <div
+              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+                bodyClassName || "px-5 py-5 sm:px-6"
+              }`}
+            >
               {children}
             </div>
 

@@ -1,32 +1,51 @@
 "use client";
 
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatCurrency } from "@/lib/format";
 
 interface CartBarProps {
+  onOpenCart?: () => void;
+  closed?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
 
-export default function CartBar({ className = "", children }: CartBarProps) {
+export default function CartBar({
+  onOpenCart,
+  closed = false,
+  className = "",
+  children,
+}: CartBarProps) {
   const { totalItems, totalAmount } = useCart();
   const { t } = useLanguage();
 
   if (totalItems === 0) return null;
 
   return (
-    <div className={`fixed bottom-4 left-4 right-4 z-40 max-w-xl mx-auto ${className}`}>
-      <Link
-        href="/checkout"
-        className="flex items-center justify-between px-6 py-3.5 bg-primary text-on-primary rounded-full shadow-2xl hover:opacity-95 transition-transform active:scale-98"
+    <div
+      className={`fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl ${className}`}
+    >
+      <button
+        type="button"
+        data-cart-bar
+        onClick={onOpenCart}
+        aria-label={t(
+          `View cart, ${totalItems} items, total ${formatCurrency(totalAmount)}`,
+          `ቅርጫት ይመልከቱ፣ ${totalItems} እቃዎች፣ ጠቅላላ ${formatCurrency(totalAmount)}`,
+          `Gaarii ilaali, meeshaalee ${totalItems}, waliigala ${formatCurrency(totalAmount)}`,
+        )}
+        className={`flex w-full items-center justify-between rounded-full px-5 py-3.5 shadow-xl transition-transform active:scale-[0.98] ${
+          closed
+            ? "border border-warning/40 bg-surface-container-highest text-on-surface"
+            : "bg-primary text-on-primary hover:bg-primary-light"
+        }`}
       >
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <ShoppingBag className="w-6 h-6" />
+        <span className="flex items-center gap-3">
+          <span className="relative">
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             <AnimatePresence mode="popLayout">
               <motion.span
                 key={totalItems}
@@ -34,20 +53,33 @@ export default function CartBar({ className = "", children }: CartBarProps) {
                 animate={{ scale: 1, rotate: 0 }}
                 exit={{ scale: 0 }}
                 transition={{ type: "spring", stiffness: 500, damping: 18 }}
-                className="absolute -top-2 -right-2 bg-accent text-accent-container text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-primary"
+                className="absolute -right-2.5 -top-2.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-primary bg-accent px-1 text-[10px] font-bold tabular-nums text-on-accent"
               >
                 {totalItems}
               </motion.span>
             </AnimatePresence>
-          </div>
-          <span className="font-bold text-sm">
-            {t("View Cart", "ትዕዛዝ ተመልከት", "Gaarii Ilaali")}
           </span>
-        </div>
-        <span className="font-extrabold text-base tabular-nums">
+          <span className="text-left">
+            <span className="block text-sm font-semibold leading-tight">
+              {closed
+                ? t("View cart", "ቅርጫት ይመልከቱ", "Gaarii ilaali")
+                : t("View cart", "ትዕዛዝ ተመልከት", "Gaarii ilaali")}
+            </span>
+            {closed && (
+              <span className="block text-[10px] font-medium text-warning">
+                {t(
+                  "Ordering is closed right now",
+                  "አሁን ማዘዝ ተዘግቷል",
+                  "Yeroo ammaa ajajni cufameera",
+                )}
+              </span>
+            )}
+          </span>
+        </span>
+        <span className="text-base font-bold tabular-nums">
           {formatCurrency(totalAmount)}
         </span>
-      </Link>
+      </button>
 
       {children}
     </div>

@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import { publicApi } from "@/lib/api/public";
-import type { ResolvedTable } from "@/types";
+import type { PublicBranch, ResolvedTable } from "@/types";
 import CustomerMenu from "@/components/customer/CustomerMenu";
 import UnavailableNotice from "@/components/customer/UnavailableNotice";
 
@@ -21,11 +21,12 @@ export default async function BranchMenuPage({
   const rawToken = Array.isArray(query.t) ? query.t[0] : query.t;
   const token = rawToken?.trim() || "";
 
-  const [menu, tableResult] = await Promise.all([
+  const [menu, tableResult, branches] = await Promise.all([
     publicApi.getMenu({ slug }).catch(() => null),
     token
       ? publicApi.resolveTable(slug, token).catch(() => null)
       : Promise.resolve<ResolvedTable | null>(null),
+    publicApi.getBranches().catch(() => [] as PublicBranch[]),
   ]);
 
   if (!menu) {
@@ -50,6 +51,7 @@ export default async function BranchMenuPage({
       initialTableNumber={tableResult?.tableNumber}
       initialTableToken={token && tableResult ? token : undefined}
       tableTokenInvalid={Boolean(token) && !tableResult}
+      branches={branches}
     />
   );
 }

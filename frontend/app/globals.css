@@ -351,6 +351,20 @@ h3 {
   }
 }
 
+/* Hide horizontal scrollbars on the category rail without losing scroll. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Anchor sections clear the sticky header + category rail. */
+.scroll-anchor {
+  scroll-margin-top: 7.25rem;
+}
+
 .skeleton-shimmer {
   background-image: linear-gradient(
     90deg,

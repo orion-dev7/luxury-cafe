@@ -1,0 +1,376 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Utensils,
+} from "lucide-react";
+
+import type { Food } from "@/types";
+import { useCart } from "@/contexts/CartContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import Sheet from "@/components/shared/Sheet";
+import { formatCurrency } from "@/lib/format";
+import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
+import { foodHasOptions } from "@/lib/menu";
+
+interface CartSheetProps {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Suggested extras (popular / chef picks not already in the cart). */
+  upsellFoods?: Food[];
+  closed?: boolean;
+  /** Open an item sheet for an upsell that has options. */
+  onOpenFood: (food: Food) => void;
+}
+
+export default function CartSheet({
+  isOpen,
+  onClose,
+  upsellFoods = [],
+  closed = false,
+  onOpenFood,
+}: CartSheetProps) {
+  const { t } = useLanguage();
+  const {
+    cart,
+    totalItems,
+    totalAmount,
+    addToCart,
+    removeFromCart,
+    updateQuantity,
+    updateItemNotes,
+  } = useCart();
+
+  const isEmpty = cart.length === 0;
+
+  const handleUpsell = (food: Food) => {
+    if (foodHasOptions(food)) {
+      onClose();
+      onOpenFood(food);
+      return;
+    }
+    addToCart(food, { quantity: 1 });
+  };
+
+  return (
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t("Your cart", "የእርስዎ ቅርጫት", "Gaarii Kee")}
+      description={
+        isEmpty
+          ? undefined
+          : t(
+              `${totalItems} item${totalItems === 1 ? "" : "s"}`,
+              `${totalItems} እቃ${totalItems === 1 ? "" : "ዎች"}`,
+              `Meeshaalee ${totalItems}`,
+            )
+      }
+      widthClass="sm:w-[440px] lg:w-[480px]"
+      closeLabel={t("Close", "ዝጋ", "Cufi")}
+      footer={
+        isEmpty ? undefined : (
+          <div className="space-y-3">
+            {closed && (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-container/50 px-3 py-2.5">
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <p className="text-[11px] leading-relaxed text-on-warning-container">
+                  {t(
+                    "This branch is closed right now. You can keep your cart, but checkout is unavailable until it reopens.",
+                    "ይህ ቅርንጫፍ አሁን ተዘግቷል። ቅርጫትዎን መያዝ ይችላሉ፣ ነገር ግን እስኪከፈት ድረስ መክፈል አይቻልም።",
+                    "Dameen kun yeroo ammaa cufameera. Gaarii kee qabachuu dandeessa, garuu hanga banamutti kaffaluun hin danda'amu.",
+                  )}
+                </p>
+              </div>
+            )}
+            {closed ? (
+              <button
+                type="button"
+                disabled
+                className="flex h-12 w-full items-center justify-between rounded-xl bg-surface-container-high px-4 text-sm font-semibold text-on-surface-muted"
+              >
+                <span>
+                  {t(
+                    "Closed — ordering unavailable",
+                    "ተዘግቷል — ማዘዝ አይቻልም",
+                    "Cufameera — ajajni hin danda'amu",
+                  )}
+                </span>
+                <span className="tabular-nums">
+                  {formatCurrency(totalAmount)}
+                </span>
+              </button>
+            ) : (
+              <Link
+                href="/checkout"
+                onClick={onClose}
+                className="flex h-12 w-full items-center justify-between rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-all hover:bg-primary-light active:scale-[0.99]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  {t("Go to checkout", "ወደ መክፈል ይሂዱ", "Gara kaffaltiitti deemaa")}
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-bold tabular-nums">
+                  {formatCurrency(totalAmount)}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </Link>
+            )}
+          </div>
+        )
+      }
+    >
+      {isEmpty ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container text-on-surface-muted">
+            <Utensils className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-display text-lg font-semibold text-on-surface">
+              {t("Your cart is empty", "ቅርጫትዎ ባዶ ነው", "Gaariin kee duwwaa jira")}
+            </p>
+            <p className="mx-auto max-w-xs text-xs leading-relaxed text-on-surface-muted">
+              {t(
+                "Browse the menu and add a few dishes to get started.",
+                "ምናሌውን ይመልከቱና ለመጀመር ጥቂት ምግቦችን ያክሉ።",
+                "Menyuu ilaaliitii jalqabuuf nyaatota muraasa dabali.",
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
+          >
+            {t("Browse menu", "ምናሌ ይመልከቱ", "Menyuu ilaali")}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <ul className="divide-y divide-outline-variant/50">
+            {cart.map((item) => {
+              const rawImage =
+                item.food.imageUrls?.[0] || item.food.thumbnailUrl || undefined;
+              const image = optimizedImageUrl(rawImage, 160);
+              return (
+                <li key={item.id} className="space-y-2 py-3.5 first:pt-0">
+                  <div className="flex items-start gap-3">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface-container-low">
+                      {image ? (
+                        <Image
+                          src={image}
+                          alt={t(
+                            item.food.name,
+                            item.food.nameAm,
+                            item.food.nameOm,
+                          )}
+                          fill
+                          sizes="64px"
+                          unoptimized={!shouldOptimizeImage(image)}
+                          className="object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Utensils
+                            className="h-5 w-5 text-on-surface-faint"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-semibold leading-snug text-on-surface">
+                          {t(
+                            item.food.name,
+                            item.food.nameAm,
+                            item.food.nameOm,
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.id)}
+                          aria-label={t(
+                            "Remove item",
+                            "እቃውን አስወግድ",
+                            "Meeshaa balleessi",
+                          )}
+                          className="shrink-0 rounded-md p-1 text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      {item.selectedOptions.length > 0 && (
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-on-surface-muted">
+                          {item.selectedOptions
+                            .map((option) =>
+                              t(
+                                option.optionName,
+                                option.optionNameAm,
+                                option.optionNameOm,
+                              ),
+                            )
+                            .join(" · ")}
+                        </p>
+                      )}
+
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-low p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, -1)}
+                            aria-label={t(
+                              "Decrease quantity",
+                              "ቁጥር ቀንስ",
+                              "Baay'ina hir'isi",
+                            )}
+                            className="flex h-7 w-7 items-center justify-center rounded-md bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                          >
+                            <Minus className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          <span className="w-6 text-center text-xs font-bold tabular-nums text-on-surface">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, 1)}
+                            aria-label={t(
+                              "Increase quantity",
+                              "ቁጥር ጨምር",
+                              "Baay'ina dabali",
+                            )}
+                            className="flex h-7 w-7 items-center justify-center rounded-md bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <span className="text-sm font-bold tabular-nums text-on-surface">
+                          {formatCurrency(item.unitPrice * item.quantity)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="block">
+                    <span className="sr-only">
+                      {t(
+                        "Note for this item",
+                        "ለዚህ እቃ ማስታወሻ",
+                        "Yaadannoo meeshaa kanaaf",
+                      )}
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={item.notes ?? ""}
+                      onChange={(event) =>
+                        updateItemNotes(item.id, event.target.value)
+                      }
+                      placeholder={t(
+                        "Add a note — e.g. no onions",
+                        "ማስታወሻ ያክሉ — ለምሳሌ ሽንኩርት አይጨመር",
+                        "Yaadannoo dabali — fkn qullubbii hin qabu",
+                      )}
+                      className="h-8 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+                    />
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Totals */}
+          <div className="space-y-1.5 border-t border-outline-variant/60 pt-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold text-on-surface">
+                {t("Total", "ጠቅላላ", "Waliigala")}
+              </span>
+              <span className="font-bold tabular-nums text-on-surface">
+                {formatCurrency(totalAmount)}
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-on-surface-muted">
+              {t(
+                "Prices include 15% VAT. Delivery fees, if any, are calculated at checkout.",
+                "ዋጋዎች 15% ተ.እ.ታ ያካትታሉ። የማድረሻ ክፍያ ካለ በመክፈል ላይ ይሰላል።",
+                "Gatiin VAT 15% dabalatee dha. Kaffaltiin geessuu yoo jiraate kaffaltii irratti shallagama.",
+              )}
+            </p>
+          </div>
+
+          {/* Upsell */}
+          {upsellFoods.length > 0 && (
+            <div className="space-y-2 border-t border-outline-variant/60 pt-4">
+              <p className="text-xs font-semibold text-on-surface">
+                {t(
+                  "Add something extra",
+                  "ተጨማሪ ያክሉ",
+                  "Dabalata dabali",
+                )}
+              </p>
+              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {upsellFoods.slice(0, 6).map((food) => {
+                  const rawImage =
+                    food.imageUrls?.[0] || food.thumbnailUrl || undefined;
+                  const image = optimizedImageUrl(rawImage, 96);
+                  return (
+                    <button
+                      key={food.id}
+                      type="button"
+                      onClick={() => handleUpsell(food)}
+                      className="flex w-36 shrink-0 items-center gap-2 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5 text-left transition-colors hover:border-primary/40 hover:bg-surface-container-low"
+                    >
+                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface-container">
+                        {image ? (
+                          <Image
+                            src={image}
+                            alt=""
+                            fill
+                            sizes="36px"
+                            unoptimized={!shouldOptimizeImage(image)}
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center">
+                            <Utensils
+                              className="h-3.5 w-3.5 text-on-surface-faint"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        )}
+                      </div>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11px] font-semibold text-on-surface">
+                          {t(food.name, food.nameAm, food.nameOm)}
+                        </span>
+                        <span className="block text-[10px] font-semibold tabular-nums text-primary">
+                          + {formatCurrency(food.price)}
+                        </span>
+                      </span>
+                      <Plus
+                        className="h-3.5 w-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}

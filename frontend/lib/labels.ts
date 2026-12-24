@@ -1,4 +1,4 @@
-import type { OrderStatus, OrderType, PaymentStatus } from "@/types";
+import type { Allergen, OrderStatus, OrderType, PaymentStatus } from "@/types";
 
 /** [English, Amharic, Afaan Oromoo] tuple for t(...label). */
 export type LocalizedLabel = readonly [string, string, string];
@@ -138,6 +138,17 @@ export const VERIFY_STATUS_LABELS: Record<string, LocalizedLabel> = {
 export const SUBMITTED_BY_LABELS: Record<string, LocalizedLabel> = {
   CUSTOMER: ["Customer", "ደንበኛ", "Maamila"],
   ADMIN: ["Admin", "አስተዳዳሪ", "Bulchaa"],
+};
+
+export const ALLERGEN_LABELS: Record<Allergen, LocalizedLabel> = {
+  NUTS: ["Nuts", "የዕፅዋት ፍሬዎች", "Midhaan"],
+  GLUTEN: ["Gluten", "ግሉተን", "Glutan"],
+  DAIRY: ["Dairy", "የወተት ተዋጽኦ", "Aannan"],
+  EGGS: ["Eggs", "እንቁላል", "Hanqaaquu"],
+  SOY: ["Soy", "አኩሪ አተር", "Soy"],
+  SESAME: ["Sesame", "ሰሊጥ", "Salixa"],
+  FISH: ["Fish", "ዓሣ", "Qurxummii"],
+  SHELLFISH: ["Shellfish", "የባህር ምግብ", "Cochalii bishaanii"],
 };
 
 

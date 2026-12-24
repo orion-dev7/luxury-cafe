@@ -1,177 +1,331 @@
 "use client";
 
-import { useState, useSyncExternalStore, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { RestaurantSettings } from "@/types";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  ChevronDown,
+  MapPin,
+  QrCode,
+  Store,
+  UtensilsCrossed,
+} from "lucide-react";
+
+import type { PublicBranch, RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCart } from "@/contexts/CartContext";
-import { Clock, UtensilsCrossed, QrCode } from "lucide-react";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import Modal from "@/components/shared/Modal";
+import Button from "@/components/shared/Button";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 
-const emptySubscribe = () => () => {};
-
-const DEFAULT_BANNER =
-  "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&q=80";
+interface CustomerHeaderProps {
+  settings: RestaurantSettings;
+  branchId?: string;
+  branches?: PublicBranch[];
+}
 
 export default function CustomerHeader({
   settings,
-}: {
-  settings: RestaurantSettings;
-}) {
+  branchId,
+  branches = [],
+}: CustomerHeaderProps) {
   const { t } = useLanguage();
-  const { tableNumber } = useCart();
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
+  const router = useRouter();
+  const {
+    tableNumber,
+    totalItems,
+    clearCart,
+    setBranchId,
+    setTableNumber,
+  } = useCart();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingBranch, setPendingBranch] = useState<PublicBranch | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const currentBranchId = branchId || settings.id || "";
+  const currentName = t(
+    settings.name || "Luxury Café",
+    settings.nameAm,
+    settings.nameOm,
   );
-  const [scrollY, setScrollY] = useState(0);
-  const headerRef = useRef<HTMLDivElement | null>(null);
+
+  const logoUrl = settings.settings?.logoUrl || undefined;
+  const logoSrc = optimizedImageUrl(logoUrl, 96);
+
+  const closed = settings.isOpen === false;
+  const notAccepting = !closed && settings.isAcceptingOrders === false;
+  const openLabel = closed
+    ? t("Closed", "ተዘግቷል", "Cufameera")
+    : notAccepting
+      ? t("Not accepting orders", "ትዕዛዝ አይቀበልም", "Ajaja Hin Fudhatu")
+      : t("Open now", "አሁን ክፍት", "Amma Banameera");
 
   useEffect(() => {
-    const onScroll = () => setScrollY(window.scrollY);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    if (!menuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
-  const logoUrl =
-    settings?.settings?.logoUrl ||
-    (settings as unknown as { logoUrl?: string })?.logoUrl;
-  const operatingHours =
-    settings?.operatingHours ||
-    (settings as unknown as { operatingHours?: string })?.operatingHours;
-  const bannerImage =
-    settings?.settings?.bannerUrl ||
-    (settings as unknown as { bannerUrl?: string })?.bannerUrl ||
-    DEFAULT_BANNER;
-  const bannerSrc = optimizedImageUrl(bannerImage, 1280);
-  const logoSrc = optimizedImageUrl(logoUrl, 160);
-  const localizedName = t(
-    settings?.name || "Luxury Café",
-    settings?.nameAm,
-    settings?.nameOm,
-  );
+  const goToBranch = (branch: PublicBranch) => {
+    setBranchId(branch.id);
+    router.push(`/b/${branch.slug}`);
+  };
 
-  // Parallax: image translateY = scrollY * 0.18, content fades/collapses as you scroll.
-  // Capped at 18px so the scaled image (≥28px overflow) always covers the top edge — no top-band gap.
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const parallaxOffset = prefersReducedMotion
-    ? 0
-    : Math.min(scrollY * 0.18, 18);
-  const contentOpacity = prefersReducedMotion
-    ? 1
-    : Math.max(0, 1 - scrollY / 320);
+  const handleSelectBranch = (branch: PublicBranch) => {
+    if (branch.id === currentBranchId) {
+      setMenuOpen(false);
+      return;
+    }
+    setMenuOpen(false);
+    if (totalItems > 0) {
+      setPendingBranch(branch);
+      return;
+    }
+    goToBranch(branch);
+  };
+
+  const confirmSwitch = () => {
+    if (!pendingBranch) return;
+    const next = pendingBranch;
+    clearCart();
+    setTableNumber("");
+    setPendingBranch(null);
+    goToBranch(next);
+  };
+
+  const hasBranches = branches.length > 1;
 
   return (
-    <header ref={headerRef} className="relative w-full overflow-hidden bg-surface">
-      <div className="relative h-72 sm:h-80 md:h-90 w-full overflow-hidden">
-        <MotionBanner parallaxOffset={parallaxOffset}>
-          <Image
-            src={bannerImage}
-            alt={localizedName}
-            fill
-            sizes="100vw"
-            unoptimized={!shouldOptimizeImage(bannerSrc)}
-            className="object-cover filter brightness-[0.7] scale-105"
-            priority
-          />
-        </MotionBanner>
-        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-black/30" />
+    <>
+      <header className="sticky top-0 z-30 border-b border-outline-variant/60 bg-surface/92 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:px-8">
+          {/* Brand mark + localized branch name */}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-primary text-on-primary">
+              {logoUrl ? (
+                <Image
+                  src={logoSrc}
+                  alt={currentName}
+                  fill
+                  sizes="32px"
+                  unoptimized={!shouldOptimizeImage(logoSrc)}
+                  className="object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="hidden text-[9px] font-semibold uppercase leading-none tracking-[0.16em] text-on-surface-faint sm:block">
+                {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
+              </p>
+              <p className="truncate font-display text-[15px] font-semibold leading-tight text-on-surface">
+                {currentName}
+              </p>
+            </div>
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                closed
+                  ? "bg-danger-container text-on-danger-container"
+                  : notAccepting
+                    ? "bg-warning-container text-on-warning-container"
+                    : "bg-success-container text-on-success-container"
+              }`}
+              title={openLabel}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  closed
+                    ? "bg-danger"
+                    : notAccepting
+                      ? "bg-warning"
+                      : "bg-success"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden xs:inline">{openLabel}</span>
+              <span className="sr-only xs:hidden">{openLabel}</span>
+            </span>
+          </div>
 
-        {/* Top bar — stays pinned while the content fades */}
-        <div
-          className="absolute top-4 left-4 right-4 z-20 max-w-7xl mx-auto flex items-center justify-between"
-          style={{ opacity: contentOpacity }}
-        >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <LanguageSwitcher variant="glass" />
-
-            {isMounted && tableNumber && (
-              <span className="flex items-center gap-1.5 text-xs px-3.5 py-1.5 rounded-full font-extrabold bg-primary/20 text-white backdrop-blur-xl border border-primary/30 shadow-md">
-                <QrCode className="w-3.5 h-3.5" />
+          {/* Right-side controls */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {tableNumber && (
+              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 text-[11px] font-bold text-on-surface">
+                <QrCode className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 <span>
                   {t("Table", "ጠረጴዛ", "Minii")} #{tableNumber}
                 </span>
               </span>
             )}
 
-            <span
-              className={`text-xs px-3.5 py-1.5 rounded-full font-extrabold uppercase tracking-wider backdrop-blur-xl shadow-md border ${
-                settings?.isOpen
-                  ? "bg-success/25 text-success border-success/40"
-                  : "bg-danger/25 text-danger border-danger/40"
-              }`}
-            >
-              {settings?.isOpen
-                ? t("Open Now", "አሁን ክፍት", "Amma Banameera")
-                : t("Closed", "ተዘግቷል", "Cufameera")}
-            </span>
-          </div>
-        </div>
+            <LanguageSwitcher variant="admin" />
 
-        <div
-          className="absolute bottom-6 left-0 right-0 z-10 px-4 sm:px-6 md:px-8"
-          style={{ opacity: contentOpacity, transform: `translateY(${scrollY * 0.12}px)` }}
-        >
-          <div className="max-w-7xl mx-auto">
-            <div className="flex items-end gap-4 sm:gap-6">
-              <div className="relative w-20 h-20 sm:w-26 sm:h-26 rounded-3xl overflow-hidden border-2 border-white/30 shadow-2xl flex-none bg-surface-container ring-4 ring-black/20">
-                {logoUrl ? (
-                  <Image
-                    src={logoSrc}
-                    alt={localizedName}
-                    fill
-                    sizes="(max-width: 768px) 5rem, 6.5rem"
-                    unoptimized={!shouldOptimizeImage(logoSrc)}
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center font-black text-3xl bg-primary text-on-primary">
-                    <UtensilsCrossed className="w-8 h-8" />
-                  </div>
-                )}
-              </div>
-              <div className="space-y-1 pb-0.5">
-                <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest bg-primary/30 backdrop-blur-md px-2.5 py-0.5 rounded-md border border-primary/40 inline-block text-white">
-                  {t("Fine Dining & Delicacies", "ጥሩ ምግብ እና ጣዕም", "Nyaata Biyyaa & Mi'aawaa")}
-                </span>
-                <h1
-                  className="font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-tight drop-shadow-lg leading-tight"
+            {hasBranches && (
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  aria-label={t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
                 >
-                  {localizedName}
-                </h1>
-                {operatingHours && (
-                  <div className="flex items-center gap-2 text-xs sm:text-sm text-white/90 font-medium pt-0.5 drop-shadow-sm">
-                    <Clock className="w-4 h-4 text-primary-container" />
-                    <span>{operatingHours}</span>
+                  <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <span className="hidden md:inline">
+                    {t("Branches", "ቅርንጫፎች", "Damee")}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-on-surface-muted transition-transform ${
+                      menuOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
+                    className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xl"
+                  >
+                    <div className="border-b border-outline-variant/60 px-4 py-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                        {t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
+                      </p>
+                      <p className="mt-0.5 text-xs text-on-surface-muted">
+                        {t(
+                          "Each branch has its own menu and kitchen.",
+                          "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ እና ኩሽና አለው።",
+                          "Dameen tokkoon tokkoon isaa menyuu fi kushinaa mataa isaa qaba.",
+                        )}
+                      </p>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto p-1.5">
+                      {branches.map((branch) => {
+                        const isCurrent = branch.id === currentBranchId;
+                        const branchClosed = branch.isOpen === false;
+                        const branchNotAccepting =
+                          !branchClosed && branch.isAcceptingOrders === false;
+                        return (
+                          <button
+                            key={branch.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isCurrent}
+                            onClick={() => handleSelectBranch(branch)}
+                            className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                              isCurrent
+                                ? "bg-primary-container/60"
+                                : "hover:bg-surface-container-low"
+                            }`}
+                          >
+                            <span
+                              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                                branchClosed
+                                  ? "bg-danger"
+                                  : branchNotAccepting
+                                    ? "bg-warning"
+                                    : "bg-success"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-on-surface">
+                                {t(branch.name, branch.nameAm, branch.nameOm)}
+                              </span>
+                              {branch.address && (
+                                <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-on-surface-muted">
+                                  <MapPin
+                                    className="h-3 w-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  {branch.address}
+                                </span>
+                              )}
+                              <span className="mt-0.5 block text-[11px] text-on-surface-muted">
+                                {branchClosed
+                                  ? t("Closed", "ተዘግቷል", "Cufameera")
+                                  : branchNotAccepting
+                                    ? t(
+                                        "Not accepting orders",
+                                        "ትዕዛዝ አይቀበልም",
+                                        "Ajaja Hin Fudhatu",
+                                      )
+                                    : t("Open now", "አሁን ክፍት", "Amma Banameera")}
+                              </span>
+                            </span>
+                            {isCurrent && (
+                              <Check
+                                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
-            </div>
+            )}
           </div>
         </div>
-      </div>
-    </header>
-  );
-}
+      </header>
 
-// Tiny wrapper that applies the parallax translate to the image layer
-function MotionBanner({
-  children,
-  parallaxOffset,
-}: {
-  children: React.ReactNode;
-  parallaxOffset: number;
-}) {
-  return (
-    <div
-      className="absolute inset-0 will-change-transform"
-      style={{ transform: `translateY(${parallaxOffset}px)`, scale: 1.14 }}
-    >
-      {children}
-    </div>
+      <Modal
+        isOpen={Boolean(pendingBranch)}
+        onClose={() => setPendingBranch(null)}
+        title={t("Switch branch?", "ቅርንጫፍ ይቀይሩ?", "Damee Jijjiiruu?")}
+        description={
+          pendingBranch
+            ? t(
+                `Your cart has ${totalItems} item${totalItems === 1 ? "" : "s"} from ${currentName}. Switching to ${t(pendingBranch.name, pendingBranch.nameAm, pendingBranch.nameOm)} clears your cart.`,
+                `ቅርጫትዎ ከ${currentName} ${totalItems} እቃ ይዟል። ወደ ${t(pendingBranch.name, pendingBranch.nameAm, pendingBranch.nameOm)} መቀየር ቅርጫትዎን ያጸዳል።`,
+                `Gaariin kee ${currentName} irraa meeshaalee ${totalItems} qaba. Gara ${t(pendingBranch.name, pendingBranch.nameAm, pendingBranch.nameOm)} jijjiiruun gaarii kee ni haqa.`,
+              )
+            : undefined
+        }
+        size="sm"
+        closeLabel={t("Close", "ዝጋ", "Cufi")}
+      >
+        <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+          <Button
+            variant="outline"
+            onClick={() => setPendingBranch(null)}
+            fullWidth
+            className="sm:w-auto"
+          >
+            {t("Stay here", "እዚህ ይቆዩ", "Asitti Turi")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={confirmSwitch}
+            icon={<Store className="h-4 w-4" />}
+            fullWidth
+            className="sm:w-auto"
+          >
+            {t("Clear cart & switch", "ቅርጫት አጽዳና ቀይር", "Gaarii Haquu & Jijjiiruu")}
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }

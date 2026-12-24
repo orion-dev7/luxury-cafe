@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { publicApi } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
-import type { Food } from "@/types";
+import type { Food, RestaurantSettings } from "@/types";
 import FoodDetail from "@/components/customer/FoodDetail";
+import { getRelatedFoods } from "@/lib/menu";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
@@ -35,9 +36,31 @@ export default async function FoodDetailPage({
 
   if (!food) notFound();
 
-  const relatedFoods = allFoods.filter(
-    (item) => item.categoryId === food.categoryId && item.id !== food.id,
+  const fullMenuFoods =
+    allFoods.length > 0
+      ? allFoods
+      : await publicApi
+          .getFoods({ branchId: branchId ?? food.branchId })
+          .catch(() => [] as Food[]);
+
+  const branchFoods = fullMenuFoods.filter(
+    (item) => !food.branchId || item.branchId === food.branchId,
+  );
+  const relatedFoods = getRelatedFoods(food, branchFoods);
+
+  const restaurant = await publicApi
+    .getRestaurant(branchId ?? food.branchId)
+    .catch(() => null as RestaurantSettings | null);
+  const branchClosed = Boolean(
+    restaurant &&
+      (restaurant.isOpen === false || restaurant.isAcceptingOrders === false),
   );
 
-  return <FoodDetail food={food} relatedFoods={relatedFoods} />;
+  return (
+    <FoodDetail
+      food={food}
+      relatedFoods={relatedFoods}
+      branchClosed={branchClosed}
+    />
+  );
 }

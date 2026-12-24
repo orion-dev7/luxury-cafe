@@ -33,6 +33,9 @@ function parseCall(source: string, start: number): ParsedCall | null {
   let quote: string | null = null;
   let current = "";
   const args: string[] = [];
+  // Tracks which brace opened each depth bump so a template interpolation
+  // expression resumes its backtick string on the matching `}`.
+  const braces: Array<"template" | "plain"> = [];
   for (let i = start; i < source.length; i++) {
     const ch = source[i];
     if (quote) {
@@ -44,6 +47,7 @@ function parseCall(source: string, start: number): ParsedCall | null {
         i++;
         current += "{";
         depth++;
+        braces.push("template");
         quote = null;
       } else if (ch === quote) {
         quote = null;
@@ -55,13 +59,23 @@ function parseCall(source: string, start: number): ParsedCall | null {
       current += ch;
       continue;
     }
-    if (ch === "(" || ch === "[" || ch === "{") depth++;
-    if (ch === ")" || ch === "]" || ch === "}") {
+    if (ch === "(" || ch === "[") {
+      depth++;
+    } else if (ch === "{") {
+      depth++;
+      braces.push("plain");
+    } else if (ch === ")" || ch === "]") {
       depth--;
       if (depth === 0) {
         args.push(current);
         while (args.length > 0 && args[args.length - 1].trim() === "") args.pop();
         return { args: args.map((arg) => arg.trim()), end: i };
+      }
+    } else if (ch === "}") {
+      depth--;
+      const kind = braces.pop();
+      if (kind === "template") {
+        quote = "`";
       }
     }
     if (ch === "," && depth === 1) {

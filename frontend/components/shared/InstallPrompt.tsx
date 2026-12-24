@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useCart } from "@/contexts/CartContext";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -17,6 +18,7 @@ const DISMISS_KEY = "dmg_install_dismissed";
  */
 export default function InstallPrompt() {
   const { t } = useLanguage();
+  const { totalItems } = useCart();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(() => {
@@ -69,7 +71,11 @@ export default function InstallPrompt() {
   };
 
   return (
-    <div className="fixed bottom-24 left-1/2 z-40 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
+    <div
+      className={`fixed left-1/2 z-40 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 transition-[bottom] duration-300 ${
+        totalItems > 0 ? "bottom-40" : "bottom-6"
+      }`}
+    >
       <div className="flex items-center gap-3 rounded-full border border-outline-variant/60 bg-surface-container-lowest/95 px-4 py-2.5 shadow-xl backdrop-blur-xl">
         <Download className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <button

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALLERGEN_LABELS,
   ORDER_STATUS_META,
   PAYMENT_STATUS_LABELS,
   PAYMENT_STATUS_META,
@@ -62,6 +63,23 @@ describe("unified status metadata", () => {
     for (const meta of Object.values(VERIFY_STATUS_META)) {
       expect(meta.label).toHaveLength(3);
       for (const value of meta.label) expect(value.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("labels every allergen in all three languages", () => {
+    expect(Object.keys(ALLERGEN_LABELS).sort()).toEqual([
+      "DAIRY",
+      "EGGS",
+      "FISH",
+      "GLUTEN",
+      "NUTS",
+      "SESAME",
+      "SHELLFISH",
+      "SOY",
+    ]);
+    for (const label of Object.values(ALLERGEN_LABELS)) {
+      expect(label).toHaveLength(3);
+      for (const value of label) expect(value.trim().length).toBeGreaterThan(0);
     }
   });
 
