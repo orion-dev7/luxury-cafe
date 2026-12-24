@@ -17,7 +17,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
-import { LOCALE_LABELS, LOCALES, type Locale } from "@/lib/i18n";
 import type { LocalizedLabel } from "@/lib/labels";
 import { isWithinOpeningHours } from "@/lib/menu";
 
@@ -33,12 +32,6 @@ type IconProps = { className?: string };
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const LOCALE_SHORT_LABELS: Record<Locale, string> = {
-  en: "EN",
-  am: "አማ",
-  om: "OM",
-};
 
 /* ─── Inline brand icons ─────────────────────────────────────────────── */
 
@@ -147,24 +140,6 @@ function CloseGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
   );
 }
 
-function GlobeGlyph({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-    </svg>
-  );
-}
-
 function CupGlyph({ className = "h-6 w-6" }: IconProps) {
   return (
     <svg
@@ -268,7 +243,7 @@ export default function MenuDrawer({
   settings,
   triggerRef,
 }: MenuDrawerProps) {
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const titleId = useId();
   const taglineId = useId();
@@ -577,7 +552,7 @@ export default function MenuDrawer({
                 aria-hidden="true"
               />
 
-              <div className="relative flex items-start justify-between gap-3">
+              <div className="relative flex items-start justify-between gap-3 pl-14">
                 <div className="relative shrink-0">
                   <span
                     className="absolute -inset-1 rounded-full border border-primary/25"
@@ -644,7 +619,7 @@ export default function MenuDrawer({
               </div>
             </div>
 
-            {/* Scrollable middle: links, language, socials */}
+            {/* Scrollable middle: links and socials */}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-4">
               <nav
                 aria-label={t("Menu navigation", "የምናሌ አሰሳ", "Naavigationii Menyuu")}
@@ -705,56 +680,17 @@ export default function MenuDrawer({
                 <span className="h-px flex-1 bg-outline-variant/60" />
               </div>
 
-              {/* Language switch */}
-              <div
-                role="group"
-                aria-label={t("Language", "ቋንቋ", "Afaan")}
-                className="rounded-2xl border border-outline-variant/60 bg-surface-container-low p-1"
-              >
-                <div className="flex items-center justify-between px-2 pb-1 pt-0.5">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-on-surface-faint">
-                    <GlobeGlyph className="h-3.5 w-3.5 text-primary/80" />
-                    {t("Language", "ቋንቋ", "Afaan")}
-                  </span>
-                  <span className="text-[10px] font-medium text-on-surface-faint">
-                    {LOCALE_LABELS[language]}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {LOCALES.map((locale) => {
-                    const active = language === locale;
-                    return (
-                      <button
-                        key={locale}
-                        type="button"
-                        onClick={() => setLanguage(locale)}
-                        aria-pressed={active}
-                        aria-label={LOCALE_LABELS[locale]}
-                        title={LOCALE_LABELS[locale]}
-                        className={`inline-flex h-11 items-center justify-center rounded-xl text-[11px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer ${
-                          active
-                            ? "bg-primary text-on-primary shadow-sm"
-                            : "text-on-surface-muted hover:bg-surface-container/80 hover:text-on-surface"
-                        }`}
-                      >
-                        {LOCALE_SHORT_LABELS[locale]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Social links */}
               {socials.length > 0 && (
-                <div className="mt-5">
-                  <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-on-surface-faint">
+                <div
+                  role="group"
+                  aria-label={t("Social media", "ማህበራዊ ሚዲያ", "Miidiyaa Hawaasaa")}
+                  className="rounded-2xl border border-outline-variant/60 bg-surface-container-low p-1.5"
+                >
+                  <p className="px-1.5 pb-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-on-surface-faint">
                     {t("Follow us", "ይከተሉን", "Nu Hordofaa")}
                   </p>
-                  <div
-                    role="group"
-                    aria-label={t("Social media", "ማህበራዊ ሚዲያ", "Miidiyaa Hawaasaa")}
-                    className="flex items-center gap-2"
-                  >
+                  <div className="grid grid-cols-3 gap-1.5">
                     {socials.map((social) => {
                       const Icon = social.icon;
                       return (
@@ -766,9 +702,10 @@ export default function MenuDrawer({
                           onClick={onClose}
                           aria-label={t(...social.label)}
                           title={t(...social.label)}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-container/50 hover:text-primary active:scale-95"
+                          className="group inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-1.5 text-[10px] font-bold tracking-[0.01em] text-on-surface-muted shadow-xs transition-all hover:border-primary/40 hover:bg-primary-container/50 hover:text-primary active:scale-95"
                         >
-                          <Icon className="h-[18px] w-[18px]" />
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{t(...social.label)}</span>
                         </a>
                       );
                     })}

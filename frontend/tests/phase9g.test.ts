@@ -89,10 +89,13 @@ describe("Phase 9G accessibility audit", () => {
     expect(header).toContain(
       'dynamic(() => import("@/components/customer/MenuDrawer")',
     );
-    expect(header).not.toContain("LanguageSwitcher");
+    expect(header).toContain('<LanguageSwitcher variant="admin" />');
     expect(header).toContain('aria-controls="menu-drawer"');
     expect(header).toContain("aria-expanded={drawerOpen}");
     expect(header).toContain("{drawerMounted && (");
+    expect(drawer).not.toContain("LanguageSwitcher");
+    expect(drawer).not.toContain("setLanguage");
+    expect(drawer).toContain("socials.map");
   });
 
   it("announces cart and toast updates", () => {

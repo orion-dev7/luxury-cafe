@@ -16,6 +16,7 @@ import {
 import type { PublicBranch, RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCart } from "@/contexts/CartContext";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
@@ -142,6 +143,41 @@ export default function CustomerHeader({
         }`}
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:px-8">
+          <button
+            ref={menuTriggerRef}
+            type="button"
+            onClick={toggleDrawer}
+            aria-label={
+              drawerOpen
+                ? t("Close menu", "ምናሌ ዝጋ", "Menyuu Cufi")
+                : t("Open menu", "ምናሌ ክፈት", "Menyuu Bani")
+            }
+            aria-expanded={drawerOpen}
+            aria-controls="menu-drawer"
+            className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-outline-variant/70 bg-surface-container-lowest text-on-surface shadow-md transition-all duration-200 hover:border-primary/40 hover:bg-surface-container-low active:scale-95"
+          >
+            <span
+              className="relative flex h-[14px] w-[18px] flex-col justify-between"
+              aria-hidden="true"
+            >
+              <span
+                className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  drawerOpen ? "translate-y-[6px] rotate-45" : ""
+                }`}
+              />
+              <span
+                className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  drawerOpen ? "scale-x-0 opacity-0" : "opacity-100"
+                }`}
+              />
+              <span
+                className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  drawerOpen ? "-translate-y-[6px] -rotate-45" : ""
+                }`}
+              />
+            </span>
+          </button>
+
           {/* Brand mark + localized branch name */}
           <div
             className={`flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-150 ${
@@ -214,6 +250,8 @@ export default function CustomerHeader({
                   </span>
                 </span>
               )}
+
+              <LanguageSwitcher variant="admin" />
 
               {hasBranches && (
                 <div className="relative" ref={menuRef}>
@@ -324,41 +362,6 @@ export default function CustomerHeader({
                 </div>
               )}
             </div>
-
-            <button
-              ref={menuTriggerRef}
-              type="button"
-              onClick={toggleDrawer}
-              aria-label={
-                drawerOpen
-                  ? t("Close menu", "ምናሌ ዝጋ", "Menyuu Cufi")
-                  : t("Open menu", "ምናሌ ክፈት", "Menyuu Bani")
-              }
-              aria-expanded={drawerOpen}
-              aria-controls="menu-drawer"
-              className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-outline-variant/70 bg-surface-container-lowest text-on-surface shadow-md transition-all duration-200 hover:border-primary/40 hover:bg-surface-container-low active:scale-95"
-            >
-              <span
-                className="relative flex h-[14px] w-[18px] flex-col justify-between"
-                aria-hidden="true"
-              >
-                <span
-                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                    drawerOpen ? "translate-y-[6px] rotate-45" : ""
-                  }`}
-                />
-                <span
-                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                    drawerOpen ? "scale-x-0 opacity-0" : "opacity-100"
-                  }`}
-                />
-                <span
-                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                    drawerOpen ? "-translate-y-[6px] -rotate-45" : ""
-                  }`}
-                />
-              </span>
-            </button>
           </div>
         </div>
       </header>
