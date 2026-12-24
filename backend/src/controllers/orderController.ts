@@ -33,6 +33,7 @@ import {
 } from '../services/orderTransitions';
 import {
   loadLatestAttempt,
+  resolveReviewerNames,
   serializePublicOrder,
 } from '../services/orderView';
 
@@ -581,7 +582,6 @@ export const getOrder = async (req: Request, res: Response) => {
     const order = await Order.findOne({
       _id: req.params.id,
       ...(await branchFilter(req)),
-      status: { $in: PUBLIC_STATUSES },
     }).lean();
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
@@ -593,15 +593,25 @@ export const getOrder = async (req: Request, res: Response) => {
         .sort({ createdAt: -1 })
         .lean(),
     ]);
+    const names = await resolveReviewerNames([
+      (order as any).reviewedBy,
+      ...(attempts as any[]).map((attempt) => attempt.reviewedBy),
+    ]);
     const paymentAttempts = (attempts as any[]).map((attempt) => ({
       ...attempt,
       id: attempt._id,
+      reviewedByName: attempt.reviewedBy
+        ? names.get(String(attempt.reviewedBy)) || undefined
+        : undefined,
     }));
     res.status(200).json({
       success: true,
       data: {
         ...order,
         id: order._id,
+        reviewedByName: (order as any).reviewedBy
+          ? names.get(String((order as any).reviewedBy)) || undefined
+          : undefined,
         items: (items as any[]).map((item) => ({ ...item, id: item._id })),
         paymentAttempts,
         latestAttempt: paymentAttempts[0] ?? null,

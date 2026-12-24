@@ -1,4 +1,5 @@
 import PaymentAttempt from '../models/PaymentAttempt';
+import User from '../models/User';
 
 /** Latest payment attempt for an order (may be null for unpaid orders). */
 export const loadLatestAttempt = async (orderId: unknown) =>
@@ -97,3 +98,16 @@ export const serializePublicOrder = (
     notes: item.notes,
   })),
 });
+
+
+/** Resolve reviewer ids to staff names for admin decision audit trails. */
+export const resolveReviewerNames = async (
+  ids: Array<string | undefined | null>
+): Promise<Map<string, string>> => {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)).map(String))].filter(
+    (id) => /^[a-f0-9]{24}$/i.test(id)
+  );
+  if (unique.length === 0) return new Map();
+  const users = await User.find({ _id: { $in: unique } }).select('name').lean();
+  return new Map((users as any[]).map((user) => [String(user._id), String(user.name || '')]));
+};

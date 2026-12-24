@@ -595,6 +595,12 @@ export const adminApi = {
       body: JSON.stringify({ note }),
     }),
 
+  requestPaymentProof: (orderId: string, note?: string) =>
+    fetcher<AdminOrder>(`/api/admin/payments/${orderId}/request-proof`, {
+      method: "POST",
+      body: JSON.stringify({ note: note?.trim() || undefined }),
+    }),
+
   refundPayment: (orderId: string, data: RefundPaymentInput | string) =>
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/refund`, {
       method: "POST",

@@ -1,6 +1,18 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import {
+  adminAlertHref,
+  extractOrderRef,
+  invalidationKeysForEvent,
+  sseToastType,
+  type SseEventLike,
+} from "@/lib/adminSse";
+import { pushAdminAlert } from "@/lib/adminAlerts";
+import { playAdminChime } from "@/lib/adminSound";
+import { NOTIFICATION_TYPE_LABELS, labelOf } from "@/lib/labels";
+
 export interface AdminToastData {
   id: string;
   title: string;
@@ -14,37 +26,31 @@ export type ConnectionStatus =
   | "disconnected"
   | "idle";
 
-interface SseEventData {
-  type?: string;
-  replay?: boolean;
-  replayed?: boolean;
-  isRead?: boolean;
-  title?: string;
-  message?: string;
-  notificationType?: string;
-  orderNumber?: string;
-  [key: string]: unknown;
-}
-
-// A short two-tone ding-dong chime (A5 -> E6) with attack/release envelope to prevent clicks
-const NOTIFICATION_CHIME =
-  "data:audio/wav;base64,UklGRmJPAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YT5PAAAAABkAYgDSAFkB5gFlAsEC5wLJAl8CpQGiAGP/+/2E/Bv74Pnx+Gn4Xfjb+OX5dvt8/dz/cAIOBYkHsQlZC1wMnQwMDKUKdAiTBSoCbP6V+uX2nfP68DDvau6/7jbwxfJL9pn6bv9/BHoJCg7fEbMUTRaGFk4VrhLDDsQJ+gO+/XP3gvFO7DTogOVp5Azlbed6+LwcPe4/kcGpA1TFOQZ8x01IHggrR7iGksVNw4RBlj9l/Rd7DLlkt/h22faR9uB3uvjOusB9Ln9xweLEWQaviEYJxQqdColKEEjChzsEnAIPP0B8nXnSN4U11bSZ9By0XLVNNxW5U7wcfwACTAVPCBrKSEw5zN2NLYxySsBI+IXFgto/bDvzeKS17vO4Mhqxo3HQ8xO1DbfVuzh+vAJkhjZJeowCzmuPX4+Xzt4NC0qGB0DDt39pu1k3hHRicaAv3G8mr31wjnM29ga6Aj5lwp+G6IqEjcJQPlEmEXdQQc6li5EIPgPt/6X7ajd6s82xTW+VbvBvGDC1MuE2KTnPvhKCbUZeiiuNJA9kkJpQwlArDjJLREgYRC3/xzvmt8p0p7HoMCcvcC+9sPqzAjZjeeQ9w4IARhpJmEyKzs9QElBQD5VN/os1h+/EKYAjfB24VLU8cn4wtO/s8CHxf7NkNmA5+/25AZhFm0kKTDbOPo9Nj9/PAI2KiyWHxERhQHs8T7jZtYvzD3F+8GbwhDHEc8b2nznW/bLBdQUhiIGLp82yDsyPcg6tDRZK08fWBFWAjjz8eRl2FrOcMcTxHfEksgi0Knaf+fU9cIEWhOzIPcrdTSmOTo7GjlqM4cqAh+WERkDdPSS5lDacNCRyRzGR8YOyjDRO9uK51n1yQPyEfMe/CleMpU3UDl1NyQytSmxHskRzgOf9SDoJ9x00qDLFsgNyILLPdLP253n6fTeApsQRh0UKFkwlDVzN9k15DDkKFse9BF3BLv2nOnt3WbUn80CysfJ8MxH02TctueE9AECVQ+rGz4mZi6jM6I1RzSoLxIoAR4XEhMFx/cH66DfRtaNz+DLd8tWzk7U/NzV5yn0MQEeDiEaeSSELMEx3jO9MnEuQiejHTESpAXF+GLsQeEU2GvRsM0bzbbPUtWV3frn1/NvAPcMqBjGIrIq7S8nMjwxQC1yJkIdRBIpBrX5re3S4tLZOtNyz7bODtFU1jDeJOiO87n/3ws/FyQh8CgoLnswxS8TLKMl3RxQEqUGl/ro7lPkf9v51CfRRdBf0lLXy95T6E/zDv/VCuYVkh8+J3Is2y5VLusq1SR2HFUSFgdt+xXwxOUd3anW0NLL0arTTdhn34foF/Nv/tgJnBQPHpslySpHLe8sySkIJAwcVBJ+Bzf8NPEm56veTNhr1EbT7tRF2QTgvujn8tr96AhgE5scByQtKb4rkSurKD4joBtNEtwH9fxF8nnoK+Dg2frVuNQq1jnaoeD66L7yT/0FCDISNhuBIp8nQCo7KpMndCIyG0ESMwio/Urzvumc4Wbbftcg1mDXKts+4TnpnPLO/C0HEhHfGQkhHSbNKO4ogCatIcIaMBKBCFD+QfT16gDj39z12H7Xj9gX3NrhfOmA8lf8YQb/D5YYnh+oJGQnqSdzJeggURoaEscI7v4t9R/sVuRM3mHa09i42QDdduLB6Wvy6PugBfgOWhdBHj8jBiZsJmskJCDfGQASBgmC/w32Pe2f5azfwtse2tna5t0S4wnqW/KC++oE/Q0qFvAc4iGzJDclZyNjH2sZ4RE+CQ0A4vZO7tvmAOEY3WHb9NvI3q3jVOpR8iP7PQQODQcVqxuQIGkjCSRpIqQe9xi/EXAJkACs91TvDOhI4mPemtwJ3abfR+Sh6kvyzPqbAykM8BNyGkkfKSLkIn... (chime truncated)";
+const ALL_INVALIDATION_PREFIXES = [
+  ["adminNotifications"],
+  ["adminNotificationEvents"],
+  ["adminNotificationStatus"],
+  ["adminOrders"],
+  ["adminOrder"],
+  ["adminPayments"],
+  ["adminDashboard"],
+  ["adminReports"],
+];
 
 export function useAdminSSE(branchId: string | undefined) {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
+  const tRef = useRef(t);
   const [toast, setToast] = useState<AdminToastData | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(
     branchId ? "connecting" : "idle",
   );
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastEventIdRef = useRef<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && !audioRef.current) {
-      audioRef.current = new Audio(NOTIFICATION_CHIME);
-    }
-  }, []);
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     return () => {
@@ -52,28 +58,22 @@ export function useAdminSSE(branchId: string | undefined) {
     };
   }, []);
 
-  const playChime = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch((e) => console.log("Audio blocked:", e));
-    }
-  }, []);
-
   const showToast = useCallback(
     (
       title: string,
       description: string,
       type: "info" | "success" | "warning" = "info",
+      playSound = true,
     ) => {
       setToast({ id: Date.now().toString(), title, description, type });
-      playChime();
+      if (playSound) playAdminChime();
 
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       toastTimerRef.current = setTimeout(() => {
         setToast(null);
       }, 6000);
     },
-    [playChime],
+    [],
   );
 
   useEffect(() => {
@@ -102,89 +102,58 @@ export function useAdminSSE(branchId: string | undefined) {
     const MAX_REENTRY_DELAY = 30000;
 
     const invalidateAll = () => {
-      for (const key of [
-        ["adminNotifications"],
-        ["adminNotificationEvents"],
-        ["adminNotificationStatus"],
-        ["adminOrders"],
-        ["adminOrder"],
-        ["adminPayments"],
-        ["adminDashboard"],
-        ["adminReports"],
-      ]) {
+      for (const key of ALL_INVALIDATION_PREFIXES) {
         queryClient.invalidateQueries({ queryKey: key });
       }
     };
 
-    const refreshOrderQueries = () => {
-      for (const key of [
-        ["adminOrders"],
-        ["adminOrder"],
-        ["adminPayments"],
-        ["adminDashboard"],
-        ["adminReports"],
-      ]) {
-        queryClient.invalidateQueries({ queryKey: key });
-      }
-    };
-
-    const handleNotification = (data: SseEventData) => {
-      queryClient.invalidateQueries({ queryKey: ["adminNotifications"] });
-      queryClient.invalidateQueries({ queryKey: ["adminNotificationEvents"] });
-
-      const notificationType = String(data.notificationType || "");
-      const orderTypes = new Set([
-        "ORDER_PAID",
-        "ORDER_PREPARING",
-        "ORDER_READY",
-        "ORDER_OUT_FOR_DELIVERY",
-        "ORDER_DELIVERED",
-        "ORDER_CANCELLED",
-      ]);
-      if (notificationType.startsWith("PAYMENT_") || orderTypes.has(notificationType)) {
-        refreshOrderQueries();
-      }
-
-      if (!data.replay && !data.isRead && data.title) {
-        const toastType: "info" | "success" | "warning" =
-          notificationType === "PAYMENT_NEEDS_REVIEW" ||
-          notificationType === "PAYMENT_FAILED" ||
-          notificationType === "ORDER_CANCELLED"
-            ? "warning"
-            : notificationType === "ORDER_PAID" ||
-                notificationType === "ORDER_DELIVERED"
-              ? "success"
-              : "info";
-        showToast(String(data.title), String(data.message || ""), toastType);
-      }
-    };
-
-    const handleEvent = (eventName: string, data: SseEventData) => {
+    const handleEvent = (eventName: string, data: SseEventLike) => {
       const type = String(data.type || eventName || "");
-      switch (type) {
-        case "notification":
-          handleNotification(data);
-          break;
-        case "order-paid":
-          refreshOrderQueries();
-          if (!data.replay) {
-            showToast(
-              `Order #${data.orderNumber || ""} paid`,
-              "A payment has been verified and the order is ready for the kitchen.",
-              "success",
-            );
-          }
-          break;
-        case "order-updated":
-        case "payment-needs-review":
-        case "payment-failed":
-        case "order-refunded":
-          refreshOrderQueries();
-          queryClient.invalidateQueries({ queryKey: ["adminNotifications"] });
-          queryClient.invalidateQueries({ queryKey: ["adminNotificationEvents"] });
-          break;
-        default:
-          break;
+
+      for (const key of invalidationKeysForEvent(eventName, data)) {
+        queryClient.invalidateQueries({ queryKey: key });
+      }
+
+      if (type === "notification") {
+        const notificationType = String(data.notificationType || "");
+        const isLive = !data.replay && !data.replayed && !data.isRead;
+        if (!isLive) return;
+
+        const ref = extractOrderRef(data);
+        const knownLabel = NOTIFICATION_TYPE_LABELS[notificationType];
+        const title = knownLabel
+          ? tRef.current(...labelOf(NOTIFICATION_TYPE_LABELS, notificationType))
+          : String(data.title || "");
+        const message = String(data.message || "");
+        if (!title) return;
+
+        pushAdminAlert({
+          id:
+            typeof data.id === "string" && data.id ? data.id : undefined,
+          type: notificationType || "SYSTEM",
+          title,
+          message,
+          orderId: ref.orderId,
+          orderNumber: ref.orderNumber,
+          href: adminAlertHref(data),
+        });
+        showToast(title, message, sseToastType(notificationType));
+        return;
+      }
+
+      if (type === "order-paid" && !data.replay && !data.replayed) {
+        const ref = extractOrderRef(data);
+        const orderNumber = ref.orderNumber || "";
+        const tr = tRef.current;
+        showToast(
+          `${tr("Order", "ትዕዛዝ", "Ajaja")} #${orderNumber} ${tr("paid", "ተከፍሏል", "kaffalameera")}`,
+          tr(
+            "A payment was verified and the order is ready for the kitchen.",
+            "ክፍያ ተረጋግጧል እና ትዕዛዙ ለኩሽና ዝግጁ ነው።",
+            "Kaffaltiin mirkaneeffameera, ajajnis kushinaadhaaf qophaa'eera.",
+          ),
+          "success",
+        );
       }
     };
 
@@ -211,7 +180,7 @@ export function useAdminSSE(branchId: string | undefined) {
         return;
       }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
-      const data = parsed as SseEventData;
+      const data = parsed as SseEventLike;
 
       if (eventName === "connected" || data.type === "connected") {
         setConnectionStatus("connected");

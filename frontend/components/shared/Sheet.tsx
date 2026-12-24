@@ -21,6 +21,8 @@ interface SheetProps {
   hideHeader?: boolean;
   /** Override body padding/scroll classes. */
   bodyClassName?: string;
+  /** On small screens, fill the whole viewport instead of a bottom sheet. */
+  mobileFullScreen?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -43,6 +45,7 @@ export default function Sheet({
   className = "",
   hideHeader = false,
   bodyClassName = "",
+  mobileFullScreen = false,
 }: SheetProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -146,13 +149,17 @@ export default function Sheet({
               side === "right"
                 ? "sm:h-full sm:border-y-0 sm:border-r-0"
                 : "sm:h-full sm:border-y-0 sm:border-l-0"
+            } ${
+              mobileFullScreen
+                ? "max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:border-0"
+                : ""
             } ${widthClass} ${className}`}
             initial={{ ...offscreen, opacity: 1 }}
             animate={{ x: 0, y: 0, opacity: 1 }}
             exit={{ ...offscreen, opacity: 1 }}
             transition={{ type: "tween", duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
           >
-            {!hideHeader && (
+            {!hideHeader && !mobileFullScreen && (
               <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-outline-variant sm:hidden" />
             )}
             {hideHeader ? (

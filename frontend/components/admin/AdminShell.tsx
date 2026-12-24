@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAdminSSE } from "@/hooks/useAdminSSE";
 import { AdminNotificationToast } from "./AdminNotificationToast";
 import { NotificationBell } from "./NotificationBell";
+import { SoundToggle } from "./SoundToggle";
 import { BranchSwitcher } from "./BranchSwitcher";
 import AccessDenied from "./AccessDenied";
 
@@ -163,7 +164,6 @@ function AdminShellInner({
   const { data: paymentSummary } = useQuery({
     queryKey: ["adminPayments", selectedBranch?.id ?? "all", "summary"],
     queryFn: () => adminApi.getPaymentsSummary(),
-    refetchInterval: 30_000,
     staleTime: 15_000,
   });
   const reviewCount = paymentSummary?.needsReviewCount ?? 0;
@@ -294,6 +294,7 @@ function AdminShellInner({
             </span>
           </span>
 
+          <SoundToggle className="h-8 w-8" />
           <LanguageSwitcher variant="admin" />
 
           <button
@@ -511,6 +512,8 @@ function AdminShellInner({
                 {connectionLabel}
               </span>
             </div>
+
+            <SoundToggle />
 
             <LanguageSwitcher variant="admin" />
 

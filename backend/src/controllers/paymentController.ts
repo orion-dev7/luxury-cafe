@@ -19,6 +19,7 @@ import {
 } from '../services/paymentService';
 import {
   loadLatestAttempt,
+  resolveReviewerNames,
   serializePublicOrder,
 } from '../services/orderView';
 import { bankToPaymentMethod, normalizePhone } from '../services/verify/references';
@@ -73,7 +74,27 @@ const attachAttempts = async (orders: any[]) => {
   });
 };
 
-const enrichOrders = async (orders: any[]) => attachAttempts(await attachItems(orders));
+const enrichOrders = async (orders: any[]) => {
+  const enriched = await attachAttempts(await attachItems(orders));
+  const names = await resolveReviewerNames(
+    enriched.flatMap((order: any) => [
+      order.reviewedBy,
+      ...(order.paymentAttempts || []).map((attempt: any) => attempt.reviewedBy),
+    ])
+  );
+  return enriched.map((order: any) => {
+    const paymentAttempts = (order.paymentAttempts || []).map((attempt: any) => ({
+      ...attempt,
+      reviewedByName: attempt.reviewedBy ? names.get(String(attempt.reviewedBy)) || undefined : undefined,
+    }));
+    return {
+      ...order,
+      reviewedByName: order.reviewedBy ? names.get(String(order.reviewedBy)) || undefined : undefined,
+      paymentAttempts,
+      latestAttempt: paymentAttempts[0] ?? null,
+    };
+  });
+};
 
 const loadOrder = async (req: Request) => {
   const orderId = req.params.orderId || req.params.id;

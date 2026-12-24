@@ -109,7 +109,6 @@ function TelegramPairingSection() {
   const statusQuery = useQuery({
     queryKey: ["adminNotificationStatus", branchId ?? "all"],
     queryFn: () => adminApi.getNotificationStatus(),
-    refetchInterval: 15_000,
   });
   const status = statusQuery.data;
   const isOwner = userRole === "OWNER";

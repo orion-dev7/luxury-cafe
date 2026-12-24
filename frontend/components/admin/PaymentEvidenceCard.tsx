@@ -13,11 +13,11 @@ import {
 } from "@/lib/labels";
 
 const VERIFY_STATUS_STYLES: Record<string, string> = {
-  PENDING: "bg-sky-50 text-sky-700 border-sky-200",
-  VERIFIED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  NOT_FOUND: "bg-rose-50 text-rose-700 border-rose-200",
-  MISMATCH: "bg-amber-50 text-amber-700 border-amber-200",
-  ERROR: "bg-rose-50 text-rose-700 border-rose-200",
+  PENDING: "bg-info-container text-info border-info/20",
+  VERIFIED: "bg-success-container text-success border-success/20",
+  NOT_FOUND: "bg-danger-container text-danger border-danger/20",
+  MISMATCH: "bg-warning-container text-warning border-warning/20",
+  ERROR: "bg-danger-container text-danger border-danger/20",
 };
 
 export const BANK_LABELS: Record<string, string> = {
@@ -70,7 +70,7 @@ function AmountComparison({
   const diff = Math.round((amount - orderTotal) * 100) / 100;
   if (Math.abs(diff) < 0.01) {
     return (
-      <span className="font-semibold text-emerald-700">
+      <span className="font-semibold text-success">
         {t("Amount matches order total", "መጠኑ ከትዕዛዙ ድምር ጋር ይመሳሰላል", "Hangiin waliigala ajajaa waliin wal fakkaata")} (
         <span className="tabular-nums">{formatCurrency(orderTotal)}</span>)
       </span>
@@ -78,7 +78,7 @@ function AmountComparison({
   }
   if (diff < 0) {
     return (
-      <span className="font-semibold text-rose-700">
+      <span className="font-semibold text-danger">
         {t("Underpaid by", "ያነሰ ተከፍሏል", "Hangi gadi aanaa kaffalame")} <span className="tabular-nums">{formatCurrency(Math.abs(diff))}</span> —{" "}
         {t("verified", "የተረጋገጠ", "mirkaneeffameera")} <span className="tabular-nums">{formatCurrency(amount)}</span> /{" "}
         {t("order total", "የትዕዛዝ ድምር", "waliigala ajajaa")} <span className="tabular-nums">{formatCurrency(orderTotal)}</span>
@@ -86,7 +86,7 @@ function AmountComparison({
     );
   }
   return (
-    <span className="font-semibold text-amber-700">
+    <span className="font-semibold text-warning">
       {t("Overpaid by", "በላይ ተከፍሏል", "Hanga dabalataa kaffalame")} <span className="tabular-nums">{formatCurrency(diff)}</span> —{" "}
       {t("verified", "የተረጋገጠ", "mirkaneeffameera")} <span className="tabular-nums">{formatCurrency(amount)}</span> /{" "}
       {t("order total", "የትዕዛዝ ድምር", "waliigala ajajaa")} <span className="tabular-nums">{formatCurrency(orderTotal)}</span>
@@ -110,13 +110,13 @@ function SettlementMatchLine({ attempt }: { attempt: PaymentAttemptEvidence }) {
         ? ` (${Math.round(match.confidence * 100)}%)`
         : "";
     return (
-      <span className="font-semibold text-emerald-700">
+      <span className="font-semibold text-success">
         {t("Receiver matched", "ተቀባይ ተመሳስሏል", "Fudhataan walsimameera")} {confidence}
       </span>
     );
   }
   return (
-    <span className="font-semibold text-rose-700">
+    <span className="font-semibold text-danger">
       {match.reason ||
         (match.ambiguous
           ? t("Receiver match is ambiguous", "የተቀባይ ዝምድና ግልጽ አይደለም", "Walsimannaan fudhataa hin ifne")
@@ -212,7 +212,7 @@ export function PaymentEvidenceCard({
       </div>
 
       {attempt.reason && (
-        <p className="rounded-lg border border-amber-200/70 bg-amber-50/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800">
+        <p className="rounded-lg border border-warning/25 bg-warning-container/50 px-2.5 py-1.5 text-[11px] leading-relaxed text-warning">
           {attempt.reason}
         </p>
       )}
@@ -227,6 +227,7 @@ export function PaymentEvidenceCard({
             : attempt.reviewDecision === "REJECTED"
               ? t("Rejected", "ተቀባይነት አላገኘም", "Kufeera")
               : t("Refunded", "ተመላሽ ሆኗል", "Deebi'eera")}
+          {attempt.reviewedByName ? ` · ${attempt.reviewedByName}` : ""}
           {attempt.reviewedAt
             ? ` · ${formatDateTime(attempt.reviewedAt)}`
             : ""}

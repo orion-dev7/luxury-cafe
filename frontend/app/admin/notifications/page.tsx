@@ -167,7 +167,6 @@ export default function NotificationsPage() {
   const statusQuery = useQuery({
     queryKey: ["adminNotificationStatus", branchKey],
     queryFn: () => adminApi.getNotificationStatus(),
-    refetchInterval: 30_000,
     staleTime: 10_000,
   });
 
@@ -179,7 +178,6 @@ export default function NotificationsPage() {
         status: statusFilter === "ALL" ? undefined : statusFilter,
         channel: channelFilter === "ALL" ? undefined : channelFilter,
       }),
-    refetchInterval: 10_000,
     staleTime: 5_000,
   });
 

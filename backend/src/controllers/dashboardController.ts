@@ -39,7 +39,7 @@ const attachItems = async (orders: any[]) => {
   for (const item of items) {
     const key = String(item.orderId);
     if (!byOrder.has(key)) byOrder.set(key, []);
-    byOrder.get(key)!.push(item);
+    byOrder.get(key)!.push({ ...item, id: item._id });
   }
   return orders.map((order) => ({
     ...order,
@@ -64,6 +64,7 @@ export const getDashboard = async (req: Request, res: Response) => {
       awaitingPayment,
       needsReview,
       recentOrders,
+      liveOrders,
       branchCount,
       previousOrders,
       previousNeedsReviewCount,
@@ -87,6 +88,10 @@ export const getDashboard = async (req: Request, res: Response) => {
       Order.find({ ...scope, status: { $in: PAID_STATUSES } })
         .sort({ createdAt: -1 })
         .limit(8)
+        .lean(),
+      Order.find({ ...scope, status: { $in: ACTIVE_STATUSES } })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(50)
         .lean(),
       Branch.countDocuments({ isActive: true }),
       Order.find({
@@ -163,6 +168,7 @@ export const getDashboard = async (req: Request, res: Response) => {
         comparison,
         topItems,
         recentOrders: await attachItems(recentOrders),
+        liveOrders: await attachItems(liveOrders),
         branchCount,
         branch: branch
           ? {

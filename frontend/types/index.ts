@@ -354,6 +354,7 @@ export interface PaymentAttemptEvidence {
   rawResult?: unknown;
   reviewDecision?: "APPROVED" | "REJECTED" | "REFUNDED";
   reviewedBy?: string;
+  reviewedByName?: string;
   reviewedAt?: string;
   reviewNote?: string;
   createdAt: string;
@@ -390,6 +391,7 @@ export interface AdminOrder {
   refundedAt?: string;
   reviewNote?: string;
   reviewedBy?: string;
+  reviewedByName?: string;
   reviewedAt?: string;
   expiresAt?: string;
   cancelledAt?: string;
@@ -710,6 +712,7 @@ export interface DashboardData {
   comparison?: DashboardComparison;
   topItems: DashboardTopItem[];
   recentOrders: AdminOrder[];
+  liveOrders?: AdminOrder[];
   branchCount: number;
   branch: DashboardBranch | null;
 }
