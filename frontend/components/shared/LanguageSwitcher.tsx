@@ -59,7 +59,7 @@ export default function LanguageSwitcher({
     <div
       role="group"
       aria-label={groupLabel}
-      className={`inline-flex items-center gap-0.5 rounded-full border border-outline-variant/70 bg-surface-container-lowest p-0.5 shadow-xs max-[359px]:gap-0 max-[359px]:p-0 ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-full border border-outline-variant/70 bg-surface-container-lowest p-0.5 shadow-xs ${className}`}
     >
       <Globe
         className="ml-1.5 mr-0.5 hidden h-3.5 w-3.5 text-primary/70 sm:block"
