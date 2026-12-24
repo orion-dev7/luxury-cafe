@@ -750,7 +750,7 @@ export default function MenuDrawer({
                         rel="noopener noreferrer"
                         onClick={onClose}
                         aria-label={t(...social.label)}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A0A0A] text-white transition-all duration-200 hover:scale-105 hover:opacity-80 active:scale-95"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-container text-primary transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-on-primary active:scale-95"
                       >
                         <Icon className="h-5 w-5" />
                       </a>

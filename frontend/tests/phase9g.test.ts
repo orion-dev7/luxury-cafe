@@ -97,7 +97,7 @@ describe("Phase 9G accessibility audit", () => {
     expect(drawer).not.toContain("setLanguage");
     expect(drawer).toContain("socials.map");
     expect(drawer).toContain("DEFAULT_SOCIAL_URLS");
-    expect(drawer).toContain("bg-[#1A0A0A]");
+    expect(drawer).toContain("bg-primary-container text-primary");
   });
 
   it("announces cart and toast updates", () => {
