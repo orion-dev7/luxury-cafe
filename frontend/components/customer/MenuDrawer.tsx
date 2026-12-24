@@ -601,43 +601,28 @@ export default function MenuDrawer({
             className="relative z-10 flex h-[100dvh] max-h-[100dvh] w-[82vw] max-w-[340px] flex-col overflow-hidden border-r border-outline/20 bg-surface-container-lowest shadow-[24px_0_60px_-20px_rgba(36,26,21,0.35)] outline-none"
           >
             {/* Header */}
-            <div className="relative shrink-0 overflow-hidden border-b border-outline-variant/60 bg-gradient-to-br from-primary-container/70 via-surface-container-low to-surface-container-lowest pl-[max(1.25rem,env(safe-area-inset-left))] pr-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
-              <span
-                className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-primary/10 blur-2xl"
-                aria-hidden="true"
-              />
-              <span
-                className="pointer-events-none absolute -left-8 bottom-0 h-24 w-24 rounded-full bg-accent/5 blur-xl"
-                aria-hidden="true"
-              />
-
-              <div className="relative flex items-start justify-between gap-3 pl-14">
-                <div className="relative shrink-0">
-                  <span
-                    className="absolute -inset-1 rounded-full border border-primary/25"
-                    aria-hidden="true"
-                  />
-                  <span className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/70 bg-primary text-on-primary shadow-md ring-2 ring-surface-container-lowest ring-offset-2 ring-offset-primary/20">
-                    {logoUrl && logoSrc ? (
-                      <Image
-                        src={logoSrc}
-                        alt={currentName}
-                        fill
-                        sizes="56px"
-                        unoptimized={!shouldOptimizeImage(logoSrc)}
-                        className="object-cover"
-                      />
-                    ) : (
-                      <CupGlyph className="h-6 w-6" />
-                    )}
-                  </span>
-                </div>
+            <div className="relative shrink-0 border-b border-outline-variant/50 bg-gradient-to-b from-primary-container/45 via-surface-container-low/60 to-surface-container-lowest pl-[max(1.25rem,env(safe-area-inset-left))] pr-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
+              <div className="relative flex items-center justify-between gap-3 pl-14">
+                <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/25 bg-primary text-on-primary shadow-sm">
+                  {logoUrl && logoSrc ? (
+                    <Image
+                      src={logoSrc}
+                      alt={currentName}
+                      fill
+                      sizes="48px"
+                      unoptimized={!shouldOptimizeImage(logoSrc)}
+                      className="object-cover"
+                    />
+                  ) : (
+                    <CupGlyph className="h-5 w-5" />
+                  )}
+                </span>
 
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label={t("Close menu", "ምናሌ ዝጋ", "Menyuu Cufi")}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-outline-variant/70 bg-surface-container-lowest/85 text-on-surface-muted shadow-xs backdrop-blur transition-all hover:bg-surface-container hover:text-on-surface active:scale-95"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest/85 text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface active:scale-95"
                 >
                   <CloseGlyph />
                 </button>
@@ -682,7 +667,7 @@ export default function MenuDrawer({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pl-[max(1rem,env(safe-area-inset-left))] pr-4 py-4">
               <nav
                 aria-label={t("Menu navigation", "የምናሌ አሰሳ", "Naavigationii Menyuu")}
-                className="flex flex-col gap-1"
+                className="flex flex-col gap-0.5"
               >
                 {navItems.map((item) => {
                   const Icon = item.icon;
@@ -695,39 +680,36 @@ export default function MenuDrawer({
                       target={item.external ? "_blank" : undefined}
                       rel={item.external ? "noopener noreferrer" : undefined}
                       aria-current={active ? "page" : undefined}
-                      className={`group flex min-h-[56px] items-center gap-3 rounded-2xl border px-2.5 py-2 transition-all duration-200 ${
+                      className={`group flex min-h-[52px] items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors duration-200 ${
                         active
-                          ? "border-primary/30 bg-primary-container/70 shadow-[0_10px_24px_-16px_rgba(140,94,36,0.65)]"
-                          : "border-transparent hover:border-outline-variant/70 hover:bg-surface-container-low"
+                          ? "bg-primary-container/70 text-on-primary-container"
+                          : "text-on-surface hover:bg-surface-container-low"
                       }`}
                     >
                       <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                           active
-                            ? "bg-primary text-on-primary shadow-sm"
-                            : "bg-primary-container/60 text-primary group-hover:bg-primary-container"
+                            ? "bg-primary text-on-primary"
+                            : "bg-surface-container-low text-primary group-hover:bg-primary-container/70"
                         }`}
                         aria-hidden="true"
                       >
                         <Icon className="h-[18px] w-[18px]" />
                       </span>
                       <span
-                        className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold tracking-[0.005em] ${
+                        className={`min-w-0 flex-1 truncate text-sm font-semibold ${
                           active ? "text-on-primary-container" : "text-on-surface"
                         }`}
                       >
                         {t(...item.label)}
                       </span>
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all duration-200 group-hover:translate-x-0.5 ${
+                      <ArrowGlyph
+                        className={`h-4 w-4 shrink-0 transition-all duration-200 ${
                           active
-                            ? "bg-primary/15 text-primary"
-                            : "bg-surface-container/80 text-on-surface-faint group-hover:text-primary"
+                            ? "text-primary"
+                            : "text-on-surface-faint group-hover:translate-x-0.5 group-hover:text-primary"
                         }`}
-                        aria-hidden="true"
-                      >
-                        <ArrowGlyph />
-                      </span>
+                      />
                     </a>
                   );
                 })}
@@ -762,10 +744,8 @@ export default function MenuDrawer({
 
             {/* Pinned footer */}
             <div className="shrink-0 border-t border-outline-variant/50 bg-surface-container-lowest/95 pl-[max(1.25rem,env(safe-area-inset-left))] pr-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <p className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-on-surface-faint">
-                <span className="h-px flex-1 bg-outline-variant/60" aria-hidden="true" />
-                <span>{t("Powered by waliastudio", "በwaliastudio የተሰራ", "waliastudio kan hojjetame")}</span>
-                <span className="h-px flex-1 bg-outline-variant/60" aria-hidden="true" />
+              <p className="text-center text-[10px] font-medium tracking-[0.04em] text-on-surface-faint">
+                {t("Powered by waliastudio", "በwaliastudio የተሰራ", "waliastudio kan hojjetame")}
               </p>
             </div>
           </motion.div>
