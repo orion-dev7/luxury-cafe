@@ -33,6 +33,7 @@ import {
 } from "@/lib/cart";
 import {
   defaultOptionSelection,
+  foodHasOptions,
   getActiveOptionGroups,
   getMinimumUnitPrice,
   groupMaxSelections,
@@ -177,6 +178,23 @@ export default function FoodItemContent({
       setQuantity(1);
       setNotes("");
     }
+  };
+
+  const handleRelatedClick = (item: Food) => {
+    if (closed) {
+      onOpenRelated?.(item);
+      return;
+    }
+    if (!isFoodSoldOut(item) && !foodHasOptions(item)) {
+      addToCart(item, { quantity: 1 });
+      toast({
+        type: "success",
+        title: t("Added to order", "ወደ ትዕዛዝ ተጨምሯል", "Gara ajajaatti dabalameera"),
+        description: t(item.name, item.nameAm, item.nameOm),
+      });
+      return;
+    }
+    onOpenRelated?.(item);
   };
 
   const handleShare = async () => {
@@ -731,8 +749,13 @@ export default function FoodItemContent({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => onOpenRelated?.(item)}
-                    className="flex w-40 shrink-0 items-center gap-2.5 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-2 text-left transition-colors hover:border-primary/40 hover:bg-surface-container-low"
+                    onClick={() => handleRelatedClick(item)}
+                    aria-label={
+                      closed || isFoodSoldOut(item) || foodHasOptions(item)
+                        ? `${t("View", "ይመልከቱ", "Ilaali")} ${t(item.name, item.nameAm, item.nameOm)}`
+                        : `${t("Add to order", "ወደ ትዕዛዝ ጨምር", "Gara ajajaatti dabali")} ${t(item.name, item.nameAm, item.nameOm)}`
+                    }
+                    className="flex min-h-11 w-40 shrink-0 items-center gap-2.5 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-2 text-left transition-colors hover:border-primary/40 hover:bg-surface-container-low"
                   >
                     <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container">
                       {image ? (

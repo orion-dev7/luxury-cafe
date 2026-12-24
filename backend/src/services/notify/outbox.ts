@@ -5,6 +5,7 @@ import NotificationEvent, {
   NotificationChannel,
 } from '../../models/NotificationEvent';
 import Order from '../../models/Order';
+import OrderItem from '../../models/OrderItem';
 import Branch from '../../models/Branch';
 import { broadcastToAdmin } from '../../controllers/sseController';
 import { channelsForEvent } from './matrix';
@@ -57,13 +58,16 @@ export const enrichNotificationPayload = async (input: {
   const orderId = input.orderId ? String(input.orderId) : base.orderId;
   let order: any = null;
   let branch: any = null;
+  let orderItems: any[] = [];
 
   try {
     if (orderId && isValidObjectId(String(orderId))) {
       order = await Order.findById(orderId).lean();
+      orderItems = await OrderItem.find({ orderId }).lean();
     }
   } catch {
     order = null;
+    orderItems = [];
   }
   try {
     if (isValidObjectId(String(input.branchId))) {
@@ -87,6 +91,23 @@ export const enrichNotificationPayload = async (input: {
     deliveryZoneName: base.deliveryZoneName ?? order?.deliveryZoneName,
     deliveryAddress: base.deliveryAddress ?? order?.deliveryAddress,
     branchName: base.branchName ?? branch?.name,
+    items:
+      base.items ??
+      orderItems.map((item: any) => ({
+        name: item.name,
+        nameAm: item.nameAm,
+        nameOm: item.nameOm,
+        quantity: item.quantity,
+        selectedOptions: (Array.isArray(item.selectedOptions)
+          ? item.selectedOptions
+          : []
+        ).map((option: any) => ({
+          optionName: option.optionName,
+          optionNameAm: option.optionNameAm,
+          optionNameOm: option.optionNameOm,
+          priceDelta: option.priceDelta,
+        })),
+      })),
   };
 };
 

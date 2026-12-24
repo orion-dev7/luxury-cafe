@@ -170,6 +170,40 @@ const TELEGRAM_COPY: Record<TemplateLanguage, TelegramCopy> = {
   },
 };
 
+const localizedField = (
+  primary: string | undefined,
+  am: string | undefined,
+  om: string | undefined,
+  language: TemplateLanguage
+): string => {
+  if (language === 'am') return am || primary || '';
+  if (language === 'om') return om || primary || '';
+  return primary || am || om || '';
+};
+
+/** One line per ordered item with localized selected options for Telegram. */
+export const renderTelegramItemLines = (
+  items: unknown,
+  language: TemplateLanguage = 'en'
+): string => {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  const lines: string[] = [];
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, any>;
+    const name = localizedField(item.name, item.nameAm, item.nameOm, language).trim();
+    if (!name) continue;
+    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const options = (Array.isArray(item.selectedOptions) ? item.selectedOptions : [])
+      .map((option: any) =>
+        localizedField(option?.optionName, option?.optionNameAm, option?.optionNameOm, language).trim()
+      )
+      .filter(Boolean);
+    lines.push(`${quantity}× ${name}${options.length ? ` (${options.join(', ')})` : ''}`);
+  }
+  return lines.join('\n');
+};
+
 /** Build the Telegram message body for an order event in en/am/om. */
 export const renderTelegramMessage = (
   eventType: string,
@@ -183,39 +217,55 @@ export const renderTelegramMessage = (
   const branch = payload.branchName ? `\n${payload.branchName}` : '';
   const pickup = payload.orderType === 'DELIVERY' ? '' : '';
 
+  let message: string;
   switch (eventType) {
     case 'ORDER_PAID':
-      return copy.paid(`${orderNumber}${customer}`, total, branch);
+      message = copy.paid(`${orderNumber}${customer}`, total, branch);
+      break;
     case 'PAYMENT_NEEDS_REVIEW':
-      return copy.needsReview(orderNumber, payload.reason || '', branch);
+      message = copy.needsReview(orderNumber, payload.reason || '', branch);
+      break;
     case 'PAYMENT_FAILED':
-      return copy.failed(orderNumber, payload.reason || '', branch);
+      message = copy.failed(orderNumber, payload.reason || '', branch);
+      break;
     case 'ORDER_PREPARING':
-      return copy.preparing(orderNumber, branch);
+      message = copy.preparing(orderNumber, branch);
+      break;
     case 'ORDER_READY':
-      return copy.ready(orderNumber, pickup, branch);
+      message = copy.ready(orderNumber, pickup, branch);
+      break;
     case 'ORDER_OUT_FOR_DELIVERY':
-      return copy.outForDelivery(orderNumber, payload.deliveryZoneName || '', branch);
+      message = copy.outForDelivery(orderNumber, payload.deliveryZoneName || '', branch);
+      break;
     case 'ORDER_DELIVERED':
-      return copy.delivered(orderNumber, branch);
+      message = copy.delivered(orderNumber, branch);
+      break;
     case 'ORDER_CANCELLED':
-      return copy.cancelled(
+      message = copy.cancelled(
         orderNumber,
         payload.refundedAmount ? String(payload.refundedAmount) : '',
         payload.reason || '',
         branch
       );
+      break;
     case 'DAILY_SUMMARY':
-      return copy.dailySummary(
+      message = copy.dailySummary(
         payload.title || 'Daily summary',
         branch,
         payload.message || payload.summary || ''
       );
+      break;
     default:
-      return copy.fallback(
+      message = copy.fallback(
         payload.title || eventType,
         branch,
         payload.message || ''
       );
+      break;
   }
+  if (eventType !== 'DAILY_SUMMARY' && eventType !== 'SYSTEM') {
+    const itemsBlock = renderTelegramItemLines(payload.items, language);
+    if (itemsBlock) message += `\n${itemsBlock}`;
+  }
+  return message;
 };

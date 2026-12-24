@@ -6,7 +6,6 @@ import type {
 } from "@/types";
 import { buildSelectedOptions, computeUnitPrice } from "@/lib/cart";
 import {
-  defaultOptionSelection,
   getActiveOptionGroups,
   isFoodSoldOut,
   validateOptionSelection,
@@ -175,8 +174,17 @@ export type ReorderWarning =
       currentUnitPrice: number;
     };
 
+export interface ReorderReselection {
+  food: Food;
+  quantity: number;
+  notes?: string;
+  reason: "options_changed" | "options_required";
+}
+
 export interface ReorderPlan {
   lines: ReorderLine[];
+  /** Items that must be re-opened so the customer can choose options again. */
+  reselect: ReorderReselection[];
   warnings: ReorderWarning[];
   removedCount: number;
   totalQuantity: number;
@@ -189,8 +197,9 @@ const normalizeName = (value: string | undefined | null) =>
 
 /**
  * Match a past order against the live menu and prefill only what can still be
- * ordered. Unavailable items are skipped, changed options fall back to the
- * closest valid selection (or are skipped), and price changes are surfaced.
+ * ordered. Unavailable items are skipped, selections that are still valid are
+ * restored, and items whose options changed or are now required are returned
+ * in `reselect` so the customer can open the dish and choose again.
  */
 export function planReorder(
   order: Pick<PublicOrder, "items">,
@@ -206,6 +215,7 @@ export function planReorder(
   }
 
   const lines: ReorderLine[] = [];
+  const reselect: ReorderReselection[] = [];
   const warnings: ReorderWarning[] = [];
   let removedCount = 0;
 
@@ -225,43 +235,43 @@ export function planReorder(
       continue;
     }
 
+    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
     const requestedIds = (item.selectedOptions ?? []).map(
       (option) => option.optionId,
     );
+    const uniqueRequested = Array.from(new Set(requestedIds));
     const activeOptions = new Map(
       getActiveOptionGroups(current).flatMap((group) =>
         group.options.map((option) => [option.id, option] as const),
       ),
     );
-    const validIds = Array.from(new Set(requestedIds)).filter((id) => {
+    const validIds = uniqueRequested.filter((id) => {
       const option = activeOptions.get(id);
       return Boolean(option) && option?.isAvailable !== false;
     });
-    let finalIds = validIds;
-    let optionsChanged = validIds.length !== requestedIds.length;
-    let validation = validateOptionSelection(current, finalIds);
+    const validation = validateOptionSelection(current, validIds);
 
     if (!validation.valid) {
-      const defaults = defaultOptionSelection(current);
-      const fallback = validateOptionSelection(current, defaults);
-      if (fallback.valid) {
-        finalIds = defaults;
-        validation = fallback;
-        optionsChanged = true;
-      } else {
-        warnings.push({ kind: "skipped_options", ...identity });
-        removedCount += 1;
-        continue;
-      }
+      reselect.push({
+        food: current,
+        quantity,
+        notes: item.notes,
+        reason:
+          requestedIds.length > 0 || uniqueRequested.length > 0
+            ? "options_changed"
+            : "options_required",
+      });
+      continue;
     }
 
+    const optionsChanged = validIds.length !== requestedIds.length;
     if (optionsChanged) {
       warnings.push({ kind: "options_changed", ...identity });
     }
 
     const currentUnitPrice = computeUnitPrice(
       current.price,
-      buildSelectedOptions(current, finalIds),
+      buildSelectedOptions(current, validIds),
     );
     if (Math.abs(currentUnitPrice - Number(item.unitPrice)) > 0.009) {
       warnings.push({
@@ -274,14 +284,15 @@ export function planReorder(
 
     lines.push({
       food: current,
-      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
-      selectedOptionIds: finalIds,
+      quantity,
+      selectedOptionIds: validIds,
       notes: item.notes,
     });
   }
 
   return {
     lines,
+    reselect,
     warnings,
     removedCount,
     totalQuantity: lines.reduce((sum, line) => sum + line.quantity, 0),

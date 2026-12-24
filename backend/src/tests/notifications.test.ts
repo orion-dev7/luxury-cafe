@@ -12,6 +12,7 @@ import {
   SMS_MAX_LENGTH,
   clampSms,
   renderSmsTemplate,
+  renderTelegramItemLines,
   renderTelegramMessage,
 } from '../services/notify/templates';
 import {
@@ -180,6 +181,57 @@ describe('notification templates', () => {
     expect(text).toContain('Hanna');
     expect(text).toContain('420.00 ETB');
     expect(text).toContain('Luxury Café — Bole');
+  });
+
+  it('appends localized item and option lines to Telegram order messages', () => {
+    const items = [
+      {
+        name: 'Doro Wat',
+        nameAm: 'ዶሮ ወጥ',
+        nameOm: 'Doro Waat',
+        quantity: 2,
+        selectedOptions: [
+          {
+            optionName: 'Spicy',
+            optionNameAm: 'ቅመም',
+            optionNameOm: 'Qaraa',
+          },
+        ],
+      },
+      {
+        name: 'Buna',
+        nameAm: 'ቡና',
+        nameOm: 'Buna',
+        quantity: 1,
+        selectedOptions: [],
+      },
+    ];
+    const payload = {
+      orderNumber: '1003',
+      customerName: 'Hanna',
+      total: 520,
+      branchName: 'Luxury Café — Bole',
+      items,
+    };
+    const en = renderTelegramMessage('ORDER_PAID', payload, 'en');
+    expect(en).toContain('2× Doro Wat (Spicy)');
+    expect(en).toContain('1× Buna');
+
+    const am = renderTelegramMessage('ORDER_PAID', payload, 'am');
+    expect(am).toContain('2× ዶሮ ወጥ (ቅመም)');
+    expect(am).toContain('1× ቡና');
+
+    const om = renderTelegramMessage('ORDER_PAID', payload, 'om');
+    expect(om).toContain('2× Doro Waat (Qaraa)');
+    expect(om).toContain('1× Buna');
+
+    expect(renderTelegramItemLines(items, 'en')).toBe(
+      '2× Doro Wat (Spicy)\n1× Buna'
+    );
+    expect(renderTelegramItemLines([], 'en')).toBe('');
+    expect(renderTelegramMessage('DAILY_SUMMARY', payload, 'en')).not.toContain(
+      '2× Doro Wat'
+    );
   });
 
   it('renders Amharic and Afaan Oromoo Telegram messages', () => {

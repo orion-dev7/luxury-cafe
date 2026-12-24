@@ -188,7 +188,17 @@ devices.
       Afaan Oromoo) to verify dashboard, orders, payments, menu, reports,
       settings, notifications and error/empty states. Dates and numbers follow
       the selected locale.
-- [ ] **Deferred to 9F-2/3** — Backend support for food options/modifiers,
-      allergens, prep time and pairings already exists (9F-1). The corresponding
-      admin editor builder fields and deeper customer presentation are planned
-      for 9F-2/3 and are not yet exposed in the menu editor.
+- [ ] **Menu depth: options, allergens, prep time and pairings** — In Admin →
+      Foods, add option groups (up to 8) with up to 20 options each, trilingual
+      group/option names, required, min/max selections, extra price, default,
+      availability and reordering. Live validation blocks saving invalid
+      groups and shows translation completeness hints. Mark allergens
+      (shown with a cross-contact note on the item sheet), enter prep time
+      (0–240 minutes; leave blank/0 to hide the chip), and pick up to 4
+      same-branch paired dishes under **Goes well with**. Verify a guest can
+      configure the dish on the item sheet, sees live price and localized
+      option names in cart, checkout, tracking and printed receipt, and that
+      Admin → Orders and Telegram order notifications include the selected
+      options. **Order again** restores selections when still valid and shows
+      **Choose options again** for dishes whose options changed or are now
+      required.

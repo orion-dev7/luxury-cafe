@@ -220,7 +220,7 @@ describe("order again planning", () => {
     });
   });
 
-  it("warns about changed prices and falls back to valid default options", () => {
+  it("warns about changed prices and returns invalid selections for re-choice", () => {
     const plan = planReorder(
       order([
         {
@@ -251,12 +251,17 @@ describe("order again planning", () => {
       ]),
       [optionFood(), baseFood({ price: 320 })],
     );
-    expect(plan.lines.map((line) => line.food.id)).toEqual(["f2", "f1"]);
-    expect(plan.lines[0].selectedOptionIds).toEqual(["mild"]);
-    expect(plan.lines[1].selectedOptionIds).toEqual([]);
+    expect(plan.lines.map((line) => line.food.id)).toEqual(["f1"]);
+    expect(plan.lines[0].selectedOptionIds).toEqual([]);
+    expect(plan.reselect).toHaveLength(1);
+    expect(plan.reselect[0]).toMatchObject({
+      quantity: 1,
+      reason: "options_changed",
+      food: { id: "f2" },
+    });
+    expect(plan.removedCount).toBe(0);
     expect(plan.warnings).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: "options_changed", name: "Tibs" }),
         expect.objectContaining({
           kind: "price_changed",
           name: "Doro Wat",
@@ -267,7 +272,7 @@ describe("order again planning", () => {
     );
   });
 
-  it("skips an item when its required options can no longer be satisfied", () => {
+  it("returns an item for re-choice when its options can no longer be satisfied", () => {
     const impossible = optionFood({
       optionGroups: [
         {
@@ -301,6 +306,95 @@ describe("order again planning", () => {
       [impossible],
     );
     expect(plan.lines).toEqual([]);
-    expect(plan.warnings[0]).toMatchObject({ kind: "skipped_options" });
+    expect(plan.reselect).toHaveLength(1);
+    expect(plan.reselect[0]).toMatchObject({
+      reason: "options_changed",
+      food: { id: "f2" },
+    });
+  });
+
+  it("flags an option-free legacy item that now requires options", () => {
+    const plan = planReorder(
+      order([
+        {
+          id: "i1",
+          foodId: "f2",
+          name: "Tibs",
+          unitPrice: 300,
+          quantity: 2,
+          subtotal: 600,
+        },
+      ]),
+      [optionFood()],
+    );
+    expect(plan.lines).toEqual([]);
+    expect(plan.reselect).toHaveLength(1);
+    expect(plan.reselect[0]).toMatchObject({
+      quantity: 2,
+      reason: "options_required",
+    });
+  });
+
+  it("keeps the remaining valid options and warns when only some became unavailable", () => {
+    const multi = baseFood({
+      id: "f3",
+      name: "Pasta",
+      optionGroups: [
+        {
+          id: "sauce",
+          name: "Sauce",
+          minSelections: 1,
+          maxSelections: 2,
+          options: [
+            { id: "tomato", name: "Tomato", priceDelta: 0 },
+            { id: "cream", name: "Cream", priceDelta: 20 },
+            { id: "pesto", name: "Pesto", priceDelta: 30, isAvailable: false },
+          ],
+        },
+      ],
+    });
+    const plan = planReorder(
+      order([
+        {
+          id: "i1",
+          foodId: "f3",
+          name: "Pasta",
+          unitPrice: 350,
+          quantity: 1,
+          subtotal: 350,
+          selectedOptions: [
+            {
+              groupId: "sauce",
+              groupName: "Sauce",
+              optionId: "tomato",
+              optionName: "Tomato",
+              priceDelta: 0,
+            },
+            {
+              groupId: "sauce",
+              groupName: "Sauce",
+              optionId: "pesto",
+              optionName: "Pesto",
+              priceDelta: 30,
+            },
+          ],
+        },
+      ]),
+      [multi],
+    );
+    expect(plan.lines).toHaveLength(1);
+    expect(plan.lines[0].selectedOptionIds).toEqual(["tomato"]);
+    expect(plan.reselect).toEqual([]);
+    expect(plan.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "options_changed", name: "Pasta" }),
+        expect.objectContaining({
+          kind: "price_changed",
+          name: "Pasta",
+          previousUnitPrice: 350,
+          currentUnitPrice: 300,
+        }),
+      ]),
+    );
   });
 });

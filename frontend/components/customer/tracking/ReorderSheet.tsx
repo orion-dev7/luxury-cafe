@@ -14,7 +14,7 @@ import {
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { publicApi } from "@/lib/api/public";
-import type { PublicOrder } from "@/types";
+import type { Food, PublicOrder } from "@/types";
 import { formatCurrency } from "@/lib/format";
 import { buildSelectedOptions, computeUnitPrice } from "@/lib/cart";
 import { planReorder, type ReorderWarning } from "@/lib/tracking";
@@ -81,9 +81,9 @@ function WarningsList({ warnings }: { warnings: ReorderWarning[] }) {
                   )}
                 {warning.kind === "options_changed" &&
                   t(
-                    "some options changed, so the closest available options were chosen.",
-                    "አንዳንድ አማራጮች ተለውጠዋል፣ ስለዚህ በቅርብ ያሉት አማራጮች ተመርጠዋል።",
-                    "filannoonni tokko tokko jijjiiraman, kanaaf filannoonni dhihoo jiran filataman.",
+                    "some options are no longer available, so the remaining valid options were kept.",
+                    "አንዳንድ አማራጮች ከእንግዲህ አይገኙም፣ ስለዚህ ቀሪዎቹ ትክክለኛ አማራጮች ተጠብቀዋል።",
+                    "filannoonni tokko tokko hin argaman, kanaaf filannoonni sirrii hafan eegaman.",
                   )}
                 {warning.kind === "price_changed" && (
                   <>
@@ -133,6 +133,14 @@ export default function ReorderSheet({
   const handleBrowse = () => {
     onClose();
     router.push(menuHref);
+  };
+
+  const handleRechoose = (food: Food) => {
+    setBranchId(order.branch.id);
+    onClose();
+    router.push(
+      `/food/${food.id}?branchId=${encodeURIComponent(order.branch.id)}`,
+    );
   };
 
   const handleConfirm = () => {
@@ -271,7 +279,75 @@ export default function ReorderSheet({
 
             <WarningsList warnings={plan.warnings} />
 
-            {plan.lines.length === 0 ? (
+            {plan.reselect.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-warning/30 bg-warning-container/50 p-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-on-warning-container">
+                  <AlertTriangle
+                    className="h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
+                  {t(
+                    "Choose options again",
+                    "አማራጮችን በድጋሚ ይምረጡ",
+                    "Filannoo irra deebi'ii filadhu",
+                  )}
+                </p>
+                <p className="text-[11px] leading-relaxed text-on-surface-muted">
+                  {t(
+                    "These items need new choices before they can be added to your cart.",
+                    "እነዚህ እቃዎች ወደ ቅርጫትዎ ከመጨመራቸው በፊት አዲስ ምርጫ ያስፈልጋቸዋል።",
+                    "Meeshaaleen kunniin gara gaarii keetti dabalatanii dura filannoo haaraa barbaadu.",
+                  )}
+                </p>
+                <ul className="space-y-2">
+                  {plan.reselect.map((entry, index) => (
+                    <li
+                      key={`${entry.food.id}-${index}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-on-surface">
+                          <span className="mr-1.5 tabular-nums text-on-surface-muted">
+                            {entry.quantity}×
+                          </span>
+                          {t(
+                            entry.food.name,
+                            entry.food.nameAm ?? entry.food.name,
+                            entry.food.nameOm ?? entry.food.name,
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-on-surface-muted">
+                          {entry.reason === "options_required"
+                            ? t(
+                                "This dish now requires options.",
+                                "ይህ ምግብ አሁን አማራጮችን ይፈልጋል።",
+                                "Nyaanni kun amma filannoo barbaada.",
+                              )
+                            : t(
+                                "Some of the options you chose are no longer available.",
+                                "የመረጧቸው አንዳንድ አማራጮች ከእንግዲህ አይገኙም።",
+                                "Filannoonni tokko tokko filattan hin argaman.",
+                              )}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRechoose(entry.food)}
+                      >
+                        {t(
+                          "Choose options",
+                          "አማራጮችን ይምረጡ",
+                          "Filannoo filadhu",
+                        )}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {plan.lines.length === 0 && plan.reselect.length === 0 ? (
               <EmptyState
                 compact
                 icon={<Utensils className="h-6 w-6" aria-hidden="true" />}
