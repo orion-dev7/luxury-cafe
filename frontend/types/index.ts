@@ -85,7 +85,9 @@ export interface RestaurantSettings {
   websiteUrl?: string;
   facebookUrl?: string;
   instagramUrl?: string;
+  youtubeUrl?: string;
   tiktokUrl?: string;
+  xUrl?: string;
   isOpen?: boolean;
   isAcceptingOrders?: boolean;
   taxRate?: number;

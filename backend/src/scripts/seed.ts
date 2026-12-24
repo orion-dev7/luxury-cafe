@@ -100,7 +100,9 @@ const seedHours = (openTime: string, closeTime: string) =>
 const seedSocialLinks = () => [
   { platform: 'facebook', url: 'https://facebook.com/luxurycafe', isActive: true },
   { platform: 'instagram', url: 'https://instagram.com/luxurycafe', isActive: true },
+  { platform: 'youtube', url: 'https://youtube.com/@luxurycafe', isActive: true },
   { platform: 'tiktok', url: 'https://tiktok.com/@luxurycafe', isActive: true },
+  { platform: 'x', url: 'https://x.com/luxurycafe', isActive: true },
 ];
 
 const BRANCH_SEEDS = [

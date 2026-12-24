@@ -211,6 +211,26 @@ function TikTokGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
   );
 }
 
+function YouTubeGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8C22 15.2 22 12 22 12s0-3.2-.4-4.8ZM10 15.2V8.8L15.5 12 10 15.2Z"
+      />
+    </svg>
+  );
+}
+
+function XGlyph({ className = "h-[18px] w-[18px]" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z" />
+    </svg>
+  );
+}
+
 interface NavItem {
   id: string;
   label: LocalizedLabel;
@@ -386,39 +406,45 @@ export default function MenuDrawer({
     },
   ];
 
-  const facebookHref =
-    activeSocialUrl(["facebook"]) ||
-    (isHttpUrl(settings.facebookUrl) ? settings.facebookUrl.trim() : "") ||
-    "https://www.facebook.com";
-  const instagramHref =
-    activeSocialUrl(["instagram"]) ||
-    (isHttpUrl(settings.instagramUrl) ? settings.instagramUrl.trim() : "") ||
-    "https://www.instagram.com";
-  const tiktokHref =
-    activeSocialUrl(["tiktok"]) ||
-    (isHttpUrl(settings.tiktokUrl) ? settings.tiktokUrl.trim() : "") ||
-    "https://www.tiktok.com";
+  const configuredUrl = (value: string | undefined) =>
+    isHttpUrl(value) ? value.trim() : "";
 
-  const socials: SocialItem[] = [
+  const allSocials: SocialItem[] = [
     {
       id: "facebook",
       label: ["Facebook", "Facebook", "Facebook"],
-      href: facebookHref,
+      href:
+        activeSocialUrl(["facebook"]) || configuredUrl(settings.facebookUrl),
       icon: FacebookGlyph,
     },
     {
       id: "instagram",
       label: ["Instagram", "Instagram", "Instagram"],
-      href: instagramHref,
+      href:
+        activeSocialUrl(["instagram"]) || configuredUrl(settings.instagramUrl),
       icon: InstagramGlyph,
+    },
+    {
+      id: "youtube",
+      label: ["YouTube", "YouTube", "YouTube"],
+      href: activeSocialUrl(["youtube"]) || configuredUrl(settings.youtubeUrl),
+      icon: YouTubeGlyph,
     },
     {
       id: "tiktok",
       label: ["TikTok", "TikTok", "TikTok"],
-      href: tiktokHref,
+      href: activeSocialUrl(["tiktok"]) || configuredUrl(settings.tiktokUrl),
       icon: TikTokGlyph,
     },
+    {
+      id: "x",
+      label: ["X", "X", "X"],
+      href:
+        activeSocialUrl(["x", "twitter"]) || configuredUrl(settings.xUrl),
+      icon: XGlyph,
+    },
   ];
+  const socials = allSocials.filter((item) => isHttpUrl(item.href));
 
   /* ─── Focus trap, Escape and focus restore ─────────────────────────── */
   useEffect(() => {
@@ -685,32 +711,13 @@ export default function MenuDrawer({
                 })}
               </nav>
 
-              <div className="my-4 flex items-center gap-2" aria-hidden="true">
-                <span className="h-px flex-1 bg-outline-variant/60" />
-                <span className="h-1 w-1 rotate-45 bg-primary/40" />
-                <span className="h-px flex-1 bg-outline-variant/60" />
-              </div>
-
               {/* Social links */}
-              <div
-                role="group"
-                aria-label={t("Social media", "ማህበራዊ ሚዲያ", "Miidiyaa Hawaasaa")}
-                className="rounded-2xl border border-outline-variant/60 bg-gradient-to-br from-surface-container-low to-surface-container-lowest p-2 shadow-xs"
-              >
-                <div className="flex items-center gap-2 px-1 pb-2 pt-0.5">
-                  <span
-                    className="h-1.5 w-1.5 rotate-45 bg-primary/60"
-                    aria-hidden="true"
-                  />
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-on-surface-faint">
-                    {t("Follow us", "ይከተሉን", "Nu Hordofaa")}
-                  </p>
-                  <span
-                    className="h-px flex-1 bg-outline-variant/60"
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-2">
+              {socials.length > 0 && (
+                <div
+                  role="group"
+                  aria-label={t("Social media", "ማህበራዊ ሚዲያ", "Miidiyaa Hawaasaa")}
+                  className="-mx-2 mt-5 flex items-center justify-center gap-1 min-[360px]:gap-2 sm:gap-3"
+                >
                   {socials.map((social) => {
                     const Icon = social.icon;
                     return (
@@ -721,23 +728,14 @@ export default function MenuDrawer({
                         rel="noopener noreferrer"
                         onClick={onClose}
                         aria-label={t(...social.label)}
-                        title={t(...social.label)}
-                        className="group flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-1 py-2 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-container/40 hover:shadow-md active:scale-95"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A0A0A] text-white transition-all duration-200 hover:scale-105 hover:opacity-80 active:scale-95"
                       >
-                        <span
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container/60 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-on-primary"
-                          aria-hidden="true"
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="max-w-full truncate text-[9.5px] font-bold uppercase tracking-[0.05em] text-on-surface-muted transition-colors group-hover:text-on-surface">
-                          {t(...social.label)}
-                        </span>
+                        <Icon className="h-5 w-5" />
                       </a>
                     );
                   })}
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Pinned footer */}
