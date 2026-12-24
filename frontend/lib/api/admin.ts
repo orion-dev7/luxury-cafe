@@ -3,12 +3,14 @@ import type {
   AdminOrder,
   AdminOrderItem,
   AdminUser,
+  Allergen,
   AuthResponse,
   Branch,
   Category,
   DashboardData,
   DeliveryZone,
   Food,
+  FoodOptionGroup,
   DeliveryStatus,
   NotificationChannel,
   NotificationChannelStatus,
@@ -147,6 +149,10 @@ export interface FoodInput {
   isSpicy?: boolean;
   containsNuts?: boolean;
   isGlutenFree?: boolean;
+  optionGroups?: FoodOptionGroup[];
+  allergens?: Allergen[];
+  prepMinutes?: number;
+  relatedFoodIds?: string[];
 }
 
 /* ─── Settings ──────────────────────────────────────────────────────── */
@@ -292,6 +298,7 @@ export interface PushSubscriptionInput {
 export interface ReportQueryParams {
   from?: string;
   to?: string;
+  compare?: boolean;
 }
 
 export type ReportExportType = "orders" | "items" | "days" | "payments";
@@ -411,6 +418,9 @@ export const adminApi = {
 
   deleteFood: (id: string) =>
     fetcher<null>(`/api/admin/foods/${id}`, { method: "DELETE" }),
+
+  duplicateFood: (id: string) =>
+    fetcher<Food>(`/api/admin/foods/${id}/duplicate`, { method: "POST" }),
 
   toggleFoodAvailability: (
     id: string,
@@ -619,7 +629,11 @@ export const adminApi = {
   /* Reports */
   getReports: (params?: ReportQueryParams) =>
     fetcher<ReportsData>(
-      `/api/admin/reports${toQuery({ from: params?.from, to: params?.to })}`,
+      `/api/admin/reports${toQuery({
+        from: params?.from,
+        to: params?.to,
+        compare: params?.compare ? true : undefined,
+      })}`,
     ),
 
   getTodayReport: () => fetcher<ReportsData>("/api/admin/reports/today"),
@@ -643,6 +657,7 @@ export const adminApi = {
       `${resolveApiBaseUrl()}/api/admin/reports/export/${type}${toQuery({
         from: params?.from,
         to: params?.to,
+        compare: params?.compare ? true : undefined,
       })}`,
       { headers },
     );

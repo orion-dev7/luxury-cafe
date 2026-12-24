@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -126,6 +126,7 @@ export default function OrderTrackingPage({
   const [showVerification, setShowVerification] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [reorderOpen, setReorderOpen] = useState(false);
+  const autoPrintState = useRef<"idle" | "scheduled" | "done">("idle");
 
   const orderQuery = useQuery({
     queryKey: ["publicOrder", token],
@@ -159,6 +160,26 @@ export default function OrderTrackingPage({
   const lastUpdated = orderQuery.dataUpdatedAt
     ? new Date(orderQuery.dataUpdatedAt)
     : null;
+
+  // Auto-print from the admin device preference: opens this page with
+  // `?print=1`, waits for the receipt data, then opens the browser print dialog.
+  useEffect(() => {
+    if (!order || autoPrintState.current !== "idle") return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("print") !== "1") return;
+    autoPrintState.current = "scheduled";
+    const timer = window.setTimeout(() => {
+      autoPrintState.current = "done";
+      window.print();
+    }, 600);
+    return () => {
+      window.clearTimeout(timer);
+      if (autoPrintState.current === "scheduled") {
+        autoPrintState.current = "idle";
+      }
+    };
+  }, [order]);
 
   const handleManualRefresh = async () => {
     const result = await orderQuery.refetch();

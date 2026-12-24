@@ -270,8 +270,8 @@ export default function AdminBranchesPage() {
                         !branch.isActive
                           ? "border-outline-variant/50 bg-surface-container text-on-surface-muted"
                           : branch.isOpen
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-amber-200 bg-amber-50 text-amber-700"
+                            ? "border-success/25 bg-success-container text-on-success-container"
+                            : "border-warning/25 bg-warning-container text-on-warning-container"
                       }`}
                     >
                       {!branch.isActive
@@ -281,7 +281,7 @@ export default function AdminBranchesPage() {
                           : t("Closed", "ተዘግቷል", "Cufameera")}
                     </span>
                     {branch.isActive && !branch.isAcceptingOrders && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-warning/25 bg-warning-container text-on-warning-container">
                         {t("Not accepting", "አይቀበልም", "Hin fudhatu")}
                       </span>
                     )}
@@ -353,7 +353,7 @@ export default function AdminBranchesPage() {
                         size="sm"
                         onClick={() => setDeactivateTarget(branch)}
                         icon={<Trash2 className="w-3.5 h-3.5" />}
-                        className="text-rose-600"
+                        className="text-danger"
                       >
                         {t("Deactivate", "አቦርዝ", "Dhaabi")}
                       </Button>
@@ -665,7 +665,7 @@ export default function AdminBranchesPage() {
           </label>
 
           {copyReplace && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            <p className="rounded-xl border border-warning/30 bg-warning-container px-3 py-2 text-[11px] text-on-warning-container">
               {t("Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Tables and settings are not changed.", "በዒላማው ቅርንጫፍ ያሉ ምድቦችና እቃዎች ተሰርዘው በምንጩ ቅርንጫፍ ምናሌ ይተካሉ። ጠረጴዛዎችና ቅንብሮች አይለወጡም።", "Ramaddiiwwan fi meeshaaleen damee galtee keessa jiran haqamanii menyuu damee maddaan bakka bu'u. Miniiwwan fi qindaa'ini hin jijjiiramu.")}
             </p>
           )}

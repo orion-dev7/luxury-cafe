@@ -73,6 +73,7 @@ export const serializePublicOrder = (
     slug: branch?.slug,
     phone: branch?.phone,
     address: branch?.address,
+    logoUrl: branch?.settings?.logoUrl || null,
     taxRate: branch?.taxRate ?? 15,
     printProfile: branch?.settings?.printProfile || null,
     paymentAccounts: (branch?.paymentAccounts || []).map((account: any) => ({

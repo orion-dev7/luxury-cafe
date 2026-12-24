@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import ErrorState from "@/components/shared/ErrorState";
 
 export default function TablesError({
@@ -9,10 +10,19 @@ export default function TablesError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <ErrorState
-      title="Failed to load tables"
-      description="An unexpected error occurred while fetching tables."
+      title={t(
+        "Failed to load tables",
+        "ጠረጴዛዎችን መጫን አልተቻለም",
+        "Miniiwwan fe'uu hin dandeenye",
+      )}
+      description={t(
+        "An unexpected error occurred while fetching tables.",
+        "ጠረጴዛዎችን ሲያመጣ ያልተጠበቀ ስህተት ተከስቷል።",
+        "Miniiwwan fudhachaa jiru dogoggorri hin eegamne uumameera.",
+      )}
       error={error}
       onRetry={reset}
     />

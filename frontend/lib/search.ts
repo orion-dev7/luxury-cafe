@@ -1,12 +1,31 @@
 import type { Category, Food } from "@/types";
 
+/**
+ * Fold Ethiopic syllables to their base consonant (first vowel order) so a
+ * root such as "ምግብ" also matches inflected forms such as "ምግቦች".
+ */
+function foldEthiopic(value: string): string {
+  let out = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0x1200 && code <= 0x1357) {
+      out += String.fromCodePoint(code - (code % 8));
+    } else {
+      out += char;
+    }
+  }
+  return out;
+}
+
 /** Case/diacritic-insensitive search normalization. */
 export function normalizeSearch(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+  return foldEthiopic(
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase(),
+  )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -58,10 +77,12 @@ function normalizedWithMap(source: string): { text: string; map: number[] } {
   let text = "";
   const map: number[] = [];
   for (let i = 0; i < source.length; i++) {
-    const normalized = source[i]
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+    const normalized = foldEthiopic(
+      source[i]
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase(),
+    );
     for (const ch of normalized) {
       text += ch;
       map.push(i);

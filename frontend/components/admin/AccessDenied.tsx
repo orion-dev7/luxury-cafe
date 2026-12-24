@@ -30,8 +30,8 @@ export default function AccessDenied({
   return (
     <div className="min-h-[70vh] flex items-center justify-center">
       <div className="max-w-sm w-full bg-surface-container-lowest border border-outline-variant/40 rounded-2xl p-8 text-center shadow-sm">
-        <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-          <ShieldAlert className="w-6 h-6" />
+        <div className="w-12 h-12 rounded-2xl bg-danger-container text-on-danger-container flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" aria-hidden="true" />
         </div>
 
         <h1 className="text-base font-bold text-on-surface mt-5">
@@ -54,9 +54,9 @@ export default function AccessDenied({
 
         <Link
           href={homeRoute}
-          className="mt-6 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary transition-colors"
+          className="mt-6 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-colors"
         >
-          <LayoutDashboard className="w-3.5 h-3.5" />
+          <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{t("Go to Dashboard", "ወደ ዳሽቦርድ ሂድ", "Gara Daashboordiitti Deemi")}</span>
         </Link>
 

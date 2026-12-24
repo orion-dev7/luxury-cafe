@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Banknote,
   Clock,
   Download,
   FileText,
+  Minus,
   Package,
   Percent,
   Receipt,
   ShoppingBag,
+  TrendingDown,
+  TrendingUp,
   Truck,
 } from "lucide-react";
 
@@ -18,10 +21,21 @@ import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type ReportExportType } from "@/lib/api/admin";
 import { formatCurrency, formatNumber } from "@/lib/format";
-import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import {
+  FIXED_REPORT_PRESETS,
+  reportPresetRange,
+  reportSummaryDeltas,
+  resolveReportRange,
+  type FixedReportPreset,
+  type ReportMetricDelta,
+  type ReportPreset,
+  type ReportSummaryDeltas,
+} from "@/lib/adminReports";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
+import SegmentedControl from "@/components/shared/SegmentedControl";
+import { Skeleton, SkeletonKpiRow, SkeletonTable } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 import {
   ORDER_TYPE_LABELS,
@@ -29,18 +43,21 @@ import {
   labelOf,
 } from "@/lib/labels";
 
-function toIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+type SummaryMetricKey = keyof ReportSummaryDeltas;
 
-function defaultRange(): { from: string; to: string } {
-  const today = new Date();
-  const weekAgo = new Date(today);
-  weekAgo.setDate(today.getDate() - 6);
-  return { from: toIsoDate(weekAgo), to: toIsoDate(today) };
+const PRESET_LABELS: Record<ReportPreset, [string, string, string]> = {
+  today: ["Today", "ዛሬ", "Har'a"],
+  yesterday: ["Yesterday", "ትናንት", "Kaleessa"],
+  last7: ["Last 7 days", "ያለፉት 7 ቀናት", "Guyyoota 7 darban"],
+  thisMonth: ["This month", "በዚህ ወር", "Ji'a kana"],
+  custom: ["Custom", "ብጁ", "Madda"],
+};
+
+function formatDeltaPercent(percent: number | null): string {
+  if (percent === null) return "";
+  const rounded = Math.round(percent * 10) / 10;
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${formatNumber(rounded, 1)}%`;
 }
 
 export default function AdminReportsPage() {
@@ -48,21 +65,59 @@ export default function AdminReportsPage() {
   const { t } = useLanguage();
   const { toast } = useToast();
 
-  const initial = useMemo(() => defaultRange(), []);
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
+  const initialRange = useMemo(() => reportPresetRange("last7"), []);
+  const [preset, setPreset] = useState<ReportPreset>("last7");
+  const [customFrom, setCustomFrom] = useState(initialRange.from);
+  const [customTo, setCustomTo] = useState(initialRange.to);
+  const [compare, setCompare] = useState(true);
   const [exporting, setExporting] = useState<ReportExportType | null>(null);
 
-  const rangeInvalid = Boolean(from && to && from > to);
+  const resolved = resolveReportRange({
+    preset,
+    from: customFrom,
+    to: customTo,
+  });
+  const rangeInvalid = !resolved.valid;
+  const from = resolved.from;
+  const to = resolved.to;
+
+  const presetOptions: Array<{ value: ReportPreset; label: string }> = [
+    ...FIXED_REPORT_PRESETS.map((value) => ({
+      value: value as ReportPreset,
+      label: t(...PRESET_LABELS[value]),
+    })),
+    { value: "custom", label: t(...PRESET_LABELS.custom) },
+  ];
+
+  const handlePresetChange = (next: ReportPreset) => {
+    if (next === "custom") {
+      const fixed = preset as FixedReportPreset;
+      const base =
+        preset === "custom" ? { from: customFrom, to: customTo } : reportPresetRange(fixed);
+      if (!customFrom || !customTo) {
+        setCustomFrom(base.from);
+        setCustomTo(base.to);
+      }
+    }
+    setPreset(next);
+  };
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["adminReports", selectedBranch?.id ?? "all", from, to],
+    queryKey: [
+      "adminReports",
+      selectedBranch?.id ?? "all",
+      from,
+      to,
+      compare,
+    ],
     queryFn: () =>
       adminApi.getReports({
         from: from || undefined,
         to: to || undefined,
+        compare,
       }),
     enabled: !rangeInvalid,
+    placeholderData: keepPreviousData,
   });
 
   const handleExport = async (type: ReportExportType) => {
@@ -81,10 +136,17 @@ export default function AdminReportsPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      toast({ title: t("Report exported", "ሪፖርት ተልኳል", "Gabaasni ergameera"), type: "success" });
+      toast({
+        title: t("Report exported", "ሪፖርት ተልኳል", "Gabaasni ergameera"),
+        type: "success",
+      });
     } catch (err) {
       toast({
-        title: t("Could not export report", "ሪፖርቱን መላክ አልተቻለም", "Gabaasa erguu hin dandeenye"),
+        title: t(
+          "Could not export report",
+          "ሪፖርቱን መላክ አልተቻለም",
+          "Gabaasa erguu hin dandeenye",
+        ),
         description: err instanceof Error ? err.message : undefined,
         type: "error",
       });
@@ -94,45 +156,106 @@ export default function AdminReportsPage() {
   };
 
   const summary = data?.summary;
+  const previousSummary = data?.compare?.summary;
+  const deltas =
+    summary && previousSummary
+      ? reportSummaryDeltas(summary, previousSummary)
+      : null;
+
   const maxDayRevenue = Math.max(
     1,
     ...(data?.byDay ?? []).map((day) => day.revenue),
   );
 
-  const summaryCards = summary
+  const summaryCards: Array<{
+    key: SummaryMetricKey;
+    label: string;
+    value: string;
+    icon: ReactNode;
+    hint: string;
+  }> = summary
     ? [
         {
+          key: "revenue",
           label: t("Revenue", "ገቢ", "Galii"),
           value: formatCurrency(summary.revenue),
-          icon: <Banknote className="w-5 h-5" />,
-          hint: t("Paid orders in range", "በክልሉ የተከፈሉ ትዕዛዞች", "Ajajawwan kaffalaman gosa kana keessatti"),
+          icon: <Banknote className="w-5 h-5" aria-hidden="true" />,
+          hint: t(
+            "Paid orders in range",
+            "በክልሉ የተከፈሉ ትዕዛዞች",
+            "Ajajawwan kaffalaman gosa kana keessatti",
+          ),
         },
         {
+          key: "orderCount",
           label: t("Orders", "ትዕዛዞች", "Ajajawwan"),
           value: formatNumber(summary.orderCount, 0),
-          icon: <ShoppingBag className="w-5 h-5" />,
-          hint: t("Paid orders in range", "በክልሉ የተከፈሉ ትዕዛዞች", "Ajajawwan kaffalaman gosa kana keessatti"),
+          icon: <ShoppingBag className="w-5 h-5" aria-hidden="true" />,
+          hint: t(
+            "Paid orders in range",
+            "በክልሉ የተከፈሉ ትዕዛዞች",
+            "Ajajawwan kaffalaman gosa kana keessatti",
+          ),
         },
         {
+          key: "avgOrder",
           label: t("Average Order", "አማካይ ትዕዛዝ", "Ajaja Giddugaleessaa"),
           value: formatCurrency(summary.avgOrder),
-          icon: <Receipt className="w-5 h-5" />,
+          icon: <Receipt className="w-5 h-5" aria-hidden="true" />,
           hint: t("Revenue ÷ orders", "ገቢ ÷ ትዕዛዞች", "Galii ÷ ajajawwan"),
         },
         {
+          key: "vat",
           label: t("VAT (included)", "ቫት (ተካቷል)", "VAT (dabalameera)"),
           value: formatCurrency(summary.vat),
-          icon: <Percent className="w-5 h-5" />,
-          hint: t("Included in revenue", "በገቢው ውስጥ ተካቷል", "Galii keessatti dabalameera"),
+          icon: <Percent className="w-5 h-5" aria-hidden="true" />,
+          hint: t(
+            "Included in revenue",
+            "በገቢው ውስጥ ተካቷል",
+            "Galii keessatti dabalameera",
+          ),
         },
         {
+          key: "deliveryFees",
           label: t("Delivery Fees", "የማድረሻ ክፍያዎች", "Kaffaltiiwwan Geessuu"),
           value: formatCurrency(summary.deliveryFees),
-          icon: <Truck className="w-5 h-5" />,
-          hint: t("Collected delivery fees", "የተሰበሰቡ የማድረሻ ክፍያዎች", "Kaffaltiiwwan geessuu sassaabaman"),
+          icon: <Truck className="w-5 h-5" aria-hidden="true" />,
+          hint: t(
+            "Collected delivery fees",
+            "የተሰበሰቡ የማድረሻ ክፍያዎች",
+            "Kaffaltiiwwan geessuu sassaabaman",
+          ),
         },
       ]
     : [];
+
+  const renderDelta = (delta: ReportMetricDelta | undefined) => {
+    if (!delta || !previousSummary) return null;
+    const percent = delta.percent;
+    const positive = percent !== null && percent > 0;
+    const negative = percent !== null && percent < 0;
+    const tone = positive
+      ? "bg-success-container text-on-success-container"
+      : negative
+        ? "bg-danger-container text-on-danger-container"
+        : "bg-surface-container-high text-on-surface-muted";
+    const Icon = positive ? TrendingUp : negative ? TrendingDown : Minus;
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold tabular-nums ${tone}`}
+        >
+          <Icon className="h-3 w-3" aria-hidden="true" />
+          {percent === null
+            ? t("New", "አዲስ", "Haaraa")
+            : formatDeltaPercent(percent)}
+        </span>
+        <span className="text-on-surface-faint font-medium">
+          {t("vs", "ከ", "wakka")} {formatCurrency(delta.previous)}
+        </span>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -141,47 +264,100 @@ export default function AdminReportsPage() {
           {t("Reports", "ሪፖርቶች", "Gabaasawwan")}
         </h1>
         <p className="text-xs text-on-surface-muted font-medium mt-1">
-          {t("Paid-order revenue, VAT and item performance for a date range.", "ለተወሰነ የቀን ክልል የተከፈለ ገቢ፣ ቫት እና የእቃ አፈጻጸም።", "Gosa guyyaa kanaaf galii ajaja kaffalamee, VAT fi raawwii meeshaalee.")}
+          {t(
+            "Paid-order revenue, VAT and item performance for a date range.",
+            "ለተወሰነ የቀን ክልል የተከፈለ ገቢ፣ ቫት እና የእቃ አፈጻጸም።",
+            "Gosa guyyaa kanaaf galii ajaja kaffalamee, VAT fi raawwii meeshaalee.",
+          )}
         </p>
       </div>
 
       {/* Date range + exports */}
       <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label
-              htmlFor="report-from"
-              className="block text-[11px] font-semibold text-on-surface-muted mb-1"
-            >
-              {t("From", "ከ", "Irraa")}
-            </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            options={presetOptions}
+            value={preset}
+            onChange={handlePresetChange}
+            ariaLabel={t("Report date range", "የሪፖርት ቀን ክልል", "Gosa guyyaa gabaasaa")}
+            size="sm"
+          />
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer">
             <input
-              id="report-from"
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
-              className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              type="checkbox"
+              checked={compare}
+              onChange={(e) => setCompare(e.target.checked)}
+              className="rounded border-outline-variant accent-primary"
             />
+            {t(
+              "Compare to previous period",
+              "ከቀዳሚው ወቅት ጋር አወዳድር",
+              "Yeroo darbe waliin madaali",
+            )}
+          </label>
+        </div>
+
+        {preset === "custom" && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label
+                htmlFor="report-from"
+                className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+              >
+                {t("From", "ከ", "Irraa")}
+              </label>
+              <input
+                id="report-from"
+                type="date"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="report-to"
+                className="block text-[11px] font-semibold text-on-surface-muted mb-1"
+              >
+                {t("To", "እስከ", "Hanga")}
+              </label>
+              <input
+                id="report-to"
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label
-              htmlFor="report-to"
-              className="block text-[11px] font-semibold text-on-surface-muted mb-1"
-            >
-              {t("To", "እስከ", "Hanga")}
-            </label>
-            <input
-              id="report-to"
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => setTo(e.target.value)}
-              className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-faint font-medium">
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            {!rangeInvalid && (
+              <span className="tabular-nums font-semibold text-on-surface-muted">
+                {from} – {to}
+              </span>
+            )}
+            {isFetching && !isLoading ? (
+              <span>
+                {t("Refreshing…", "በማደስ ላይ…", "Haaromsaa jira…")}
+              </span>
+            ) : (
+              <span>
+                {t(
+                  "Totals include paid orders only (Addis Ababa days).",
+                  "ድምሩ የተከፈሉ ትዕዛዞችን ብቻ ያካትታል (የአዲስ አበባ ቀናት)።",
+                  "Waliigalli ajajawwan kaffalaman qofa dabalata (guyyoota Finfinnee).",
+                )}
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -226,29 +402,45 @@ export default function AdminReportsPage() {
         </div>
 
         {rangeInvalid && (
-          <p className="text-[11px] font-semibold text-rose-600">
-            {t("The start date must be on or before the end date.", "የመጀመሪያው ቀን በመጨረሻው ቀን ላይ ወይም ከዚያ በፊት መሆን አለበት።", "Guyyaan jalqabaa guyyaa xumuraa irratti ykn dura ta'uu qaba.")}
+          <p className="text-[11px] font-semibold text-danger">
+            {t(
+              "Choose a valid start and end date, with the start on or before the end.",
+              "ትክክለኛ የመጀመሪያ እና የመጨረሻ ቀን ይምረጡ፤ መጀመሪያው ቀን ከመጨረሻው በፊት ወይም በእሱ ላይ መሆን አለበት።",
+              "Guyyaa jalqabaa fi xumuraa sirrii filadhu; jalqabaan xumuraa dura ykn isa irra ta'uu qaba.",
+            )}
           </p>
         )}
-
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-faint font-medium">
-          <Clock className="w-3.5 h-3.5" />
-          {isFetching && !isLoading
-            ? t("Refreshing…", "በማደስ ላይ…", "Haaromsaa jira…")
-            : t("Totals include paid orders only.", "ድምሩ የተከፈሉ ትዕዛዞችን ብቻ ያካትታል።", "Waliigalli ajajawwan kaffalaman qofa dabalata.")}
-        </div>
       </div>
 
       {isLoading && !rangeInvalid && (
-        <div className="flex items-center justify-center py-24">
-          <LoadingSpinner size="lg" label={t("Loading reports…", "ሪፖርቶችን በመጫን ላይ…", "Gabaasawwan fe'aa jira…")} />
+        <div className="space-y-6" aria-busy="true">
+          <SkeletonKpiRow count={5} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5 space-y-3">
+              <Skeleton radius="sm" height={14} width="30%" />
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} radius="sm" height={22} />
+              ))}
+            </div>
+            <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5">
+              <SkeletonTable rows={5} columns={3} />
+            </div>
+          </div>
         </div>
       )}
 
       {isError && !isLoading && !rangeInvalid && (
         <ErrorState
-          title={t("Failed to load reports", "ሪፖርቶችን መጫን አልተሳካም", "Gabaasawwan fe'uu hin milkoofne")}
-          description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
+          title={t(
+            "Failed to load reports",
+            "ሪፖርቶችን መጫን አልተሳካም",
+            "Gabaasawwan fe'uu hin milkoofne",
+          )}
+          description={t(
+            "Please try again in a moment.",
+            "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
+            "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.",
+          )}
           onRetry={() => refetch()}
         />
       )}
@@ -258,7 +450,7 @@ export default function AdminReportsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
             {summaryCards.map((card) => (
               <div
-                key={card.label}
+                key={card.key}
                 className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5 shadow-xs"
               >
                 <div className="flex items-center justify-between">
@@ -275,9 +467,23 @@ export default function AdminReportsPage() {
                 <p className="text-[11px] text-on-surface-faint font-medium mt-1">
                   {card.hint}
                 </p>
+                {compare && deltas ? renderDelta(deltas[card.key]) : null}
               </div>
             ))}
           </div>
+
+          {compare && previousSummary && (
+            <p className="text-[11px] text-on-surface-faint font-medium">
+              {t(
+                "Compared with",
+                "የተነጻጸረው ከ",
+                "Waliin madaalame",
+              )}{" "}
+              <span className="tabular-nums text-on-surface-muted font-semibold">
+                {previousSummary.from} – {previousSummary.to}
+              </span>
+            </p>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Revenue by day */}
@@ -294,8 +500,16 @@ export default function AdminReportsPage() {
               {data.byDay.length === 0 ? (
                 <EmptyState
                   icon={<FileText className="w-7 h-7" />}
-                  title={t("No sales in this range", "በዚህ ክልል ሽያጭ የለም", "Gosa kana keessatti gurgurtaan hin jiru")}
-                  description={t("Try a wider date range.", "ሰፋ ያለ የቀን ክልል ይሞክሩ።", "Gosa guyyaa bal'aa yaali.")}
+                  title={t(
+                    "No sales in this range",
+                    "በዚህ ክልል ሽያጭ የለም",
+                    "Gosa kana keessatti gurgurtaan hin jiru",
+                  )}
+                  description={t(
+                    "Try a wider date range.",
+                    "ሰፋ ያለ የቀን ክልል ይሞክሩ።",
+                    "Gosa guyyaa bal'aa yaali.",
+                  )}
                   className="py-10"
                 />
               ) : (
@@ -303,7 +517,7 @@ export default function AdminReportsPage() {
                   {data.byDay.map((day) => (
                     <div key={day.date} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-on-surface">
+                        <span className="font-semibold text-on-surface tabular-nums">
                           {day.date}
                         </span>
                         <span className="text-on-surface-muted tabular-nums">
@@ -343,22 +557,36 @@ export default function AdminReportsPage() {
                   {t("By Order Type", "በትዕዛዝ ዓይነት", "Gosa Ajajaan")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Revenue per service type", "በአገልግሎት ዓይነት ገቢ", "Galii gosa tajaajilaatiin")}
+                  {t(
+                    "Revenue per service type",
+                    "በአገልግሎት ዓይነት ገቢ",
+                    "Galii gosa tajaajilaatiin",
+                  )}
                 </p>
               </div>
 
               {data.byType.length === 0 ? (
                 <EmptyState
                   icon={<ShoppingBag className="w-7 h-7" />}
-                  title={t("No orders in this range", "በዚህ ክልል ትዕዛዝ የለም", "Gosa kana keessatti ajajni hin jiru")}
-                  description={t("Paid orders will be summarised here.", "የተከፈሉ ትዕዛዞች እዚህ ይጠቃለላሉ።", "Ajajawwan kaffalaman asitti ni cuunfamu.")}
+                  title={t(
+                    "No orders in this range",
+                    "በዚህ ክልል ትዕዛዝ የለም",
+                    "Gosa kana keessatti ajajni hin jiru",
+                  )}
+                  description={t(
+                    "Paid orders will be summarised here.",
+                    "የተከፈሉ ትዕዛዞች እዚህ ይጠቃለላሉ።",
+                    "Ajajawwan kaffalaman asitti ni cuunfamu.",
+                  )}
                   className="py-10"
                 />
               ) : (
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
-                      <th className="px-5 py-2.5 font-bold">{t("Type", "አይነት", "Gosa")}</th>
+                      <th className="px-5 py-2.5 font-bold">
+                        {t("Type", "አይነት", "Gosa")}
+                      </th>
                       <th className="px-5 py-2.5 font-bold text-right">
                         {t("Orders", "ትዕዛዞች", "Ajajawwan")}
                       </th>
@@ -390,13 +618,17 @@ export default function AdminReportsPage() {
           {/* By payment method */}
           <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
             <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
-              <Banknote className="w-4 h-4 text-on-surface-faint" />
+              <Banknote className="w-4 h-4 text-on-surface-faint" aria-hidden="true" />
               <div>
                 <h2 className="text-sm font-bold text-on-surface">
                   {t("By Payment Method", "በክፍያ ዘዴ", "Mala Kaffaltiitiin")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Revenue per payment method", "በክፍያ ዘዴ ገቢ", "Galii mala kaffaltiitiin")}
+                  {t(
+                    "Revenue per payment method",
+                    "በክፍያ ዘዴ ገቢ",
+                    "Galii mala kaffaltiitiin",
+                  )}
                 </p>
               </div>
             </div>
@@ -404,15 +636,25 @@ export default function AdminReportsPage() {
             {!data.byPaymentMethod || data.byPaymentMethod.length === 0 ? (
               <EmptyState
                 icon={<Banknote className="w-7 h-7" />}
-                title={t("No payments in this range", "በዚህ ክልል ክፍያ የለም", "Gosa kana keessatti kaffaltiin hin jiru")}
-                description={t("Paid orders will be summarised by method here.", "የተከፈሉ ትዕዛዞች በእዚህ በዘዴ ይጠቃለላሉ።", "Ajajawwan kaffalaman asitti malaan ni cuunfamu.")}
+                title={t(
+                  "No payments in this range",
+                  "በዚህ ክልል ክፍያ የለም",
+                  "Gosa kana keessatti kaffaltiin hin jiru",
+                )}
+                description={t(
+                  "Paid orders will be summarised by method here.",
+                  "የተከፈሉ ትዕዛዞች በእዚህ በዘዴ ይጠቃለላሉ።",
+                  "Ajajawwan kaffalaman asitti malaan ni cuunfamu.",
+                )}
                 className="py-10"
               />
             ) : (
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
-                    <th className="px-5 py-2.5 font-bold">{t("Method", "ዘዴ", "Mala")}</th>
+                    <th className="px-5 py-2.5 font-bold">
+                      {t("Method", "ዘዴ", "Mala")}
+                    </th>
                     <th className="px-5 py-2.5 font-bold text-right">
                       {t("Orders", "ትዕዛዞች", "Ajajawwan")}
                     </th>
@@ -443,13 +685,17 @@ export default function AdminReportsPage() {
           {/* Top items */}
           <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
             <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
-              <Package className="w-4 h-4 text-on-surface-faint" />
+              <Package className="w-4 h-4 text-on-surface-faint" aria-hidden="true" />
               <div>
                 <h2 className="text-sm font-bold text-on-surface">
                   {t("Top Items", "ከፍተኛ እቃዎች", "Meeshaalee Olii")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Best sellers by quantity in this range", "በዚህ ክልል በብዛት የተሸጡ", "Turuu baay'inaan gosa kana keessatti")}
+                  {t(
+                    "Best sellers by quantity in this range",
+                    "በዚህ ክልል በብዛት የተሸጡ",
+                    "Turuu baay'inaan gosa kana keessatti",
+                  )}
                 </p>
               </div>
             </div>
@@ -457,8 +703,16 @@ export default function AdminReportsPage() {
             {data.topItems.length === 0 ? (
               <EmptyState
                 icon={<Package className="w-7 h-7" />}
-                title={t("No items sold in this range", "በዚህ ክልል የተሸጠ እቃ የለም", "Gosa kana keessatti meeshaan gurgurame hin jiru")}
-                description={t("Paid orders will rank your dishes here.", "የተከፈሉ ትዕዛዞች ምግቦችዎን እዚህ ደረጃ ይሰጣሉ።", "Ajajawwan kaffalaman nyaatota kee asitti sadarkaa kenna.")}
+                title={t(
+                  "No items sold in this range",
+                  "በዚህ ክልል የተሸጠ እቃ የለም",
+                  "Gosa kana keessatti meeshaan gurgurame hin jiru",
+                )}
+                description={t(
+                  "Paid orders will rank your dishes here.",
+                  "የተከፈሉ ትዕዛዞች ምግቦችዎን እዚህ ደረጃ ይሰጣሉ።",
+                  "Ajajawwan kaffalaman nyaatota kee asitti sadarkaa kenna.",
+                )}
                 className="py-10"
               />
             ) : (
@@ -468,7 +722,7 @@ export default function AdminReportsPage() {
                     key={item.name}
                     className="flex items-center gap-3 px-5 py-3 text-xs"
                   >
-                    <span className="w-5 text-sm font-black text-on-surface-faint">
+                    <span className="w-5 text-sm font-black text-on-surface-faint tabular-nums">
                       {index + 1}
                     </span>
                     <span className="min-w-0 flex-1">

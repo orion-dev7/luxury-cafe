@@ -1,14 +1,36 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   GripVertical,
   Image as ImageIcon,
   Pencil,
   Plus,
+  Star,
   Store,
   Trash2,
   UtensilsCrossed,
@@ -20,13 +42,26 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type FoodInput } from "@/lib/api/admin";
 import type { Category, Food } from "@/types";
 import { formatCurrency } from "@/lib/format";
-import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import {
+  countIncompleteFoods,
+  filterFoodsByCompleteness,
+  foodCompleteness,
+  moveArrayItem,
+  setPrimaryArrayItem,
+} from "@/lib/adminEditor";
+import {
+  DEFAULT_CROP_TRANSFORM,
+  createCroppedImageFile,
+  type CropTransform,
+} from "@/lib/imageCrop";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Modal from "@/components/shared/Modal";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import Button from "@/components/shared/Button";
+import { Skeleton } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
+import ImageCropModal from "@/components/admin/ImageCropModal";
 import type { LocalizedLabel } from "@/lib/labels";
 
 const MAX_IMAGES = 5;
@@ -95,23 +130,125 @@ const FLAGS: Array<{ key: keyof FoodFormState; label: LocalizedLabel }> = [
   { key: "isGlutenFree", label: ["Gluten free", "ግሉተን የሌለው", "Gluten Hin Qabne"] },
 ];
 
-export default function AdminFoodsPage() {
+type LanguageCode = "en" | "am" | "om";
+
+const LANGUAGE_SECTIONS: Array<{
+  code: LanguageCode;
+  title: LocalizedLabel;
+  nameKey: "name" | "nameAm" | "nameOm";
+  descKey: "description" | "descriptionAm" | "descriptionOm";
+  required?: boolean;
+}> = [
+  {
+    code: "en",
+    title: ["English", "እንግሊዝኛ", "Ingiliffaa"],
+    nameKey: "name",
+    descKey: "description",
+    required: true,
+  },
+  {
+    code: "am",
+    title: ["Amharic", "አማርኛ", "Amaariffaa"],
+    nameKey: "nameAm",
+    descKey: "descriptionAm",
+  },
+  {
+    code: "om",
+    title: ["Afaan Oromoo", "አፋን ኦሮሞ", "Afaan Oromoo"],
+    nameKey: "nameOm",
+    descKey: "descriptionOm",
+  },
+];
+
+interface GalleryItem {
+  key: string;
+  kind: "existing" | "new";
+  /** Remote URL for existing photos, object URL preview for new files. */
+  url: string;
+  file?: File;
+}
+
+interface ToggleVariables {
+  food: Food;
+  next: { isAvailable?: boolean; isSoldOut?: boolean };
+}
+
+interface ToggleContext {
+  snapshots: Array<[QueryKey, Food[] | undefined]>;
+}
+
+function FoodsPageFallback() {
+  const { t } = useLanguage();
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton radius="md" height={28} width={160} />
+          <Skeleton radius="sm" height={11} width={280} />
+        </div>
+        <Skeleton radius="lg" height={38} width={130} />
+      </div>
+      <div className="flex gap-2">
+        <Skeleton radius="lg" height={32} width={110} />
+        <Skeleton radius="lg" height={32} width={90} />
+        <Skeleton radius="lg" height={32} width={100} />
+      </div>
+      <div
+        role="status"
+        aria-label={t(
+          "Loading foods…",
+          "ምግቦችን በመጫን ላይ…",
+          "Nyaatota fe'aa jira…",
+        )}
+        className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4"
+      >
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className="flex items-center gap-3 rounded-xl p-2">
+            <Skeleton radius="lg" height={48} width={48} className="shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton radius="sm" height={12} width="40%" />
+              <Skeleton radius="sm" height={10} width="62%" />
+            </div>
+            <Skeleton radius="full" height={28} width={86} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminFoodsPageContent() {
   const { selectedBranch, branches } = useBranch();
   const { t } = useLanguage();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galleryKeyRef = useRef(0);
+  const handledEditRef = useRef<string | null>(null);
+  const editParam = searchParams.get("edit");
 
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Food | null>(null);
   const [form, setForm] = useState<FoodFormState>(EMPTY_FORM);
-  const [keptUrls, setKeptUrls] = useState<string[]>([]);
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [originalUrls, setOriginalUrls] = useState<string[]>([]);
-  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [cropQueue, setCropQueue] = useState<File[]>([]);
+  const [cropIndex, setCropIndex] = useState(0);
+  const [cropTransform, setCropTransform] = useState<CropTransform>(
+    DEFAULT_CROP_TRANSFORM,
+  );
+  const [cropProcessing, setCropProcessing] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Food | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [imageDragIndex, setImageDragIndex] = useState<number | null>(null);
+  const [imageDragOverIndex, setImageDragOverIndex] = useState<number | null>(
+    null,
+  );
 
   const categoriesQuery = useQuery({
     queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
@@ -119,13 +256,11 @@ export default function AdminFoodsPage() {
   });
 
   const foodsQuery = useQuery({
-    queryKey: [
-      "adminFoods",
-      selectedBranch?.id ?? "all",
-      categoryFilter,
-    ],
+    queryKey: ["adminFoods", selectedBranch?.id ?? "all", categoryFilter],
     queryFn: () =>
-      adminApi.getFoods(categoryFilter ? { categoryId: categoryFilter } : undefined),
+      adminApi.getFoods(
+        categoryFilter ? { categoryId: categoryFilter } : undefined,
+      ),
   });
 
   const categories = useMemo<Category[]>(
@@ -150,10 +285,25 @@ export default function AdminFoodsPage() {
     };
   }, [branches, t]);
 
-  const invalidate = () => {
+  const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
     queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
-  };
+  }, [queryClient]);
+
+  const revokeGalleryPreviews = useCallback((items: GalleryItem[]) => {
+    for (const item of items) {
+      if (item.kind === "new" && item.url.startsWith("blob:")) {
+        URL.revokeObjectURL(item.url);
+      }
+    }
+  }, []);
+
+  const clearCropQueue = useCallback(() => {
+    setCropQueue([]);
+    setCropIndex(0);
+    setCropTransform(DEFAULT_CROP_TRANSFORM);
+    setCropProcessing(false);
+  }, []);
 
   const openCreate = () => {
     setEditing(null);
@@ -161,54 +311,154 @@ export default function AdminFoodsPage() {
       ...EMPTY_FORM,
       categoryId: categoryFilter || categories[0]?.id || "",
     });
-    setKeptUrls([]);
+    setGallery([]);
     setOriginalUrls([]);
-    setNewFiles([]);
+    clearCropQueue();
     setModalOpen(true);
   };
 
-  const openEdit = (food: Food) => {
-    setEditing(food);
-    setForm({
-      name: food.name,
-      nameAm: food.nameAm ?? "",
-      nameOm: food.nameOm ?? "",
-      categoryId: food.categoryId,
-      description: food.description ?? "",
-      descriptionAm: food.descriptionAm ?? "",
-      descriptionOm: food.descriptionOm ?? "",
-      price: String(food.price ?? ""),
-      isAvailable: food.isAvailable,
-      isSoldOut: Boolean(food.isSoldOut),
-      isPopular: food.isPopular,
-      isChefRecommended: food.isChefRecommended,
-      isNewItem: food.isNewItem,
-      isVegetarian: food.isVegetarian,
-      isVegan: food.isVegan,
-      isHalal: food.isHalal,
-      isSpicy: food.isSpicy,
-      containsNuts: food.containsNuts,
-      isGlutenFree: food.isGlutenFree,
-    });
-    setKeptUrls(food.imageUrls ?? []);
-    setOriginalUrls(food.imageUrls ?? []);
-    setNewFiles([]);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (food: Food) => {
+      setEditing(food);
+      setForm({
+        name: food.name,
+        nameAm: food.nameAm ?? "",
+        nameOm: food.nameOm ?? "",
+        categoryId: food.categoryId,
+        description: food.description ?? "",
+        descriptionAm: food.descriptionAm ?? "",
+        descriptionOm: food.descriptionOm ?? "",
+        price: String(food.price ?? ""),
+        isAvailable: food.isAvailable,
+        isSoldOut: Boolean(food.isSoldOut),
+        isPopular: food.isPopular,
+        isChefRecommended: food.isChefRecommended,
+        isNewItem: food.isNewItem,
+        isVegetarian: food.isVegetarian,
+        isVegan: food.isVegan,
+        isHalal: food.isHalal,
+        isSpicy: food.isSpicy,
+        containsNuts: food.containsNuts,
+        isGlutenFree: food.isGlutenFree,
+      });
+      const urls = food.imageUrls ?? [];
+      setGallery(
+        urls.map((url) => ({
+          key: `existing-${galleryKeyRef.current++}`,
+          kind: "existing" as const,
+          url,
+        })),
+      );
+      setOriginalUrls(urls);
+      setCropQueue([]);
+      setCropIndex(0);
+      setCropTransform(DEFAULT_CROP_TRANSFORM);
+      setCropProcessing(false);
+      setModalOpen(true);
+    },
+    [],
+  );
 
   const closeModal = () => {
+    revokeGalleryPreviews(gallery);
     setModalOpen(false);
     setEditing(null);
-    setNewFiles([]);
-    setKeptUrls([]);
+    setGallery([]);
     setOriginalUrls([]);
+    clearCropQueue();
+  };
+
+  // Deep link from the command palette: /admin/foods?edit=<foodId>.
+  useEffect(() => {
+    if (!editParam || handledEditRef.current === editParam) return;
+    if (foodsQuery.isLoading) return;
+    const target = foods.find((food) => food.id === editParam);
+    if (!target) {
+      handledEditRef.current = editParam;
+      toast({
+        title: t("Food not found", "ምግቡ አልተገኘም", "Nyaanni hin argamne"),
+        type: "error",
+      });
+      router.replace("/admin/foods", { scroll: false });
+      return;
+    }
+    handledEditRef.current = editParam;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deep link opens the editor once foods load
+    openEdit(target);
+    router.replace("/admin/foods", { scroll: false });
+  }, [
+    editParam,
+    foodsQuery.isLoading,
+    foods,
+    openEdit,
+    router,
+    t,
+    toast,
+  ]);
+
+  const syncImages = async (foodId: string, wasEditing: boolean) => {
+    const existingOrderedUrls = gallery
+      .filter((item) => item.kind === "existing")
+      .map((item) => item.url);
+    const newFiles = gallery
+      .filter((item) => item.kind === "new" && item.file)
+      .map((item) => item.file as File);
+
+    if (newFiles.length > 0) {
+      const result = await adminApi.uploadFoodImages(
+        foodId,
+        newFiles,
+        existingOrderedUrls,
+      );
+      const uploadedUrls = result.imageUrls.slice(existingOrderedUrls.length);
+      let uploadedIndex = 0;
+      const desiredOrder = gallery
+        .map((item) =>
+          item.kind === "existing"
+            ? item.url
+            : uploadedUrls[uploadedIndex++] ?? "",
+        )
+        .filter(Boolean);
+      const alreadyOrdered =
+        desiredOrder.length === result.imageUrls.length &&
+        desiredOrder.every((url, index) => url === result.imageUrls[index]);
+      if (!alreadyOrdered) {
+        await adminApi.uploadFoodImages(foodId, [], desiredOrder);
+      }
+      return;
+    }
+
+    if (!wasEditing) return;
+    const keptChanged =
+      existingOrderedUrls.length !== originalUrls.length ||
+      existingOrderedUrls.some((url, index) => url !== originalUrls[index]);
+    if (!keptChanged) return;
+
+    if (existingOrderedUrls.length === 0) {
+      if (originalUrls.length > 0) {
+        await adminApi.deleteFoodImages(foodId);
+      }
+      return;
+    }
+    await adminApi.uploadFoodImages(foodId, [], existingOrderedUrls);
   };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       const price = Number(form.price);
-      if (!form.name.trim() || !form.categoryId || !Number.isFinite(price) || price < 0) {
-        throw new Error(t("Name, category and a valid price are required.", "ስም፣ ምድብ እና ትክክለኛ ዋጋ ያስፈልጋሉ።", "Maqaa, ramaddii fi gatii sirrii barbaachisa."));
+      if (
+        !form.name.trim() ||
+        !form.categoryId ||
+        !Number.isFinite(price) ||
+        price < 0
+      ) {
+        throw new Error(
+          t(
+            "Name, category and a valid price are required.",
+            "ስም፣ ምድብ እና ትክክለኛ ዋጋ ያስፈልጋሉ።",
+            "Maqaa, ramaddii fi gatii sirrii barbaachisa.",
+          ),
+        );
       }
 
       const payload: FoodInput = {
@@ -233,6 +483,7 @@ export default function AdminFoodsPage() {
         isGlutenFree: form.isGlutenFree,
       };
 
+      const wasEditing = Boolean(editing);
       let foodId: string;
       if (editing) {
         await adminApi.updateFood(editing.id, payload);
@@ -242,62 +493,98 @@ export default function AdminFoodsPage() {
         foodId = created.id;
       }
 
-      if (newFiles.length > 0) {
-        await adminApi.uploadFoodImages(
-          foodId,
-          newFiles,
-          editing ? keptUrls : [],
-        );
-      } else if (editing) {
-        const keptChanged =
-          keptUrls.length !== originalUrls.length ||
-          keptUrls.some((url, index) => url !== originalUrls[index]);
-        if (keptChanged) {
-          if (keptUrls.length === 0) {
-            if (originalUrls.length > 0) {
-              await adminApi.deleteFoodImages(foodId);
-            }
-          } else {
-            await adminApi.uploadFoodImages(foodId, [], keptUrls);
-          }
-        }
-      }
-
-      return foodId;
+      await syncImages(foodId, wasEditing);
+      return { foodId, wasEditing };
     },
-    onSuccess: () => {
+    onSuccess: ({ wasEditing }) => {
       invalidate();
       closeModal();
       toast({
-        title: editing ? t("Food updated", "ምግብ ተሻሽሏል", "Nyaanni haaromfameera") : t("Food created", "ምግብ ተፈጥሯል", "Nyaanni uumameera"),
+        title: wasEditing
+          ? t("Food updated", "ምግብ ተሻሽሏል", "Nyaanni haaromfameera")
+          : t("Food created", "ምግብ ተፈጥሯል", "Nyaanni uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save food", "ምግቡን ማስቀመጥ አልተቻለም", "Nyaata olkaawuu hin dandeenye"),
+        title: t(
+          "Could not save food",
+          "ምግቡን ማስቀመጥ አልተቻለም",
+          "Nyaata olkaawuu hin dandeenye",
+        ),
         description: err.message,
         type: "error",
       });
     },
   });
 
-  const toggleMutation = useMutation({
-    mutationFn: (food: Food) => {
-      const orderable = food.isAvailable && !food.isSoldOut;
-      return orderable
-        ? adminApi.toggleFoodAvailability(food.id, { isSoldOut: true })
-        : adminApi.toggleFoodAvailability(food.id, {
-            isAvailable: true,
-            isSoldOut: false,
-          });
+  const toggleMutation = useMutation<
+    { id: string; isAvailable: boolean; isSoldOut: boolean },
+    Error,
+    ToggleVariables,
+    ToggleContext
+  >({
+    mutationFn: ({ food, next }) =>
+      adminApi.toggleFoodAvailability(food.id, next),
+    onMutate: async ({ food, next }) => {
+      await queryClient.cancelQueries({ queryKey: ["adminFoods"] });
+      const snapshots = queryClient.getQueriesData<Food[]>({
+        queryKey: ["adminFoods"],
+      });
+      for (const [key, data] of snapshots) {
+        if (!data) continue;
+        queryClient.setQueryData<Food[]>(
+          key,
+          data.map((item) =>
+            item.id === food.id ? { ...item, ...next } : item,
+          ),
+        );
+      }
+      return { snapshots };
+    },
+    onError: (err: Error, _variables, context) => {
+      if (context?.snapshots) {
+        for (const [key, data] of context.snapshots) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+      toast({
+        title: t(
+          "Could not update availability",
+          "ተገኝነቱን ማዘመን አልተቻለም",
+          "Argama haaromsuu hin dandeenye",
+        ),
+        description: err.message,
+        type: "error",
+      });
     },
     onSuccess: () => {
       invalidate();
     },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (id: string) => adminApi.duplicateFood(id),
+    onSuccess: (copy) => {
+      invalidate();
+      toast({
+        title: t("Food duplicated", "ምግብ ተቀድቷል", "Nyaanni koppii ta'eera"),
+        description: t(
+          `Created an inactive copy: ${copy.name}`,
+          `የተዘጋ ቅጂ ተፈጥሯል፡ ${copy.name}`,
+          `Koppii dhaabbataa uumameera: ${copy.name}`,
+        ),
+        type: "success",
+      });
+    },
     onError: (err: Error) => {
       toast({
-        title: t("Could not update availability", "ተገኝነቱን ማዘመን አልተቻለም", "Argama haaromsuu hin dandeenye"),
+        title: t(
+          "Could not duplicate food",
+          "ምግቡን መቅዳት አልተቻለም",
+          "Nyaata koppii gochuu hin dandeenye",
+        ),
         description: err.message,
         type: "error",
       });
@@ -310,14 +597,20 @@ export default function AdminFoodsPage() {
     onSuccess: () => invalidate(),
     onError: (err: Error) => {
       toast({
-        title: t("Could not reorder items", "እቃዎችን እንደገና ማደራጀት አልተቻለም", "Meeshaalee irra deebi'ii tartiibessuu hin dandeenye"),
+        title: t(
+          "Could not reorder items",
+          "እቃዎችን እንደገና ማደራጀት አልተቻለም",
+          "Meeshaalee irra deebi'ii tartiibessuu hin dandeenye",
+        ),
         description: err.message,
         type: "error",
       });
     },
   });
 
-  const canReorder = Boolean(selectedBranch && categoryFilter);
+  const canReorder = Boolean(
+    selectedBranch && categoryFilter && !onlyIncomplete,
+  );
 
   const handleDropOnFood = (target: Food) => {
     if (!draggedId || draggedId === target.id) {
@@ -351,12 +644,19 @@ export default function AdminFoodsPage() {
     onSuccess: () => {
       invalidate();
       setDeleteTarget(null);
-      toast({ title: t("Food deleted", "ምግብ ተሰርዟል", "Nyaanni haqameera"), type: "success" });
+      toast({
+        title: t("Food deleted", "ምግብ ተሰርዟል", "Nyaanni haqameera"),
+        type: "success",
+      });
     },
     onError: (err: Error) => {
       setDeleteTarget(null);
       toast({
-        title: t("Could not delete food", "ምግቡን መሰረዝ አልተቻለም", "Nyaata haquu hin dandeenye"),
+        title: t(
+          "Could not delete food",
+          "ምግቡን መሰረዝ አልተቻለም",
+          "Nyaata haquu hin dandeenye",
+        ),
         description: err.message,
         type: "error",
       });
@@ -365,20 +665,127 @@ export default function AdminFoodsPage() {
 
   const handleFilesSelected = (files: FileList | null) => {
     if (!files?.length) return;
-    const remaining = MAX_IMAGES - keptUrls.length - newFiles.length;
+    const remaining = MAX_IMAGES - gallery.length;
     if (remaining <= 0) {
       toast({
-        title: t("Image limit reached", "የፎቶ ገደብ ደርሷል", "Daangaan suuraa ga'eera"),
+        title: t(
+          "Image limit reached",
+          "የፎቶ ገደብ ደርሷል",
+          "Daangaan suuraa ga'eera",
+        ),
         description: `${t("A food item can have up to", "አንድ የምግብ እቃ ቢበዛ", "Meeshaan nyaataa hanga")} ${MAX_IMAGES} ${t("images.", "ፎቶዎች ሊኖሩት ይችላል።", "suuraa qabaachuu danda'a.")}`,
         type: "warning",
       });
       return;
     }
     const picked = Array.from(files).slice(0, remaining);
-    setNewFiles((prev) => [...prev, ...picked]);
+    setCropQueue(picked);
+    setCropIndex(0);
+    setCropTransform(DEFAULT_CROP_TRANSFORM);
   };
 
-  const totalImages = keptUrls.length + newFiles.length;
+  const handleCropConfirm = async () => {
+    const currentFile = cropQueue[cropIndex];
+    if (!currentFile) return;
+    setCropProcessing(true);
+    try {
+      const cropped = await createCroppedImageFile(
+        currentFile,
+        cropTransform,
+      );
+      const previewUrl = URL.createObjectURL(cropped);
+      setGallery((previous) => [
+        ...previous,
+        {
+          key: `new-${galleryKeyRef.current++}`,
+          kind: "new",
+          url: previewUrl,
+          file: cropped,
+        },
+      ]);
+      if (cropIndex + 1 < cropQueue.length) {
+        setCropIndex((index) => index + 1);
+        setCropTransform(DEFAULT_CROP_TRANSFORM);
+      } else {
+        setCropQueue([]);
+        setCropIndex(0);
+        setCropTransform(DEFAULT_CROP_TRANSFORM);
+      }
+    } catch (err: unknown) {
+      toast({
+        title: t(
+          "Could not crop photo",
+          "ፎቶውን መቁረጥ አልተቻለም",
+          "Suuraa kutuun hin dandeenye",
+        ),
+        description: err instanceof Error ? err.message : undefined,
+        type: "error",
+      });
+    } finally {
+      setCropProcessing(false);
+    }
+  };
+
+  const cancelCropQueue = () => {
+    clearCropQueue();
+  };
+
+  const removeGalleryItem = (key: string) => {
+    setGallery((previous) => {
+      const target = previous.find((item) => item.key === key);
+      if (target?.kind === "new" && target.url.startsWith("blob:")) {
+        URL.revokeObjectURL(target.url);
+      }
+      return previous.filter((item) => item.key !== key);
+    });
+  };
+
+  const moveGalleryItem = (from: number, to: number) => {
+    setGallery((previous) => moveArrayItem(previous, from, to));
+  };
+
+  const setPrimaryGalleryItem = (index: number) => {
+    setGallery((previous) => setPrimaryArrayItem(previous, index));
+  };
+
+  const handleImageDragStart = (
+    event: DragEvent<HTMLDivElement>,
+    index: number,
+  ) => {
+    setImageDragIndex(index);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(index));
+  };
+
+  const handleImageDrop = (
+    event: DragEvent<HTMLDivElement>,
+    targetIndex: number,
+  ) => {
+    event.preventDefault();
+    if (imageDragIndex === null || imageDragIndex === targetIndex) {
+      setImageDragIndex(null);
+      setImageDragOverIndex(null);
+      return;
+    }
+    moveGalleryItem(imageDragIndex, targetIndex);
+    setImageDragIndex(null);
+    setImageDragOverIndex(null);
+  };
+
+  const incompleteCount = useMemo(() => countIncompleteFoods(foods), [foods]);
+  const visibleFoods = useMemo(
+    () => filterFoodsByCompleteness(foods, onlyIncomplete),
+    [foods, onlyIncomplete],
+  );
+
+  const formCompleteness = foodCompleteness({
+    nameAm: form.nameAm,
+    nameOm: form.nameOm,
+    descriptionAm: form.descriptionAm,
+    descriptionOm: form.descriptionOm,
+  });
+
+  const totalImages = gallery.length;
   const canCreate = Boolean(selectedBranch) && categories.length > 0;
   const submitDisabled =
     saveMutation.isPending ||
@@ -386,33 +793,86 @@ export default function AdminFoodsPage() {
     !form.categoryId ||
     !form.price.trim() ||
     Number(form.price) < 0;
+  const pendingToggleFoodId = toggleMutation.isPending
+    ? toggleMutation.variables?.food.id
+    : undefined;
+  const pendingDuplicateId = duplicateMutation.isPending
+    ? duplicateMutation.variables
+    : undefined;
+  const currentCropFile = cropQueue[cropIndex];
+
+  const missingFieldLabel = (food: Food) => {
+    const completeness = foodCompleteness(food);
+    const labels = completeness.missing.map((field) => {
+      switch (field) {
+        case "nameAm":
+          return t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa");
+        case "descriptionAm":
+          return t("Amharic description", "የአማርኛ መግለጫ", "Ibsa Amaariffaa");
+        case "nameOm":
+          return t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo");
+        default:
+          return t(
+            "Afaan Oromoo description",
+            "የኦሮምኛ መግለጫ",
+            "Ibsa Afaan Oromoo",
+          );
+      }
+    });
+    return `${t("Missing", "የለም", "Hin jiru")}: ${labels.join(", ")}`;
+  };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+          <h1 className="text-2xl font-display font-semibold text-on-surface tracking-tight">
             {t("Foods", "ምግቦች", "Nyaatota")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Manage dishes, prices, availability and photos.", "ምግቦችን፣ ዋጋዎችን፣ ተገኝነትን እና ፎቶዎችን ያስተዳድሩ።", "Nyaatota, gatiiwwan, argama fi suuraawwan bulchi.")}
+            {t(
+              "Manage dishes, prices, availability and photos.",
+              "ምግቦችን፣ ዋጋዎችን፣ ተገኝነትን እና ፎቶዎችን ያስተዳድሩ።",
+              "Nyaatota, gatiiwwan, argama fi suuraawwan bulchi.",
+            )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button
-            onClick={openCreate}
-            disabled={!canCreate}
-            icon={<Plus className="w-4 h-4" />}
-          >
-            {t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {selectedBranch?.slug && (
+              <Link
+                href={`/b/${selectedBranch.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("Preview menu", "ምናሌን ቅድመ-ይሁንታ", "Menyuu dursee ilaali")}
+              </Link>
+            )}
+            <Button
+              onClick={openCreate}
+              disabled={!canCreate}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              {t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")}
+            </Button>
+          </div>
           {!selectedBranch ? (
-            <p className="text-[11px] text-amber-600 font-medium">
-              {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
+            <p className="text-[11px] text-warning font-medium">
+              {t(
+                "Select a specific branch first.",
+                "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።",
+                "Duraan damee murtaa'e filadhu.",
+              )}
             </p>
           ) : categories.length === 0 && !categoriesQuery.isLoading ? (
-            <p className="text-[11px] text-amber-600 font-medium">
-              {t("Create a category first.", "መጀመሪያ ምድብ ፍጠር።", "Duraan ramaddii uumi.")}
+            <p className="text-[11px] text-warning font-medium">
+              {t(
+                "Create a category first.",
+                "መጀመሪያ ምድብ ፍጠር።",
+                "Duraan ramaddii uumi.",
+              )}
             </p>
           ) : null}
         </div>
@@ -442,39 +902,90 @@ export default function AdminFoodsPage() {
                 : "bg-surface-container text-on-surface-muted hover:text-on-surface"
             }`}
           >
-            {category.name}
+            {t(category.name, category.nameAm, category.nameOm)}
           </button>
         ))}
       </div>
 
       <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-outline-variant/40">
-          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
             <UtensilsCrossed className="w-4 h-4 text-on-surface-faint" />
-            {foods.length}{" "}
+            {visibleFoods.length}{" "}
             {t(
-              foods.length === 1 ? "item" : "items",
-              foods.length === 1 ? "እቃ" : "እቃዎች",
-              foods.length === 1 ? "meeshaa" : "meeshaalee",
+              visibleFoods.length === 1 ? "item" : "items",
+              visibleFoods.length === 1 ? "እቃ" : "እቃዎች",
+              visibleFoods.length === 1 ? "meeshaa" : "meeshaalee",
+            )}
+            {selectedBranch && !categoryFilter && foods.length > 1 && !onlyIncomplete && (
+              <span className="text-[11px] text-on-surface-faint font-medium">
+                {t(
+                  "Select a category to drag-reorder items.",
+                  "እቃዎችን በመጎተት ለማደራጀት ምድብ ይምረጡ።",
+                  "Meeshaalee harkisanii tartiibessuuf ramaddii filadhu.",
+                )}
+              </span>
             )}
           </div>
-          {selectedBranch && !categoryFilter && foods.length > 1 && (
-            <span className="text-[11px] text-on-surface-faint font-medium">
-              {t("Select a category to drag-reorder items.", "እቃዎችን በመጎተት ለማደራጀት ምድብ ይምረጡ።", "Meeshaalee harkisanii tartiibessuuf ramaddii filadhu.")}
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => setOnlyIncomplete((value) => !value)}
+            aria-pressed={onlyIncomplete}
+            disabled={incompleteCount === 0 && !onlyIncomplete}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 ${
+              onlyIncomplete
+                ? "border-warning/50 bg-warning-container text-on-warning-container"
+                : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted hover:bg-surface-container hover:text-on-surface"
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            {t(
+              "Incomplete translations",
+              "ያልተሟሉ ትርጉሞች",
+              "Hiikaawwan hin guutamne",
+            )}
+            <span className="tabular-nums">({incompleteCount})</span>
+          </button>
         </div>
 
         {(foodsQuery.isLoading || categoriesQuery.isLoading) && (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading foods…", "ምግቦችን በመጫን ላይ…", "Nyaatota fe'aa jira…")} />
-            {t("Loading foods…", "ምግቦችን በመጫን ላይ…", "Nyaatota fe'aa jira…")}
+          <div
+            role="status"
+            aria-label={t(
+              "Loading foods…",
+              "ምግቦችን በመጫን ላይ…",
+              "Nyaatota fe'aa jira…",
+            )}
+            className="space-y-3 p-4"
+          >
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-3 rounded-xl p-2"
+              >
+                <Skeleton
+                  radius="lg"
+                  height={48}
+                  width={48}
+                  className="shrink-0"
+                />
+                <div className="flex-1 space-y-2">
+                  <Skeleton radius="sm" height={12} width="40%" />
+                  <Skeleton radius="sm" height={10} width="62%" />
+                </div>
+                <Skeleton radius="full" height={28} width={86} />
+              </div>
+            ))}
           </div>
         )}
 
         {foodsQuery.isError && !foodsQuery.isLoading && (
           <ErrorState
-            title={t("Failed to load foods", "ምግቦችን መጫን አልተሳካም", "Nyaatota fe'uu hin milkoofne")}
+            title={t(
+              "Failed to load foods",
+              "ምግቦችን መጫን አልተሳካም",
+              "Nyaatota fe'uu hin milkoofne",
+            )}
             onRetry={() => foodsQuery.refetch()}
             className="py-8"
           />
@@ -485,21 +996,57 @@ export default function AdminFoodsPage() {
           foods.length === 0 && (
             <EmptyState
               icon={<UtensilsCrossed className="w-7 h-7" />}
-              title={t("No food items yet", "እስካሁን የምግብ እቃ የለም", "Ammaaf meeshaan nyaataa hin jiru")}
-              description={t("Add dishes to your menu so customers can order them.", "ደንበኞች እንዲያዙ ምግቦችን ወደ ምናሌዎ ጨምሩ።", "Maamiltoonni akka ajajan nyaatota menyuu keessatti dabali.")}
+              title={t(
+                "No food items yet",
+                "እስካሁን የምግብ እቃ የለም",
+                "Ammaaf meeshaan nyaataa hin jiru",
+              )}
+              description={t(
+                "Add dishes to your menu so customers can order them.",
+                "ደንበኞች እንዲያዙ ምግቦችን ወደ ምናሌዎ ጨምሩ።",
+                "Maamiltoonni akka ajajan nyaatota menyuu keessatti dabali.",
+              )}
               className="py-10"
             />
           )}
 
         {!foodsQuery.isLoading &&
           !foodsQuery.isError &&
-          foods.length > 0 && (
+          foods.length > 0 &&
+          visibleFoods.length === 0 && (
+            <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-container text-success">
+                <Check className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-on-surface">
+                {t(
+                  "All items have Amharic and Afaan Oromoo translations.",
+                  "ሁሉም እቃዎች የአማርኛ እና የኦሮምኛ ትርጉሞች አላቸው።",
+                  "Meeshaaleen hundi hiika Amaariffaa fi Afaan Oromoo qabu.",
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => setOnlyIncomplete(false)}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {t("Show all items", "ሁሉንም እቃዎች አሳይ", "Meeshaalee hunda agarsiisi")}
+              </button>
+            </div>
+          )}
+
+        {!foodsQuery.isLoading &&
+          !foodsQuery.isError &&
+          visibleFoods.length > 0 && (
             <div className="divide-y divide-outline-variant/40">
-              {foods.map((food) => {
+              {visibleFoods.map((food) => {
                 const image =
                   food.imageUrls?.[0] || food.thumbnailUrl || undefined;
                 const category = categoryById.get(food.categoryId);
                 const orderable = food.isAvailable && !food.isSoldOut;
+                const completeness = foodCompleteness(food);
+                const togglePending = pendingToggleFoodId === food.id;
+                const duplicatePending = pendingDuplicateId === food.id;
                 return (
                   <div
                     key={food.id}
@@ -511,7 +1058,8 @@ export default function AdminFoodsPage() {
                       e.dataTransfer.setData("text/plain", food.id);
                     }}
                     onDragOver={(e) => {
-                      if (!canReorder || !draggedId || draggedId === food.id) return;
+                      if (!canReorder || !draggedId || draggedId === food.id)
+                        return;
                       e.preventDefault();
                       e.dataTransfer.dropEffect = "move";
                       if (dragOverId !== food.id) setDragOverId(food.id);
@@ -536,7 +1084,11 @@ export default function AdminFoodsPage() {
                     {canReorder && (
                       <span
                         className="cursor-grab active:cursor-grabbing text-on-surface-faint hover:text-on-surface shrink-0"
-                        title={t("Drag to reorder", "ለማደራጀት ጎትት", "Tartiibessuuf harkisi")}
+                        title={t(
+                          "Drag to reorder",
+                          "ለማደራጀት ጎትት",
+                          "Tartiibessuuf harkisi",
+                        )}
                       >
                         <GripVertical className="w-4 h-4" />
                       </span>
@@ -558,7 +1110,7 @@ export default function AdminFoodsPage() {
                       <p className="text-sm font-bold text-on-surface flex flex-wrap items-center gap-2">
                         {t(food.name, food.nameAm, food.nameOm)}
                         {food.isSoldOut && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-danger/30 bg-danger-container text-on-danger-container">
                             {t("Sold out", "አልቀረም", "Lallaafameera")}
                           </span>
                         )}
@@ -567,6 +1119,19 @@ export default function AdminFoodsPage() {
                             {t("Hidden", "የተደበቀ", "Dhokate")}
                           </span>
                         )}
+                        {completeness.missingLanguages.map((language) => (
+                          <span
+                            key={language}
+                            title={missingFieldLabel(food)}
+                            className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-warning-container"
+                          >
+                            <AlertTriangle
+                              className="h-2.5 w-2.5"
+                              aria-hidden="true"
+                            />
+                            {language.toUpperCase()}
+                          </span>
+                        ))}
                       </p>
                       <p className="text-[11px] text-on-surface-muted mt-0.5 flex flex-wrap items-center gap-2">
                         <span>
@@ -596,28 +1161,45 @@ export default function AdminFoodsPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => toggleMutation.mutate(food)}
-                        disabled={toggleMutation.isPending}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        onClick={() => {
+                          const next = orderable
+                            ? { isSoldOut: true }
+                            : { isAvailable: true, isSoldOut: false };
+                          toggleMutation.mutate({ food, next });
+                        }}
+                        disabled={togglePending}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
                           orderable
-                            ? "text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                            : "text-on-surface-muted bg-surface-container hover:bg-surface-container-high"
+                            ? "bg-success-container text-success hover:bg-success-container/80"
+                            : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high"
                         }`}
                         title={
                           orderable
-                            ? t("Mark as sold out", "አልቀረም ብለህ ምልክት አድርግ", "Akka lallaafame mallattoo godhi")
-                            : t("Mark as available", "ይገኛል ብለህ ምልክት አድርግ", "Akka argamu mallattoo godhi")
+                            ? t(
+                                "Mark as sold out",
+                                "አልቀረም ብለህ ምልክት አድርግ",
+                                "Akka lallaafame mallattoo godhi",
+                              )
+                            : t(
+                                "Mark as available",
+                                "ይገኛል ብለህ ምልክት አድርግ",
+                                "Akka argamu mallattoo godhi",
+                              )
                         }
                       >
                         {orderable ? (
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                         ) : (
-                          <EyeOff className="w-3.5 h-3.5" />
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
-                        {orderable ? t("Available", "ይገኛል", "Argama") : t("Sold out", "አልቀረም", "Lallaafameera")}
+                        {orderable
+                          ? t("Available", "ይገኛል", "Argama")
+                          : food.isSoldOut
+                            ? t("Sold out", "አልቀረም", "Lallaafameera")
+                            : t("Hidden", "የተደበቀ", "Dhokate")}
                       </button>
                       <Button
                         variant="ghost"
@@ -629,11 +1211,21 @@ export default function AdminFoodsPage() {
                       </Button>
                       <button
                         type="button"
-                        onClick={() => setDeleteTarget(food)}
-                        className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                        aria-label={t("Delete", "ሰርዝ", "Haqi")}
+                        onClick={() => duplicateMutation.mutate(food.id)}
+                        disabled={duplicatePending}
+                        className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors disabled:opacity-50"
+                        title={t("Duplicate", "ቅጂ ፍጠር", "Koppii uumi")}
+                        aria-label={`${t("Duplicate", "ቅጂ ፍጠር", "Koppii uumi")} ${t(food.name, food.nameAm, food.nameOm)}`}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Copy className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(food)}
+                        className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
+                        aria-label={`${t("Delete", "ሰርዝ", "Haqi")} ${t(food.name, food.nameAm, food.nameOm)}`}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -647,7 +1239,11 @@ export default function AdminFoodsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={closeModal}
-        title={editing ? t("Edit Food", "ምግብ አርትዕ", "Nyaata Gulaali") : t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")}
+        title={
+          editing
+            ? t("Edit Food", "ምግብ አርትዕ", "Nyaata Gulaali")
+            : t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")
+        }
         size="lg"
       >
         <form
@@ -657,53 +1253,26 @@ export default function AdminFoodsPage() {
           }}
           className="space-y-4"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="food-name" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Name", "ስም", "Maqaa")} *
-              </label>
-              <input
-                id="food-name"
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="food-name-am" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa")}
-              </label>
-              <input
-                id="food-name-am"
-                value={form.nameAm}
-                onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="food-name-om" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo")}
-              </label>
-              <input
-                id="food-name-om"
-                value={form.nameOm}
-                onChange={(e) => setForm({ ...form, nameOm: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="food-category" className="block text-xs font-semibold text-on-surface mb-1">
+              <label
+                htmlFor="food-category"
+                className="block text-xs font-semibold text-on-surface mb-1"
+              >
                 {t("Category", "ምድብ", "Ramaddii")} *
               </label>
               <select
                 id="food-category"
                 required
                 value={form.categoryId}
-                onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, categoryId: e.target.value })
+                }
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               >
-                <option value="">{t("Select a category", "ምድብ ይምረጡ", "Ramaddii filadhu")}</option>
+                <option value="">
+                  {t("Select a category", "ምድብ ይምረጡ", "Ramaddii filadhu")}
+                </option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {t(category.name, category.nameAm, category.nameOm)}
@@ -712,7 +1281,10 @@ export default function AdminFoodsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="food-price" className="block text-xs font-semibold text-on-surface mb-1">
+              <label
+                htmlFor="food-price"
+                className="block text-xs font-semibold text-on-surface mb-1"
+              >
                 {t("Price (ETB)", "ዋጋ (ብር)", "Gatii (ETB)")} *
               </label>
               <input
@@ -726,49 +1298,111 @@ export default function AdminFoodsPage() {
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
+            <div className="flex items-end pb-1">
+              {formCompleteness.complete ? (
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t(
+                    "All translations complete",
+                    "ሁሉም ትርጉሞች ተሟልተዋል",
+                    "Hiikni hundi guutameera",
+                  )}
+                </p>
+              ) : (
+                <p className="inline-flex items-start gap-1.5 text-[11px] font-medium text-warning">
+                  <AlertTriangle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {t(
+                    "Some translations are missing — customers see English for those fields.",
+                    "አንዳንድ ትርጉሞች ጎድተዋል — ደንበኞች ለእነዚያ መስኮች እንግሊዝኛ ያያሉ።",
+                    "Hiikni tokko tokko hafeera — maamiltoonni dirreewwan sanaaf Ingiliffaa ilaalu.",
+                  )}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="food-desc" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Description", "መግለጫ", "Ibsa")}
-              </label>
-              <textarea
-                id="food-desc"
-                rows={2}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="food-desc-am" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Amharic description", "የአማርኛ መግለጫ", "Ibsa Amaariffaa")}
-              </label>
-              <textarea
-                id="food-desc-am"
-                rows={2}
-                value={form.descriptionAm}
-                onChange={(e) =>
-                  setForm({ ...form, descriptionAm: e.target.value })
-                }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="food-desc-om" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Afaan Oromoo description", "የኦሮምኛ መግለጫ", "Ibsa Afaan Oromoo")}
-              </label>
-              <textarea
-                id="food-desc-om"
-                rows={2}
-                value={form.descriptionOm}
-                onChange={(e) =>
-                  setForm({ ...form, descriptionOm: e.target.value })
-                }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {LANGUAGE_SECTIONS.map((section) => {
+              const isEnglish = section.code === "en";
+              const sectionComplete =
+                section.code === "en"
+                  ? Boolean(form.name.trim())
+                  : foodCompleteness({
+                      nameAm: form.nameAm,
+                      nameOm: form.nameOm,
+                      descriptionAm: form.descriptionAm,
+                      descriptionOm: form.descriptionOm,
+                    }).missingByLanguage[section.code].length === 0;
+              return (
+                <section
+                  key={section.code}
+                  className="space-y-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low/50 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-muted">
+                      {t(...section.title)}
+                      {section.required ? " *" : ""}
+                    </h3>
+                    {!isEnglish && (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                          sectionComplete ? "text-success" : "text-warning"
+                        }`}
+                      >
+                        {sectionComplete ? (
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <AlertTriangle
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {sectionComplete
+                          ? t("Complete", "ተሟልቷል", "Guutameera")
+                          : t("Incomplete", "ያልተሟላ", "Hin guutamne")}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`food-${section.nameKey}`}
+                      className="block text-[11px] font-semibold text-on-surface mb-1"
+                    >
+                      {t("Name", "ስም", "Maqaa")}
+                    </label>
+                    <input
+                      id={`food-${section.nameKey}`}
+                      required={section.required}
+                      value={form[section.nameKey]}
+                      onChange={(e) =>
+                        setForm({ ...form, [section.nameKey]: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`food-${section.descKey}`}
+                      className="block text-[11px] font-semibold text-on-surface mb-1"
+                    >
+                      {t("Description", "መግለጫ", "Ibsa")}
+                    </label>
+                    <textarea
+                      id={`food-${section.descKey}`}
+                      rows={3}
+                      value={form[section.descKey]}
+                      onChange={(e) =>
+                        setForm({ ...form, [section.descKey]: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </section>
+              );
+            })}
           </div>
 
           {/* Flags */}
@@ -784,7 +1418,7 @@ export default function AdminFoodsPage() {
                   onChange={(e) =>
                     setForm({ ...form, [flag.key]: e.target.checked })
                   }
-                  className="rounded border-outline-variant"
+                  className="rounded border-outline-variant accent-primary"
                 />
                 {t(...flag.label)}
               </label>
@@ -793,7 +1427,7 @@ export default function AdminFoodsPage() {
 
           {/* Images */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-on-surface">
                 {t("Photos", "ፎቶዎች", "Suuraawwan")}{" "}
                 <span className="font-normal text-on-surface-faint">
@@ -825,54 +1459,147 @@ export default function AdminFoodsPage() {
 
             {totalImages === 0 ? (
               <p className="text-[11px] text-on-surface-faint">
-                {t("No photos yet. The first photo is used on the menu card.", "እስካሁን ፎቶ የለም። የመጀመሪያው ፎቶ በምናሌ ካርድ ላይ ይጠቀማል።", "Ammaaf suuraan hin jiru. Suuraan jalqabaa kaardii menyuu irratti fayyadama.")}
+                {t(
+                  "No photos yet. The first photo is used on the menu card.",
+                  "እስካሁን ፎቶ የለም። የመጀመሪያው ፎቶ በምናሌ ካርድ ላይ ይጠቀማል።",
+                  "Ammaaf suuraan hin jiru. Suuraan jalqabaa kaardii menyuu irratti fayyadama.",
+                )}
               </p>
             ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                {keptUrls.map((url) => (
-                  <div
-                    key={url}
-                    className="relative aspect-square rounded-lg overflow-hidden border border-outline-variant/50 bg-surface-container"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setKeptUrls((prev) => prev.filter((u) => u !== url))
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {gallery.map((item, index) => {
+                  const isPrimary = index === 0;
+                  return (
+                    <div
+                      key={item.key}
+                      draggable
+                      onDragStart={(event) =>
+                        handleImageDragStart(event, index)
                       }
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
-                      aria-label={t("Remove photo", "ፎቶ አስወግድ", "Suuraa haqi")}
+                      onDragOver={(event) => {
+                        if (imageDragIndex === null) return;
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                        if (imageDragOverIndex !== index) {
+                          setImageDragOverIndex(index);
+                        }
+                      }}
+                      onDrop={(event) => handleImageDrop(event, index)}
+                      onDragEnd={() => {
+                        setImageDragIndex(null);
+                        setImageDragOverIndex(null);
+                      }}
+                      className={`group relative aspect-[4/3] overflow-hidden rounded-xl border bg-surface-container ${
+                        imageDragIndex === index ? "opacity-50" : ""
+                      } ${
+                        imageDragOverIndex === index
+                          ? "border-primary ring-2 ring-primary/30"
+                          : "border-outline-variant/50"
+                      }`}
                     >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
-                {newFiles.map((file, index) => (
-                  <div
-                    key={`${file.name}-${index}`}
-                    className="relative aspect-square rounded-lg overflow-hidden border border-dashed border-primary/50 bg-primary-container/30 flex items-center justify-center p-1.5"
-                  >
-                    <span className="text-[9px] font-semibold text-on-surface-muted text-center line-clamp-3 break-all">
-                      {file.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNewFiles((prev) => prev.filter((_, i) => i !== index))
-                      }
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
-                      aria-label={t("Remove photo", "ፎቶ አስወግድ", "Suuraa haqi")}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                      {isPrimary && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-on-primary shadow-sm">
+                          <Star
+                            className="h-2.5 w-2.5 fill-current"
+                            aria-hidden="true"
+                          />
+                          {t("Primary", "ዋና", "Jalqabaa")}
+                        </span>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-0.5 bg-black/65 p-1 backdrop-blur-xs">
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => moveGalleryItem(index, index - 1)}
+                            aria-label={t(
+                              "Move photo left",
+                              "ፎቶውን ወደ ግራ አንቀሳቅስ",
+                              "Suuraa gara bitaatti sochoosi",
+                            )}
+                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
+                          >
+                            <ArrowLeft
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isPrimary}
+                            onClick={() => setPrimaryGalleryItem(index)}
+                            aria-label={t(
+                              "Set as primary photo",
+                              "እንደ ዋና ፎቶ አድርግ",
+                              "Akka suuraa jalqabaatti godhi",
+                            )}
+                            title={t(
+                              "Set as primary photo",
+                              "እንደ ዋና ፎቶ አድርግ",
+                              "Akka suuraa jalqabaatti godhi",
+                            )}
+                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
+                          >
+                            <Star
+                              className={`h-3.5 w-3.5 ${isPrimary ? "fill-current" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === gallery.length - 1}
+                            onClick={() => moveGalleryItem(index, index + 1)}
+                            aria-label={t(
+                              "Move photo right",
+                              "ፎቶውን ወደ ቀኝ አንቀሳቅስ",
+                              "Suuraa gara mirgaatti sochoosi",
+                            )}
+                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
+                          >
+                            <ArrowRight
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                          <GripVertical
+                            className="h-3.5 w-3.5 cursor-grab text-white/60"
+                            aria-hidden="true"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeGalleryItem(item.key)}
+                            aria-label={t(
+                              "Remove photo",
+                              "ፎቶ አስወግድ",
+                              "Suuraa haqi",
+                            )}
+                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-danger"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            )}
+            {totalImages > 0 && (
+              <p className="text-[11px] text-on-surface-faint">
+                {t(
+                  "Drag to reorder, or use the arrows. The first photo is the card cover.",
+                  "ለማደራጀት ይጎትቱ ወይም ቀስቶችን ይጠቀሙ። የመጀመሪያው ፎቶ የካርድ ሽፋን ነው።",
+                  "Tartiibessuuf harkisi yookiin xiyyaara fayyadami. Suuraan jalqabaa qaama kaardii ti.",
+                )}
+              </p>
             )}
           </div>
 
@@ -892,11 +1619,25 @@ export default function AdminFoodsPage() {
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >
-              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create", "ፍጠር", "Uumi")}
+              {editing
+                ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i")
+                : t("Create", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
       </Modal>
+
+      {currentCropFile && (
+        <ImageCropModal
+          file={currentCropFile}
+          transform={cropTransform}
+          onChange={setCropTransform}
+          onConfirm={() => void handleCropConfirm()}
+          onCancel={cancelCropQueue}
+          processing={cropProcessing}
+          queuePosition={{ index: cropIndex, total: cropQueue.length }}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
@@ -904,16 +1645,29 @@ export default function AdminFoodsPage() {
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
-        title={t("Delete food item?", "የምግብ እቃውን መሰረዝ?", "Meeshaa nyaataa haquu?")}
+        title={t(
+          "Delete food item?",
+          "የምግብ እቃውን መሰረዝ?",
+          "Meeshaa nyaataa haquu?",
+        )}
         description={
           deleteTarget
-            ? `${t("Delete", "ሰርዝ", "Haqi")} "${deleteTarget.name}"? ${t("This cannot be undone.", "ይህ መመለስ አይቻልም።", "Kun hin deebi'u.")}`
+            ? `${t("Delete", "ሰርዝ", "Haqi")} "${t(deleteTarget.name, deleteTarget.nameAm, deleteTarget.nameOm)}"? ${t("This cannot be undone.", "ይህ መመለስ አይቻልም።", "Kun hin deebi'u.")}`
             : undefined
         }
         confirmLabel={t("Delete", "ሰርዝ", "Haqi")}
+        cancelLabel={t("Cancel", "ሰርዝ", "Haqi")}
         variant="danger"
         loading={deleteMutation.isPending}
       />
     </div>
+  );
+}
+
+export default function AdminFoodsPage() {
+  return (
+    <Suspense fallback={<FoodsPageFallback />}>
+      <AdminFoodsPageContent />
+    </Suspense>
   );
 }

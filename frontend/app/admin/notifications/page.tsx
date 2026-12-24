@@ -35,6 +35,7 @@ import ErrorState from "@/components/shared/ErrorState";
 import Button from "@/components/shared/Button";
 import { useToast } from "@/components/shared/Toast";
 import { formatDateTime } from "@/lib/format";
+import { LOCALE_LABELS } from "@/lib/i18n";
 import {
   DELIVERY_STATUS_LABELS,
   NOTIFICATION_CHANNEL_LABELS,
@@ -54,44 +55,44 @@ import {
 
 const TYPE_COLORS: Record<string, { dot: string; badge: string }> = {
   ORDER_PAID: {
-    dot: "bg-emerald-500",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    dot: "bg-success",
+    badge: "bg-success-container text-on-success-container border-success/25",
   },
   PAYMENT_NEEDS_REVIEW: {
-    dot: "bg-amber-500",
-    badge: "bg-amber-50 text-amber-700 border-amber-200",
+    dot: "bg-warning",
+    badge: "bg-warning-container text-on-warning-container border-warning/25",
   },
   PAYMENT_FAILED: {
-    dot: "bg-rose-500",
-    badge: "bg-rose-50 text-rose-700 border-rose-200",
+    dot: "bg-danger",
+    badge: "bg-danger-container text-on-danger-container border-danger/25",
   },
   ORDER_PREPARING: {
-    dot: "bg-sky-500",
-    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    dot: "bg-info",
+    badge: "bg-info-container text-on-info-container border-info/25",
   },
   ORDER_READY: {
-    dot: "bg-violet-500",
-    badge: "bg-violet-50 text-violet-700 border-violet-200",
+    dot: "bg-primary",
+    badge: "bg-primary-container text-on-primary-container border-primary/25",
   },
   ORDER_OUT_FOR_DELIVERY: {
-    dot: "bg-indigo-500",
-    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    dot: "bg-accent",
+    badge: "bg-accent-container text-on-accent-container border-accent/25",
   },
   ORDER_DELIVERED: {
-    dot: "bg-emerald-500",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    dot: "bg-success",
+    badge: "bg-success-container text-on-success-container border-success/25",
   },
   ORDER_CANCELLED: {
-    dot: "bg-rose-500",
-    badge: "bg-rose-50 text-rose-700 border-rose-200",
+    dot: "bg-danger",
+    badge: "bg-danger-container text-on-danger-container border-danger/25",
   },
   DAILY_SUMMARY: {
-    dot: "bg-teal-500",
-    badge: "bg-teal-50 text-teal-700 border-teal-200",
+    dot: "bg-info",
+    badge: "bg-info-container text-on-info-container border-info/25",
   },
   SYSTEM: {
-    dot: "bg-slate-500",
-    badge: "bg-slate-50 text-slate-700 border-slate-200",
+    dot: "bg-on-surface-muted",
+    badge: "bg-surface-container text-on-surface-muted border-outline-variant/50",
   },
 };
 
@@ -114,12 +115,22 @@ const DELIVERY_STATUSES: DeliveryStatus[] = [
 ];
 
 const DELIVERY_STATUS_STYLES: Record<DeliveryStatus, string> = {
-  PENDING: "bg-sky-50 text-sky-700 border-sky-200",
-  SENT: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  FAILED: "bg-amber-50 text-amber-700 border-amber-200",
-  DEAD: "bg-rose-50 text-rose-700 border-rose-200",
-  SKIPPED: "bg-slate-50 text-slate-600 border-slate-200",
+  PENDING: "bg-info-container text-on-info-container border-info/25",
+  SENT: "bg-success-container text-on-success-container border-success/25",
+  FAILED: "bg-warning-container text-on-warning-container border-warning/25",
+  DEAD: "bg-danger-container text-on-danger-container border-danger/25",
+  SKIPPED:
+    "bg-surface-container text-on-surface-muted border-outline-variant/50",
 };
+
+const BADGE_SUCCESS =
+  "bg-success-container text-on-success-container border-success/25";
+const BADGE_WARNING =
+  "bg-warning-container text-on-warning-container border-warning/25";
+const BADGE_DANGER =
+  "bg-danger-container text-on-danger-container border-danger/25";
+const BADGE_NEUTRAL =
+  "bg-surface-container text-on-surface-muted border-outline-variant/50";
 
 function typeLabel(type: string): LocalizedLabel {
   return labelOf(NOTIFICATION_TYPE_LABELS, type);
@@ -460,9 +471,9 @@ export default function NotificationsPage() {
                 }
                 className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2 py-1 text-[11px] font-semibold text-on-surface focus:border-primary focus:outline-none"
               >
-                <option value="en">English</option>
-                <option value="am">አማርኛ</option>
-                <option value="om">Afaan Oromoo</option>
+                <option value="en">{LOCALE_LABELS.en}</option>
+                <option value="am">{LOCALE_LABELS.am}</option>
+                <option value="om">{LOCALE_LABELS.om}</option>
               </select>
             </div>
           </div>
@@ -499,8 +510,8 @@ export default function NotificationsPage() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     status.sse.connectedClients > 0
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-slate-50 text-slate-600 border-slate-200"
+                      ? BADGE_SUCCESS
+                      : BADGE_NEUTRAL
                   }`}
                 >
                   {status.sse.connectedClients} {t("clients", "ደንበኞች", "maamiltoota")}
@@ -533,10 +544,10 @@ export default function NotificationsPage() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     status.telegram.configured && status.telegram.ownerPaired
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      ? BADGE_SUCCESS
                       : status.telegram.configured
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : "bg-slate-50 text-slate-600 border-slate-200"
+                        ? BADGE_WARNING
+                        : BADGE_NEUTRAL
                   }`}
                 >
                   {!status.telegram.configured
@@ -594,10 +605,10 @@ export default function NotificationsPage() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     status.telegram.configured && status.telegram.branchGroupPaired
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      ? BADGE_SUCCESS
                       : status.telegram.configured
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : "bg-slate-50 text-slate-600 border-slate-200"
+                        ? BADGE_WARNING
+                        : BADGE_NEUTRAL
                   }`}
                 >
                   {!status.telegram.configured
@@ -652,12 +663,12 @@ export default function NotificationsPage() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     !status.push.configured
-                      ? "bg-slate-50 text-slate-600 border-slate-200"
+                      ? BADGE_NEUTRAL
                       : pushState === "subscribed"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        ? BADGE_SUCCESS
                         : pushState === "denied"
-                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                          : "bg-amber-50 text-amber-700 border-amber-200"
+                          ? BADGE_DANGER
+                          : BADGE_WARNING
                   }`}
                 >
                   {!status.push.configured
@@ -673,7 +684,7 @@ export default function NotificationsPage() {
                 {!status.push.configured ? (
                   <p>{t("Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server.", "በአገልጋዩ ላይ VAPID_PUBLIC_KEY እና VAPID_PRIVATE_KEY ጨምር።", "Sarvara irratti VAPID_PUBLIC_KEY fi VAPID_PRIVATE_KEY dabali.")}</p>
                 ) : iosNeedsInstall ? (
-                  <p className="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-2">
+                  <p className="rounded-lg bg-warning-container border border-warning/30 text-on-warning-container px-2.5 py-2">
                     {t("On iPhone/iPad, tap Share → Add to Home Screen, then open the installed app to enable push.", "በiPhone/iPad ላይ Share → Add to Home Screen ን ይንኩ፣ ከዚያ ማሳወቂያን ለማንቃት የተጫነውን መተግበሪያ ይክፈቱ።", "iPhone/iPad irratti Share → Add to Home Screen tuqi, sana booda push banuuf appii fe'ame bani.")}
                   </p>
                 ) : pushState === "denied" ? (
@@ -731,9 +742,7 @@ export default function NotificationsPage() {
                 </div>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    status.sms.configured
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-slate-50 text-slate-600 border-slate-200"
+                    status.sms.configured ? BADGE_SUCCESS : BADGE_NEUTRAL
                   }`}
                 >
                   {status.sms.configured ? t("Configured", "ተዋቅሯል", "Qindaa'eera") : t("Not configured", "አልተዋቀረም", "Hin qindaa'in")}
@@ -756,7 +765,7 @@ export default function NotificationsPage() {
                 <input
                   value={smsPhone}
                   onChange={(e) => setSmsPhone(e.target.value)}
-                  placeholder="+2519…"
+                  placeholder={t("Phone number", "የስልክ ቁጥር", "Lakkoofsa bilbilaa")}
                   aria-label={t("Test phone number", "የሙከራ ስልክ ቁጥር", "Lakkoofsa Bilbilaa Qormaataa")}
                   className="w-36 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
@@ -923,7 +932,7 @@ export default function NotificationsPage() {
                               </span>
                             )}
                             {delivery.deliveredAt && (
-                              <span className="text-emerald-600">
+                              <span className="text-success">
                                 {t("delivered", "ተደርሷል", "ga'eera")}: {formatDateTime(delivery.deliveredAt)}
                               </span>
                             )}
@@ -952,7 +961,7 @@ export default function NotificationsPage() {
                             )}
                           </div>
                           {delivery.lastError && (
-                            <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-2 py-1.5 break-words">
+                            <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-danger-container border border-danger/30 text-on-danger-container px-2 py-1.5 break-words">
                               {delivery.status === "SKIPPED" ? (
                                 <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                               ) : (
@@ -1027,7 +1036,7 @@ export default function NotificationsPage() {
             <button
               type="button"
               onClick={markAllRead}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-success hover:bg-success-container border border-success/30 transition-colors"
             >
               <CheckCheck className="w-3.5 h-3.5" />
               {t("Mark all as read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
@@ -1075,7 +1084,7 @@ export default function NotificationsPage() {
                   className={`flex items-start gap-4 px-5 py-4 transition-colors ${
                     notification.isRead
                       ? "bg-surface-container-lowest"
-                      : "bg-sky-50/40"
+                      : "bg-info-container/35"
                   }`}
                 >
                   <span className="mt-1.5 shrink-0">

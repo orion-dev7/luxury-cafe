@@ -10,7 +10,9 @@ import {
   type SseEventLike,
 } from "@/lib/adminSse";
 import { pushAdminAlert } from "@/lib/adminAlerts";
+import { isAdminAutoPrintEnabled } from "@/lib/adminAutoPrint";
 import { playAdminChime } from "@/lib/adminSound";
+import { adminApi } from "@/lib/api/admin";
 import { NOTIFICATION_TYPE_LABELS, labelOf } from "@/lib/labels";
 
 export interface AdminToastData {
@@ -47,6 +49,7 @@ export function useAdminSSE(branchId: string | undefined) {
   );
   const lastEventIdRef = useRef<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoPrintOrdersRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     tRef.current = t;
@@ -107,6 +110,44 @@ export function useAdminSSE(branchId: string | undefined) {
       }
     };
 
+    const triggerAutoPrint = (orderId: string | undefined) => {
+      if (!orderId || typeof window === "undefined") return;
+      if (!isAdminAutoPrintEnabled()) return;
+      if (autoPrintOrdersRef.current.has(orderId)) return;
+      autoPrintOrdersRef.current.add(orderId);
+
+      // Open the window before the async lookup so browsers treat it as part
+      // of the live notification (device setting notes pop-ups must be allowed).
+      let printWindow: Window | null = null;
+      try {
+        printWindow = window.open("", "_blank");
+        if (printWindow) printWindow.opener = null;
+      } catch {
+        printWindow = null;
+      }
+
+      const origin = window.location.origin;
+      void adminApi
+        .getOrder(orderId)
+        .then((order) => {
+          const url = `${origin}/order/${order.publicToken}?print=1`;
+          if (printWindow && !printWindow.closed) {
+            printWindow.location.replace(url);
+          } else {
+            window.open(url, "_blank", "noopener,noreferrer");
+          }
+        })
+        .catch((err) => {
+          autoPrintOrdersRef.current.delete(orderId);
+          try {
+            printWindow?.close();
+          } catch {
+            // ignore close failures
+          }
+          console.error("Auto-print failed", err);
+        });
+    };
+
     const handleEvent = (eventName: string, data: SseEventLike) => {
       const type = String(data.type || eventName || "");
 
@@ -138,6 +179,9 @@ export function useAdminSSE(branchId: string | undefined) {
           href: adminAlertHref(data),
         });
         showToast(title, message, sseToastType(notificationType));
+        if (notificationType === "ORDER_PAID") {
+          triggerAutoPrint(ref.orderId);
+        }
         return;
       }
 
@@ -154,6 +198,7 @@ export function useAdminSSE(branchId: string | undefined) {
           ),
           "success",
         );
+        triggerAutoPrint(ref.orderId);
       }
     };
 

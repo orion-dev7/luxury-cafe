@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
@@ -11,13 +11,17 @@ import {
   ExternalLink,
   Image as ImageIcon,
   MessageCircle,
+  Play,
   Plus,
+  Printer,
   Save,
   Settings as SettingsIcon,
   Store,
   Trash2,
   Truck,
   Upload,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 import { useBranch } from "@/contexts/BranchContext";
@@ -33,10 +37,26 @@ import type {
   TelegramPairingCode,
 } from "@/types";
 import { formatDateTime } from "@/lib/format";
+import { LOCALE_LABELS } from "@/lib/i18n";
+import {
+  getAdminSoundSnapshot,
+  getServerAdminSoundSnapshot,
+  playAdminChime,
+  setAdminSoundMuted,
+  subscribeAdminSound,
+} from "@/lib/adminSound";
+import {
+  getAdminAutoPrintSnapshot,
+  getServerAdminAutoPrintSnapshot,
+  setAdminAutoPrintEnabled,
+  subscribeAdminAutoPrint,
+} from "@/lib/adminAutoPrint";
+import type { ReceiptOrderView } from "@/lib/receipt";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
+import ReceiptLayout from "@/components/customer/ReceiptLayout";
 import { useToast } from "@/components/shared/Toast";
 import {
   DAY_NAME_LABELS,
@@ -166,7 +186,7 @@ function TelegramPairingSection() {
           className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface"
         >
           {copiedKey === key ? (
-            <Check className="w-3.5 h-3.5 text-emerald-600" />
+            <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
           ) : (
             <Copy className="w-3.5 h-3.5" />
           )}
@@ -215,7 +235,7 @@ function TelegramPairingSection() {
 
       <div className="p-5 space-y-4">
         {status && !configured && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
+          <p className="rounded-xl border border-warning/30 bg-warning-container px-3 py-2.5 text-[11px] text-on-warning-container">
             {t("Telegram bot is not configured on the server yet. Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET, then register the webhook at /api/webhooks/telegram.", "የቴሌግራም ቦት በአገልጋዩ ላይ ገና አልተዋቀረም። TELEGRAM_BOT_TOKEN እና TELEGRAM_WEBHOOK_SECRET ያዘጋጁ፣ ከዚያ ዌብሁኩን በ /api/webhooks/telegram ይመዝግቡ።", "Boochiin Telegram sarvara irratti amma hin qindaa'in. TELEGRAM_BOT_TOKEN fi TELEGRAM_WEBHOOK_SECRET qindiitii webhook kuufama /api/webhooks/telegram irratti galmeessi.")}
           </p>
         )}
@@ -234,8 +254,8 @@ function TelegramPairingSection() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     status?.telegram.ownerPaired
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-slate-50 text-slate-600 border-slate-200"
+                      ? "bg-success-container text-on-success-container border-success/25"
+                      : "bg-surface-container text-on-surface-muted border-outline-variant/50"
                   }`}
                 >
                   {status?.telegram.ownerPaired
@@ -273,8 +293,8 @@ function TelegramPairingSection() {
               <span
                 className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                   status?.telegram.branchGroupPaired
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : "bg-slate-50 text-slate-600 border-slate-200"
+                    ? "bg-success-container text-on-success-container border-success/25"
+                    : "bg-surface-container text-on-surface-muted border-outline-variant/50"
                 }`}
               >
                 {status?.telegram.branchGroupPaired
@@ -293,7 +313,7 @@ function TelegramPairingSection() {
               <li>{t("Send /start <code> inside that group.", "በዚያ ቡድን ውስጥ /start <code> ይላኩ።", "Garee sana keessatti /start <code> ergi.")}</li>
             </ol>
             {!selectedBranch && (
-              <p className="text-[11px] text-amber-700">
+              <p className="text-[11px] text-warning">
                 {t("Select a branch in the header first.", "መጀመሪያ በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Duraan mata duree keessatti damee filadhu.")}
               </p>
             )}
@@ -309,6 +329,156 @@ function TelegramPairingSection() {
             </Button>
             {branchCode && renderCode(branchCode, "branch")}
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PreferenceSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        checked
+          ? "border-primary bg-primary"
+          : "border-outline-variant bg-surface-container-high"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`inline-block h-4.5 w-4.5 rounded-full bg-surface-container-lowest shadow-xs transition-transform ${
+          checked ? "translate-x-[22px]" : "translate-x-[3px]"
+        }`}
+      />
+    </button>
+  );
+}
+
+/** Device-local sound and auto-print preferences (not saved to the server). */
+function DevicePreferencesSection() {
+  const { t } = useLanguage();
+  const soundMuted = useSyncExternalStore(
+    subscribeAdminSound,
+    getAdminSoundSnapshot,
+    getServerAdminSoundSnapshot,
+  );
+  const autoPrint = useSyncExternalStore(
+    subscribeAdminAutoPrint,
+    getAdminAutoPrintSnapshot,
+    getServerAdminAutoPrintSnapshot,
+  );
+
+  return (
+    <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+      <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+        <Volume2 className="w-4 h-4 text-on-surface-faint" aria-hidden="true" />
+        <div>
+          <h2 className="text-sm font-bold text-on-surface">
+            {t("Device Preferences", "የመሣሪያ ምርጫዎች", "Filannoo Meeshaa")}
+          </h2>
+          <p className="text-[11px] text-on-surface-muted mt-0.5">
+            {t(
+              "Saved on this device and browser only.",
+              "በዚህ መሣሪያና አሳሽ ላይ ብቻ ይከማቻሉ።",
+              "Meeshaa fi browser kana irratti qofa kuufamu.",
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/50 p-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container text-on-surface-muted">
+              {soundMuted ? (
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-on-surface">
+                {t("Alert sound", "የማሳወቂያ ድምፅ", "Sagalee Beeksisaa")}
+              </p>
+              <p className="text-[11px] text-on-surface-muted mt-0.5">
+                {soundMuted
+                  ? t(
+                      "Muted — new paid-order alerts stay silent on this device.",
+                      "ዝም ብሏል — አዲስ የክፍያ ማሳወቂያዎች በዚህ መሣሪያ ላይ ድምፅ አይሰሙም።",
+                      "Calliseera — beeksisawwan ajaja kaffalamee haaraa meeshaa kana irratti sagalee hin dhageessisan.",
+                    )
+                  : t(
+                      "Chime plays when a new order is paid.",
+                      "አዲስ ትዕዛዝ ሲከፈል ድምፅ ይሰማል።",
+                      "Ajajni haaraan yeroo kaffalamu sagaleen ni dhageessa.",
+                    )}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<Play className="w-3.5 h-3.5" aria-hidden="true" />}
+              onClick={() => {
+                playAdminChime({ force: true });
+              }}
+            >
+              {t("Play test chime", "የሙከራ ድምፅ አጫውት", "Sagalee qormaataa taphachiisi")}
+            </Button>
+            <PreferenceSwitch
+              checked={!soundMuted}
+              onChange={(next) => setAdminSoundMuted(!next)}
+              label={t("Alert sound", "የማሳወቂያ ድምፅ", "Sagalee Beeksisaa")}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/50 p-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container text-on-surface-muted">
+              <Printer className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-on-surface">
+                {t(
+                  "Open receipt for printing on new paid order",
+                  "ለአዲስ የተከፈለ ትዕዛዝ ደረሰኝ ለህትመት ክፈት",
+                  "Ajaja kaffalame haaraaf nagahee maxxansuuf bani",
+                )}
+              </p>
+              <p className="text-[11px] text-on-surface-muted mt-0.5">
+                {t(
+                  "Opens the receipt in a new pop-up window and triggers the browser print dialog. Allow pop-ups for this site; the final receipt still prints through the browser.",
+                  "ደረሰኙን በአዲስ ብቅ-ባይ መስኮት ከፍቶ የአሳሹን የህትመት መስኮት ይጀምራል። ለዚህ ጣቢያ ብቅ-ባይ ፍቀዱ፤ ደረሰኙ በአሳሹ በኩል ይታተማል።",
+                  "Nagahee foddaa haaraa keessatti banee dialog maxxansaa browserii ni eeyyama. Saitii kanaaf pop-up hayyami; nagaheen dhumarratti browseriin maxxanfama.",
+                )}
+              </p>
+            </div>
+          </div>
+          <PreferenceSwitch
+            checked={autoPrint}
+            onChange={(next) => setAdminAutoPrintEnabled(next)}
+            label={t(
+              "Open receipt for printing on new paid order",
+              "ለአዲስ የተከፈለ ትዕዛዝ ደረሰኝ ለህትመት ክፈት",
+              "Ajaja kaffalame haaraaf nagahee maxxansuuf bani",
+            )}
+          />
         </div>
       </div>
     </section>
@@ -676,13 +846,15 @@ export default function AdminSettingsPage() {
                   onClick={() => setSelectedBranch(branch.id)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:border-primary/40 hover:bg-surface-container transition-colors"
                 >
-                  <Building2 className="w-3.5 h-3.5 text-primary" />
+                  <Building2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   {t(branch.name, branch.nameAm, branch.nameOm)}
                 </button>
               ))}
             </div>
           )}
         </div>
+
+        <DevicePreferencesSection />
       </div>
     );
   }
@@ -703,6 +875,73 @@ export default function AdminSettingsPage() {
       />
     );
   }
+
+  const previewTaxRate = Number(form.taxRate) || 15;
+  const previewSubtotal = 500;
+  const previewDeliveryFee = 50;
+  const previewTotal = previewSubtotal + previewDeliveryFee;
+  const previewVat =
+    Math.round(
+      ((previewTotal * previewTaxRate) / (100 + previewTaxRate)) * 100,
+    ) / 100;
+  const receiptPreview: ReceiptOrderView = {
+    orderNumber: "1042",
+    createdAt: new Date(),
+    orderType: "DINE_IN",
+    tableNumber: 7,
+    customerName: "Selam Tesfaye",
+    customerPhone: "+251 911 000 000",
+    status: "PAID",
+    paymentStatus: "PAID",
+    items: [
+      {
+        id: "preview-1",
+        name: "Signature Coffee",
+        nameAm: "ልዩ ቡና",
+        nameOm: "Buna Addaa",
+        quantity: 1,
+        subtotal: 350,
+        selectedOptions: [
+          {
+            optionName: "Large",
+            optionNameAm: "ትልቅ",
+            optionNameOm: "Guddaa",
+          },
+        ],
+      },
+      {
+        id: "preview-2",
+        name: "Honey Cake",
+        nameAm: "የማር ኬክ",
+        nameOm: "Keekii Dammaa",
+        quantity: 2,
+        subtotal: 150,
+      },
+    ],
+    subtotal: previewSubtotal,
+    deliveryFee: previewDeliveryFee,
+    net: Math.round((previewTotal - previewVat) * 100) / 100,
+    vat: previewVat,
+    taxRate: previewTaxRate,
+    total: previewTotal,
+    branch: {
+      name: form.name.trim() || "Luxury Cafe",
+      nameAm: form.nameAm.trim() || undefined,
+      nameOm: form.nameOm.trim() || undefined,
+      address: form.address.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+      tin: form.tin.trim() || undefined,
+      logoUrl,
+      taxRate: previewTaxRate,
+      printProfile: {
+        paperWidth: form.printPaperWidth === "58" ? 58 : 80,
+        headerText: form.printHeaderText.trim() || undefined,
+        footerText: form.printFooterText.trim() || undefined,
+        showLogo: form.printShowLogo,
+        itemNameLanguage: form.printItemLanguage,
+      },
+    },
+  };
 
   return (
     <div className="space-y-6">
@@ -737,8 +976,8 @@ export default function AdminSettingsPage() {
         <div
           className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
             status.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-rose-200 bg-rose-50 text-rose-700"
+              ? "border-success/30 bg-success-container text-on-success-container"
+              : "border-danger/30 bg-danger-container text-on-danger-container"
           }`}
         >
           {status.text}
@@ -979,7 +1218,7 @@ export default function AdminSettingsPage() {
                       icon={<Trash2 className="w-3.5 h-3.5" />}
                       disabled={imageBusy}
                       onClick={() => deleteLogoMutation.mutate()}
-                      className="text-rose-600"
+                      className="text-danger"
                     >
                       {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
@@ -1030,7 +1269,7 @@ export default function AdminSettingsPage() {
                       icon={<Trash2 className="w-3.5 h-3.5" />}
                       disabled={imageBusy}
                       onClick={() => deleteBannerMutation.mutate()}
-                      className="text-rose-600"
+                      className="text-danger"
                     >
                       {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
@@ -1088,6 +1327,8 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
+      <DevicePreferencesSection />
+
       {/* ─── Receipt printing ─────────────────────────────────────── */}
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
@@ -1106,6 +1347,22 @@ export default function AdminSettingsPage() {
           </div>
         </div>
         <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-[11px] text-on-surface-muted">
+            <span className="font-semibold text-on-surface">
+              {t("Branch TIN", "የቅርንጫፍ ቲን", "TIN Damee")}:
+            </span>
+            <span className="font-mono font-semibold text-on-surface tabular-nums">
+              {form.tin.trim() || t("Not set", "አልተዋቀረም", "Hin qindaa'in")}
+            </span>
+            <span className="text-on-surface-faint">
+              ·{" "}
+              {t(
+                "printed under the branch phone number on every receipt.",
+                "በእያንዳንዱ ደረሰኝ ላይ ከቅርንጫፉ ስልክ ቁጥር በታች ይታተማል።",
+                "nagahee hunda irratti lakkoofsa bilbilaa damee jala maxxanfama.",
+              )}
+            </span>
+          </div>
           <div>
             <label htmlFor="set-print-width" className="block text-xs font-semibold text-on-surface mb-1">
               {t("Paper width", "የወረቀት ስፋት", "Bal'ina Waraqaa")}
@@ -1135,9 +1392,9 @@ export default function AdminSettingsPage() {
               }
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             >
-              <option value="en">English</option>
-              <option value="am">አማርኛ</option>
-              <option value="om">Afaan Oromoo</option>
+              <option value="en">{LOCALE_LABELS.en}</option>
+              <option value="am">{LOCALE_LABELS.am}</option>
+              <option value="om">{LOCALE_LABELS.om}</option>
             </select>
           </div>
           <div>
@@ -1171,6 +1428,31 @@ export default function AdminSettingsPage() {
             />
             {t("Show logo above header", "ከራስጌው በላይ አርማ አሳይ", "Asitti Mataa Mallattoo Agarsiisi")}
           </label>
+
+          <div className="sm:col-span-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-on-surface">
+                  {t("Print preview", "የህትመት ቅድመ እይታ", "Dur-ilaalcha Maxxansaa")}
+                </p>
+                <p className="text-[11px] text-on-surface-muted mt-0.5">
+                  {t(
+                    "Live sample using the current paper width, header, footer, logo, TIN and item language.",
+                    "በአሁኑ የወረቀት ስፋት፣ ራስጌ፣ ታች፣ አርማ፣ ቲን እና የእቃ ቋንቋ የቀጥታ ናሙና።",
+                    "Fakkeenya kallattii bal'ina waraqaa, mataa, jala, mallattoo, TIN fi afaan meeshaa ammaa fayyadamu.",
+                  )}
+                </p>
+              </div>
+              <span className="text-[10px] font-bold uppercase tracking-wider rounded-full border border-outline-variant/50 bg-surface-container-lowest px-2 py-0.5 text-on-surface-muted tabular-nums">
+                {form.printPaperWidth === "58" ? "58 mm" : "80 mm"}
+              </span>
+            </div>
+            <div className="flex justify-center overflow-auto rounded-lg bg-surface-container-high/60 p-4">
+              <div className="shadow-md">
+                <ReceiptLayout order={receiptPreview} />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1293,7 +1575,7 @@ export default function AdminSettingsPage() {
                   <button
                     type="button"
                     onClick={() => removeAccount(index)}
-                    className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                    className="p-1.5 rounded-lg text-danger hover:bg-danger-container transition-colors"
                     aria-label={t("Remove account", "መለያ አስወግድ", "Herrega haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1499,7 +1781,7 @@ export default function AdminSettingsPage() {
                   <button
                     type="button"
                     onClick={() => removeZone(index)}
-                    className="p-1.5 justify-self-end rounded-lg text-rose-600 hover:bg-rose-50"
+                    className="p-1.5 justify-self-end rounded-lg text-danger hover:bg-danger-container transition-colors"
                     aria-label={t("Remove zone", "ዞን አስወግድ", "Zoonii haqi")}
                   >
                     <Trash2 className="w-4 h-4" />

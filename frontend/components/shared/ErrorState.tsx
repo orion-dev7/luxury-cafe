@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import Button from "./Button";
 
 interface ErrorStateProps {
@@ -20,6 +21,8 @@ export default function ErrorState({
   onRetry,
   className,
 }: ErrorStateProps) {
+  const { t } = useLanguage();
+
   useEffect(() => {
     if (error) console.error(title, error);
   }, [title, error]);
@@ -35,12 +38,18 @@ export default function ErrorState({
       <h3 className="text-lg font-semibold text-on-surface">{title}</h3>
 
       <p className="mt-1 max-w-sm text-center text-sm text-on-surface-muted">
-        {description || error?.message || "Something went wrong. Please try again."}
+        {description ||
+          error?.message ||
+          t(
+            "Something went wrong. Please try again.",
+            "የሆነ ስህተት ተከስቷል። እባክዎ እንደገና ይሞክሩ።",
+            "Dogoggorri tokko uumameera. Maaloo irra deebi'aa yaalaa.",
+          )}
       </p>
 
       {onRetry && (
         <Button variant="primary" onClick={onRetry} className="mt-4">
-          Try Again
+          {t("Try Again", "እንደገና ሞክር", "Irra Deebi'i Yaali")}
         </Button>
       )}
     </div>

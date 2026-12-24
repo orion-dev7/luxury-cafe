@@ -11,28 +11,12 @@ import { NotificationBell } from "./NotificationBell";
 import { SoundToggle } from "./SoundToggle";
 import { BranchSwitcher } from "./BranchSwitcher";
 import AccessDenied from "./AccessDenied";
+import CommandPalette from "./CommandPalette";
+import { ADMIN_NAV_ITEMS, type AdminNavItem } from "./adminNav";
 
-import {
-  LayoutDashboard,
-  FolderTree,
-  UtensilsCrossed,
-  Settings,
-  LogOut,
-  Menu,
-  X,
-  Store,
-  ClipboardList,
-  Building2,
-  LayoutGrid,
-  Receipt,
-  Users,
-  FileText,
-  ShieldAlert,
-  BellRing,
-  type LucideIcon,
-} from "lucide-react";
+import { LogOut, Menu, Search, X, Store, ShieldAlert } from "lucide-react";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
-import type { LocalizedLabel } from "@/lib/labels";
+import { USER_ROLE_LABELS, labelOf } from "@/lib/labels";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api/admin";
@@ -41,89 +25,6 @@ import type { UserRole, AdminUser } from "@/types";
 interface AdminShellProps {
   children: React.ReactNode;
 }
-
-interface NavItem {
-  label: LocalizedLabel;
-  href: string;
-  icon: LucideIcon;
-  section?: LocalizedLabel;
-}
-
-const SECTION_OVERVIEW: LocalizedLabel = ["Overview", "አጠቃላይ እይታ", "Waliigala"];
-const SECTION_SERVICE: LocalizedLabel = ["Service", "አገልግሎት", "Tajaajila"];
-const SECTION_MENU: LocalizedLabel = ["Menu", "ምናሌ", "Menyuu"];
-const SECTION_INSIGHTS: LocalizedLabel = ["Insights", "መረጃ", "Odeeffannoo"];
-const SECTION_TEAM: LocalizedLabel = ["Team", "ቡድን", "Garee"];
-const SECTION_SETTINGS: LocalizedLabel = ["Settings", "ቅንብሮች", "Qindaa'ina"];
-
-const NAV_ITEMS: NavItem[] = [
-  {
-    label: ["Dashboard", "ዳሽቦርድ", "Daashboordii"],
-    href: "/admin",
-    icon: LayoutDashboard,
-    section: SECTION_OVERVIEW,
-  },
-  {
-    label: ["Orders", "ትዕዛዞች", "Ajajawwan"],
-    href: "/admin/orders",
-    icon: ClipboardList,
-    section: SECTION_SERVICE,
-  },
-  {
-    label: ["Payments", "ክፍያዎች", "Kaffaltiiwwan"],
-    href: "/admin/payments",
-    icon: Receipt,
-    section: SECTION_SERVICE,
-  },
-  {
-    label: ["Tables", "ጠረጴዛዎች", "Miniiwwan"],
-    href: "/admin/tables",
-    icon: LayoutGrid,
-    section: SECTION_SERVICE,
-  },
-  {
-    label: ["Notifications", "ማሳወቂያዎች", "Beeksisawwan"],
-    href: "/admin/notifications",
-    icon: BellRing,
-    section: SECTION_SERVICE,
-  },
-  {
-    label: ["Categories", "ምድቦች", "Ramaddiiwwan"],
-    href: "/admin/categories",
-    icon: FolderTree,
-    section: SECTION_MENU,
-  },
-  {
-    label: ["Foods", "ምግቦች", "Nyaatota"],
-    href: "/admin/foods",
-    icon: UtensilsCrossed,
-    section: SECTION_MENU,
-  },
-  {
-    label: ["Reports", "ሪፖርቶች", "Gabaasawwan"],
-    href: "/admin/reports",
-    icon: FileText,
-    section: SECTION_INSIGHTS,
-  },
-  {
-    label: ["Branches", "ቅርንጫፎች", "Dameewwan"],
-    href: "/admin/branches",
-    icon: Building2,
-    section: SECTION_TEAM,
-  },
-  {
-    label: ["Staff", "ሰራተኞች", "Hojjettoota"],
-    href: "/admin/staff",
-    icon: Users,
-    section: SECTION_TEAM,
-  },
-  {
-    label: ["Settings", "ቅንብሮች", "Qindaa'ina"],
-    href: "/admin/settings",
-    icon: Settings,
-    section: SECTION_SETTINGS,
-  },
-];
 
 function subscribe() {
   return () => {};
@@ -149,6 +50,7 @@ function AdminShellInner({
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // Server 403s are scoped to the pathname they occurred on; navigating away
   // naturally invalidates the entry without a clearing effect.
   const [serverDenied, setServerDenied] = useState<{
@@ -197,9 +99,9 @@ function AdminShellInner({
     "/admin/tables",
     "/admin",
   ];
-  const bottomNav: NavItem[] = [];
+  const bottomNav: AdminNavItem[] = [];
   for (const href of PRIME_HREFS) {
-    const item = NAV_ITEMS.find((i) => i.href === href);
+    const item = ADMIN_NAV_ITEMS.find((i) => i.href === href);
     if (item) bottomNav.push(item);
   }
 
@@ -213,7 +115,7 @@ function AdminShellInner({
     return () => document.removeEventListener("keydown", onKey);
   }, [mobileMenuOpen]);
 
-  const currentNav = NAV_ITEMS.find(
+  const currentNav = ADMIN_NAV_ITEMS.find(
     (item) =>
       pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
@@ -294,6 +196,18 @@ function AdminShellInner({
             </span>
           </span>
 
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
+            aria-label={t(
+              "Open command palette",
+              "የትዕዛዝ ፓሌት ክፈት",
+              "Paaleettii ajajaa bani",
+            )}
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
           <SoundToggle className="h-8 w-8" />
           <LanguageSwitcher variant="admin" />
 
@@ -362,7 +276,7 @@ function AdminShellInner({
 
           {/* Navigation */}
           <nav className="space-y-1 pt-1 overflow-y-auto max-h-[calc(100vh-220px)] pr-0.5">
-            {NAV_ITEMS.map((item, index) => {
+            {ADMIN_NAV_ITEMS.map((item, index) => {
               const Icon = item.icon;
               const isActive =
                 item.href === "/admin"
@@ -371,7 +285,7 @@ function AdminShellInner({
                     pathname.startsWith(`${item.href}/`);
               const showHeader =
                 item.section &&
-                item.section !== NAV_ITEMS[index - 1]?.section;
+                item.section !== ADMIN_NAV_ITEMS[index - 1]?.section;
 
               return (
                 <div key={item.href}>
@@ -407,7 +321,7 @@ function AdminShellInner({
                     <span>{t(...item.label)}</span>
                     {item.href === "/admin/payments" && reviewCount > 0 && (
                       <span
-                        className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black leading-none text-white"
+                        className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-black leading-none text-on-warning"
                         aria-label={`${reviewCount} ${t("payments waiting for review", "ክፍያዎች በግምገማ በመጠበቅ ላይ", "kaffaltii gamaggama eegaa jiru")}`}
                       >
                         {reviewBadge}
@@ -432,7 +346,9 @@ function AdminShellInner({
                   {userProfile?.name}
                 </p>
                 <p className="text-[10px] text-on-surface-faint font-medium">
-                  {userProfile?.role}
+                  {t(
+                    ...labelOf(USER_ROLE_LABELS, userProfile?.role ?? ""),
+                  )}
                 </p>
               </div>
             </div>
@@ -469,6 +385,25 @@ function AdminShellInner({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="flex h-9 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
+              aria-label={t(
+                "Open command palette",
+                "የትዕዛዝ ፓሌት ክፈት",
+                "Paaleettii ajajaa bani",
+              )}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">
+                {t("Search…", "ፈልግ…", "Barbaadi…")}
+              </span>
+              <kbd className="hidden rounded border border-outline-variant/70 bg-surface-container-low px-1.5 py-0.5 font-sans text-[10px] font-semibold text-on-surface-faint lg:inline">
+                Ctrl K
+              </kbd>
+            </button>
+
             <div
               className="hidden xl:flex items-center gap-2 pl-1 pr-3 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/60 shadow-xs"
               title={userProfile?.name}
@@ -563,10 +498,11 @@ function AdminShellInner({
           {[
             ...bottomNav,
             {
+              id: "menu",
               label: ["Menu", "ምናሌ", "Menyuu"],
               href: "",
               icon: Menu,
-            } as NavItem,
+            } as AdminNavItem,
           ].map((item) => {
             const isMenu = item.href === "";
             const Icon = isMenu ? Menu : item.icon;
@@ -625,7 +561,7 @@ function AdminShellInner({
                 >
                   <Icon className="w-[22px] h-[22px]" />
                   {item.href === "/admin/payments" && reviewCount > 0 && (
-                    <span className="absolute right-3 top-0 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black leading-4 text-white">
+                    <span className="absolute right-3 top-0 inline-flex min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[9px] font-black leading-4 text-on-warning">
                       {reviewBadge}
                     </span>
                   )}
@@ -644,6 +580,7 @@ function AdminShellInner({
       </nav>
 
       <AdminNotificationToast toast={toast} onDismiss={() => setToast(null)} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );
 }
@@ -652,6 +589,7 @@ export default function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
 
   const isMounted = useSyncExternalStore(
     subscribe,
@@ -721,9 +659,17 @@ export default function AdminShell({ children }: AdminShellProps) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <div
-          className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"
-          aria-label="Loading"
-        />
+          role="status"
+          className="flex flex-col items-center gap-3"
+        >
+          <div
+            className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"
+            aria-hidden="true"
+          />
+          <span className="text-xs font-medium text-on-surface-muted">
+            {t("Loading…", "በመጫን ላይ…", "Fe'aa jira…")}
+          </span>
+        </div>
       </div>
     );
   }
@@ -734,10 +680,18 @@ export default function AdminShell({ children }: AdminShellProps) {
         <div className="max-w-sm w-full bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 text-center">
           <ShieldAlert className="w-8 h-8 text-danger mx-auto" />
           <h1 className="text-base font-bold text-on-surface mt-3">
-            Access could not be verified
+            {t(
+              "Access could not be verified",
+              "መዳረሻን ማረጋገጥ አልተቻለም",
+              "Argaa mirkaneessuu hin dandeenye",
+            )}
           </h1>
           <p className="text-xs text-on-surface-muted mt-2">
-            Your account role could not be determined. Please sign in again.
+            {t(
+              "Your account role could not be determined. Please sign in again.",
+              "የመለያዎ ሚና ሊታወቅ አልቻለም። እባክዎ እንደገና ይግቡ።",
+              "Gaheen akaawuntii keessanii adda baafamuu hin dandeenye. Maaloo irra deebi'aa seenaa.",
+            )}
           </p>
           <button
             type="button"
@@ -748,7 +702,11 @@ export default function AdminShell({ children }: AdminShellProps) {
             }}
             className="mt-5 px-4 py-2 bg-primary text-on-primary rounded-xl text-xs font-semibold hover:brightness-110 transition-all"
           >
-            Return to Login
+            {t(
+              "Return to Login",
+              "ወደ መግቢያ ተመለስ",
+              "Gara Seensaa Deebi'i",
+            )}
           </button>
         </div>
       </div>

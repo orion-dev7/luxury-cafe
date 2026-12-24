@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import ErrorState from "@/components/shared/ErrorState";
 
 export default function SettingsError({
@@ -9,10 +10,19 @@ export default function SettingsError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <ErrorState
-      title="Failed to load settings"
-      description="An unexpected error occurred while fetching settings."
+      title={t(
+        "Failed to load settings",
+        "ቅንብሮችን መጫን አልተቻለም",
+        "Qindaa'ina fe'uu hin dandeenye",
+      )}
+      description={t(
+        "An unexpected error occurred while fetching settings.",
+        "ቅንብሮችን ሲያመጣ ያልተጠበቀ ስህተት ተከስቷል።",
+        "Qindaa'ina fudhachaa jiru dogoggorri hin eegamne uumameera.",
+      )}
       error={error}
       onRetry={reset}
     />

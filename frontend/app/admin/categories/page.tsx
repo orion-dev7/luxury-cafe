@@ -225,7 +225,7 @@ export default function AdminCategoriesPage() {
             {t("New Category", "አዲስ ምድብ", "Ramaddii Haaraa")}
           </Button>
           {!canCreate && (
-            <p className="text-[11px] text-amber-600 font-medium">
+            <p className="text-[11px] text-warning font-medium">
               {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
             </p>
           )}
@@ -385,7 +385,7 @@ export default function AdminCategoriesPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(category)}
-                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                    className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
                     aria-label={t("Delete", "ሰርዝ", "Haqi")}
                   >
                     <Trash2 className="w-4 h-4" />

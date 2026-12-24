@@ -428,6 +428,7 @@ export interface PublicOrderBranch {
   phone?: string;
   address?: string;
   tin?: string;
+  logoUrl?: string | null;
   taxRate?: number;
   printProfile?: PrintProfile | null;
   paymentAccounts: Array<{

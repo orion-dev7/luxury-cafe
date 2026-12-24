@@ -138,3 +138,57 @@ Per branch (2 branches at launch; owner can add more):
       `owner@luxurycafe.et / Owner123!`,
       `bole@luxurycafe.et / Admin123!`,
       `kazanchis@luxurycafe.et / Admin123!`.
+
+---
+
+## Admin device preferences and 9E operator notes
+
+These settings are **device-local** (stored in the browser on each admin
+terminal) — they are intentionally not saved to the server or synced between
+devices.
+
+- [ ] **Alert sound** — Settings → Device Preferences (or the bell/sound toggle):
+      turn the paid-order chime on or off and press **Play test chime**. The
+      preference key is `dms_admin_sound_muted_v1`. If the browser blocks audio
+      until a user gesture, interact with the admin page once and test again.
+- [ ] **Auto-print receipt** — Settings → Device Preferences: enable **Open
+      receipt for printing on new paid order** (`dms_admin_auto_print_v1`).
+      When a new order is paid, the admin opens a new pop-up window to the
+      receipt page and triggers the browser print dialog once. **Allow pop-ups
+      for the admin site** in the browser; the final print still goes through
+      the browser print dialog (and the OS printer settings).
+- [ ] **Print profile verification** — Settings → Receipt Printing shows the
+      branch **TIN** and a live **Print preview** built from the same shared
+      receipt layout used by customer receipts. Confirm the sample matches the
+      real output for 58 mm and 80 mm paper widths, header/footer text, logo
+      toggle, item-name language (`en` / `am` / `om`) and tax rate.
+- [ ] **Trilingual menu completeness** — In Admin → Foods, each item shows a
+      non-blocking completeness indicator for Amharic and Afaan Oromoo **name**
+      and **description** fields. Use the incompleteness filter/count to find
+      items still missing translations before launch. The editor groups fields
+      into English / Amharic / Afaan Oromoo sections.
+- [ ] **Menu editor fast operations** — From Admin → Foods you can toggle
+      available/sold-out inline (optimistic with rollback), duplicate an item
+      as an inactive `" (copy)"` copy, drag reorder (disabled while the
+      incompleteness filter is on), crop/aspect-fit a new image before upload,
+      reorder gallery images, set the primary image, and use **Preview menu**
+      to open the branch customer menu. Crops are exported as JPEG up to 1600px
+      on the longest edge; the first gallery image is the primary card image.
+- [ ] **Reports** — Presets Today / Yesterday / Last 7 days / This month /
+      Custom use `Africa/Addis_Ababa` calendar days (matching the backend).
+      **Compare to previous period** returns equal-length previous range totals
+      and deltas; CSV exports remain available for orders, items, days and
+      payments.
+- [ ] **Command palette** — Press **Ctrl+K / Cmd+K** in admin to jump to pages,
+      switch branches, open a food for editing, or search orders by number,
+      customer name or phone. Order search runs after 2 characters; local
+      Ethiopian numbers such as `0911234567` are matched against `+251…`
+      numbers. Selecting a food or order switches the active branch when needed.
+- [ ] **Admin trilingual UI** — Use the admin language switch (English / አማርኛ /
+      Afaan Oromoo) to verify dashboard, orders, payments, menu, reports,
+      settings, notifications and error/empty states. Dates and numbers follow
+      the selected locale.
+- [ ] **Deferred to 9F-2/3** — Backend support for food options/modifiers,
+      allergens, prep time and pairings already exists (9F-1). The corresponding
+      admin editor builder fields and deeper customer presentation are planned
+      for 9F-2/3 and are not yet exposed in the menu editor.

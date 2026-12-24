@@ -307,7 +307,7 @@ export default function AdminTablesPage() {
             </Button>
           </div>
           {!canCreate && (
-            <p className="text-[11px] text-amber-600 font-medium">
+            <p className="text-[11px] text-warning font-medium">
               {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
             </p>
           )}
@@ -379,7 +379,7 @@ export default function AdminTablesPage() {
                     </p>
                     <p className="text-[11px] text-on-surface-faint mt-0.5 flex items-center gap-1.5">
                       {!table.isActive && (
-                        <span className="font-semibold text-amber-600">
+                        <span className="font-semibold text-warning">
                           {t("Inactive", "የቦረቀ", "Dhaabate")}
                         </span>
                       )}
@@ -422,7 +422,7 @@ export default function AdminTablesPage() {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(table)}
-                      className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                      className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
                       aria-label={t("Delete", "ሰርዝ", "Haqi")}
                     >
                       <Trash2 className="w-4 h-4" />

@@ -4,6 +4,7 @@ import { useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
 
@@ -34,8 +35,10 @@ export default function Modal({
   children,
   size = "md",
   className,
-  closeLabel = "Close",
+  closeLabel,
 }: ModalProps) {
+  const { t } = useLanguage();
+  const resolvedCloseLabel = closeLabel ?? t("Close", "ዝጋ", "Cufi");
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -147,9 +150,9 @@ export default function Modal({
               <button
                 onClick={onClose}
                 className="-mr-1.5 -mt-1 flex h-9 w-9 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
-                aria-label={closeLabel}
+                aria-label={resolvedCloseLabel}
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 

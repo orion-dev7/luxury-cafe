@@ -25,22 +25,22 @@ export function AdminNotificationToast({
           <div
             className={`flex w-1.5 shrink-0 ${
               toast.type === "success"
-                ? "bg-emerald-500"
+                ? "bg-success"
                 : toast.type === "warning"
-                ? "bg-amber-500"
-                : "bg-blue-500"
+                ? "bg-warning"
+                : "bg-info"
             }`}
           />
           <div className="flex flex-1 items-start p-4">
             <div className="flex-shrink-0">
               {toast.type === "success" && (
-                <CheckCircle className="h-6 w-6 text-emerald-500" />
+                <CheckCircle className="h-6 w-6 text-success" />
               )}
               {toast.type === "warning" && (
-                <Bell className="h-6 w-6 text-amber-500 animate-bounce" />
+                <Bell className="h-6 w-6 text-warning animate-bounce" />
               )}
               {toast.type === "info" && (
-                <Info className="h-6 w-6 text-blue-500" />
+                <Info className="h-6 w-6 text-info" />
               )}
             </div>
             <div className="ml-3 w-0 flex-1 pt-0.5">

@@ -249,8 +249,8 @@ export default function AdminStaffPage() {
                       <span
                         className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                           member.role === "OWNER"
-                            ? "border-violet-200 bg-violet-50 text-violet-700"
-                            : "border-sky-200 bg-sky-50 text-sky-700"
+                            ? "border-primary/25 bg-primary-container text-on-primary-container"
+                            : "border-info/25 bg-info-container text-on-info-container"
                         }`}
                       >
                         <Shield className="w-3 h-3" />
@@ -288,7 +288,7 @@ export default function AdminStaffPage() {
                           </span>
                         ))
                       ) : (
-                        <span className="text-[10px] font-semibold text-amber-600">
+                        <span className="text-[10px] font-semibold text-warning">
                           {t("No branches assigned", "የተመደበ ቅርንጫፍ የለም", "Dameen ramadame hin jiru")}
                         </span>
                       )}
@@ -309,7 +309,7 @@ export default function AdminStaffPage() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(member)}
-                          className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                          className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
                           aria-label={t("Remove", "አስወግድ", "Haqi")}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -450,7 +450,7 @@ export default function AdminStaffPage() {
             />
             {form.isActive ? (
               <span className="inline-flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <UserCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                 {t("Active — can sign in", "ንቁ — መግባት ይችላል", "Socho'aa — seenuu danda'a")}
               </span>
             ) : (

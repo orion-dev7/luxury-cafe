@@ -144,10 +144,11 @@ const PAYMENT_STATUS_OPTIONS: PaymentStatus[] = [
 ];
 
 function BoardSkeleton() {
+  const { t } = useLanguage();
   return (
     <div
       role="status"
-      aria-label="Loading orders"
+      aria-label={t("Loading orders", "ትዕዛዞችን በመጫን ላይ", "Ajajawwan fe'aa jira")}
       className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
     >
       {Array.from({ length: 4 }).map((_, columnIndex) => (

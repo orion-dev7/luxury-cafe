@@ -2,6 +2,7 @@
 
 import { AlertTriangle, AlertCircle, Info, Loader2 } from "lucide-react";
 import Modal from "@/components/shared/Modal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type ConfirmVariant = "danger" | "warning" | "info";
 
@@ -19,22 +20,25 @@ interface ConfirmDialogProps {
 
 const variantConfig: Record<
   ConfirmVariant,
-  { icon: typeof AlertTriangle; container: string; button: string }
+  { icon: typeof AlertTriangle; container: string; button: string; text: string }
 > = {
   danger: {
     icon: AlertTriangle,
-    container: "bg-danger-container",
+    container: "bg-danger-container text-on-danger-container",
     button: "bg-danger",
+    text: "text-on-danger",
   },
   warning: {
     icon: AlertCircle,
-    container: "bg-warning-container",
+    container: "bg-warning-container text-on-warning-container",
     button: "bg-warning",
+    text: "text-on-warning",
   },
   info: {
     icon: Info,
-    container: "bg-info-container",
+    container: "bg-info-container text-on-info-container",
     button: "bg-info",
+    text: "text-on-info",
   },
 };
 
@@ -44,12 +48,15 @@ export default function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "danger",
   loading = false,
 }: ConfirmDialogProps) {
-  const { icon: Icon, container, button } = variantConfig[variant];
+  const { t } = useLanguage();
+  const resolvedConfirmLabel = confirmLabel ?? t("Confirm", "አረጋግጥ", "Mirkaneessi");
+  const resolvedCancelLabel = cancelLabel ?? t("Cancel", "ሰርዝ", "Haqi");
+  const { icon: Icon, container, button, text } = variantConfig[variant];
 
   return (
     <Modal
@@ -63,7 +70,7 @@ export default function ConfirmDialog({
         <div
           className={`flex items-center justify-center w-12 h-12 rounded-full ${container}`}
         >
-          <Icon className="w-6 h-6" />
+          <Icon className="w-6 h-6" aria-hidden="true" />
         </div>
 
         <div className="text-center">
@@ -79,15 +86,15 @@ export default function ConfirmDialog({
             disabled={loading}
             className="bg-surface-container-high text-on-surface rounded-lg px-4 py-2 text-sm hover:bg-surface-container-highest transition-colors disabled:opacity-50"
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </button>
           <button
             onClick={onConfirm}
             disabled={loading}
-            className={`${button} text-white rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center gap-2`}
+            className={`${button} ${text} rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center gap-2`}
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {confirmLabel}
+            {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+            {resolvedConfirmLabel}
           </button>
         </div>
       </div>
