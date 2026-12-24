@@ -15,6 +15,7 @@ interface ModalProps {
   children: React.ReactNode;
   size?: ModalSize;
   className?: string;
+  closeLabel?: string;
 }
 
 const sizeStyles: Record<ModalSize, string> = {
@@ -33,6 +34,7 @@ export default function Modal({
   children,
   size = "md",
   className,
+  closeLabel = "Close",
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -49,6 +51,35 @@ export default function Modal({
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen, onClose]);
 
+  // Trap Tab inside the dialog while open.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        dialogRef.current.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleTab);
+    return () => document.removeEventListener("keydown", handleTab);
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -63,9 +94,9 @@ export default function Modal({
     if (!isOpen || !dialogRef.current) return;
 
     const focusable = dialogRef.current.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
-    focusable?.focus();
+    (focusable ?? dialogRef.current).focus();
   }, [isOpen]);
 
   if (typeof window === "undefined") return null;
@@ -92,7 +123,8 @@ export default function Modal({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
-            className={`modal-card relative w-full bg-white rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto ${sizeStyles[size]} ${className ?? ""}`}
+            tabIndex={-1}
+            className={`modal-card relative max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xl outline-none ${sizeStyles[size]} ${className ?? ""}`}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
@@ -100,7 +132,10 @@ export default function Modal({
           >
             <div className="flex items-start justify-between p-6 pb-0">
               <div>
-                <h2 id={titleId} className="text-lg font-semibold text-on-surface">
+                <h2
+                  id={titleId}
+                  className="font-display text-xl font-semibold leading-tight text-on-surface"
+                >
                   {title}
                 </h2>
                 {description && (
@@ -111,8 +146,8 @@ export default function Modal({
               </div>
               <button
                 onClick={onClose}
-                className="p-1 -mt-1 -mr-1 text-on-surface-muted hover:text-on-surface rounded-lg hover:bg-surface-container-high transition-colors"
-                aria-label="Close modal"
+                className="-mr-1.5 -mt-1 flex h-9 w-9 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                aria-label={closeLabel}
               >
                 <X className="w-5 h-5" />
               </button>

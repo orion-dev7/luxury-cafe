@@ -97,7 +97,7 @@ export default function BranchPicker({
                 </div>
 
                 {branch.nameAm && (
-                  <p className="text-xs text-on-surface-muted font-amharic">
+                  <p className="text-xs text-on-surface-muted">
                     {branch.nameAm}
                   </p>
                 )}

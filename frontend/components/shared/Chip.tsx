@@ -21,6 +21,8 @@ interface ChipProps {
   size?: ChipSize;
   icon?: ReactNode;
   removable?: boolean;
+  onRemove?: () => void;
+  removeLabel?: string;
   selected?: boolean;
   onClick?: () => void;
   className?: string;
@@ -51,7 +53,7 @@ const softStyles: Record<ChipColor, string> = {
   warning: "bg-warning-container text-on-warning-container",
   danger: "bg-danger-container text-on-danger-container",
   info: "bg-info-container text-on-info-container",
-  neutral: "bg-surface-container text-on-surface-muted",
+  neutral: "bg-surface-container-high/70 text-on-surface-muted",
 };
 
 const sizeStyles: Record<ChipSize, string> = {
@@ -72,6 +74,8 @@ export function Chip({
   size = "md",
   icon,
   removable = false,
+  onRemove,
+  removeLabel = "Remove",
   selected = false,
   onClick,
   className = "",
@@ -85,17 +89,25 @@ export function Chip({
 
   const colorClasses = variantMap[variant][color];
 
-  const borderClass = variant === "outlined" ? "border border-current/30 bg-transparent" : "";
+  const borderClass =
+    variant === "outlined"
+      ? "border border-outline-variant bg-surface-container-lowest"
+      : "";
 
-  const selectedClass = selected ? "ring-2 ring-primary/50" : "";
+  const selectedClass = selected
+    ? "ring-2 ring-primary/60 ring-offset-1 ring-offset-surface"
+    : "";
 
-  const clickableClass = onClick ? "cursor-pointer hover:opacity-80" : "";
+  const clickableClass = onClick
+    ? "cursor-pointer hover:brightness-[0.97] focus-visible:outline-none"
+    : "";
 
   return (
     <span
-      className={`rounded-full font-medium inline-flex items-center gap-1 transition-all ${colorClasses} ${borderClass} ${sizeStyles[size]} ${selectedClass} ${clickableClass} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full font-semibold transition-all duration-150 ${colorClasses} ${borderClass} ${sizeStyles[size]} ${selectedClass} ${clickableClass} ${className}`}
       onClick={onClick}
       role={onClick ? "button" : undefined}
+      aria-pressed={onClick ? selected : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={
         onClick
@@ -117,13 +129,14 @@ export function Chip({
       {removable && (
         <button
           type="button"
-          className="ml-0.5 hover:bg-black/10 rounded-full w-4 h-4 flex items-center justify-center"
+          className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full hover:bg-black/10"
           onClick={(e) => {
             e.stopPropagation();
+            onRemove?.();
           }}
-          aria-label="Remove"
+          aria-label={removeLabel}
         >
-          <X size={iconSizeStyles[size]} />
+          <X size={iconSizeStyles[size]} aria-hidden="true" />
         </button>
       )}
     </span>

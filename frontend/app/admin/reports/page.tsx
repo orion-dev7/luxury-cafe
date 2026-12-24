@@ -81,10 +81,10 @@ export default function AdminReportsPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      toast({ title: t("Report exported"), type: "success" });
+      toast({ title: t("Report exported", "ሪፖርት ተልኳል", "Gabaasni ergameera"), type: "success" });
     } catch (err) {
       toast({
-        title: t("Could not export report"),
+        title: t("Could not export report", "ሪፖርቱን መላክ አልተቻለም", "Gabaasa erguu hin dandeenye"),
         description: err instanceof Error ? err.message : undefined,
         type: "error",
       });
@@ -102,34 +102,34 @@ export default function AdminReportsPage() {
   const summaryCards = summary
     ? [
         {
-          label: t("Revenue"),
+          label: t("Revenue", "ገቢ", "Galii"),
           value: formatCurrency(summary.revenue),
           icon: <Banknote className="w-5 h-5" />,
-          hint: t("Paid orders in range"),
+          hint: t("Paid orders in range", "በክልሉ የተከፈሉ ትዕዛዞች", "Ajajawwan kaffalaman gosa kana keessatti"),
         },
         {
-          label: t("Orders"),
+          label: t("Orders", "ትዕዛዞች", "Ajajawwan"),
           value: formatNumber(summary.orderCount, 0),
           icon: <ShoppingBag className="w-5 h-5" />,
-          hint: t("Paid orders in range"),
+          hint: t("Paid orders in range", "በክልሉ የተከፈሉ ትዕዛዞች", "Ajajawwan kaffalaman gosa kana keessatti"),
         },
         {
-          label: t("Average Order"),
+          label: t("Average Order", "አማካይ ትዕዛዝ", "Ajaja Giddugaleessaa"),
           value: formatCurrency(summary.avgOrder),
           icon: <Receipt className="w-5 h-5" />,
-          hint: t("Revenue ÷ orders"),
+          hint: t("Revenue ÷ orders", "ገቢ ÷ ትዕዛዞች", "Galii ÷ ajajawwan"),
         },
         {
-          label: t("VAT (included)"),
+          label: t("VAT (included)", "ቫት (ተካቷል)", "VAT (dabalameera)"),
           value: formatCurrency(summary.vat),
           icon: <Percent className="w-5 h-5" />,
-          hint: t("Included in revenue"),
+          hint: t("Included in revenue", "በገቢው ውስጥ ተካቷል", "Galii keessatti dabalameera"),
         },
         {
-          label: t("Delivery Fees"),
+          label: t("Delivery Fees", "የማድረሻ ክፍያዎች", "Kaffaltiiwwan Geessuu"),
           value: formatCurrency(summary.deliveryFees),
           icon: <Truck className="w-5 h-5" />,
-          hint: t("Collected delivery fees"),
+          hint: t("Collected delivery fees", "የተሰበሰቡ የማድረሻ ክፍያዎች", "Kaffaltiiwwan geessuu sassaabaman"),
         },
       ]
     : [];
@@ -138,10 +138,10 @@ export default function AdminReportsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-          {t("Reports")}
+          {t("Reports", "ሪፖርቶች", "Gabaasawwan")}
         </h1>
         <p className="text-xs text-on-surface-muted font-medium mt-1">
-          {t("Paid-order revenue, VAT and item performance for a date range.")}
+          {t("Paid-order revenue, VAT and item performance for a date range.", "ለተወሰነ የቀን ክልል የተከፈለ ገቢ፣ ቫት እና የእቃ አፈጻጸም።", "Gosa guyyaa kanaaf galii ajaja kaffalamee, VAT fi raawwii meeshaalee.")}
         </p>
       </div>
 
@@ -153,7 +153,7 @@ export default function AdminReportsPage() {
               htmlFor="report-from"
               className="block text-[11px] font-semibold text-on-surface-muted mb-1"
             >
-              {t("From")}
+              {t("From", "ከ", "Irraa")}
             </label>
             <input
               id="report-from"
@@ -169,7 +169,7 @@ export default function AdminReportsPage() {
               htmlFor="report-to"
               className="block text-[11px] font-semibold text-on-surface-muted mb-1"
             >
-              {t("To")}
+              {t("To", "እስከ", "Hanga")}
             </label>
             <input
               id="report-to"
@@ -190,7 +190,7 @@ export default function AdminReportsPage() {
               disabled={rangeInvalid || Boolean(exporting)}
               onClick={() => handleExport("orders")}
             >
-              {t("Orders CSV")}
+              {t("Orders CSV", "የትዕዛዞች CSV", "CSV Ajajawwan")}
             </Button>
             <Button
               variant="secondary"
@@ -200,7 +200,7 @@ export default function AdminReportsPage() {
               disabled={rangeInvalid || Boolean(exporting)}
               onClick={() => handleExport("items")}
             >
-              {t("Items CSV")}
+              {t("Items CSV", "የእቃዎች CSV", "CSV Meeshaalee")}
             </Button>
             <Button
               variant="secondary"
@@ -210,7 +210,7 @@ export default function AdminReportsPage() {
               disabled={rangeInvalid || Boolean(exporting)}
               onClick={() => handleExport("days")}
             >
-              {t("Days CSV")}
+              {t("Days CSV", "የቀኖች CSV", "CSV Guyyaa")}
             </Button>
             <Button
               variant="secondary"
@@ -220,35 +220,35 @@ export default function AdminReportsPage() {
               disabled={rangeInvalid || Boolean(exporting)}
               onClick={() => handleExport("payments")}
             >
-              {t("Payments CSV")}
+              {t("Payments CSV", "የክፍያዎች CSV", "CSV Kaffaltiiwwan")}
             </Button>
           </div>
         </div>
 
         {rangeInvalid && (
           <p className="text-[11px] font-semibold text-rose-600">
-            {t("The start date must be on or before the end date.")}
+            {t("The start date must be on or before the end date.", "የመጀመሪያው ቀን በመጨረሻው ቀን ላይ ወይም ከዚያ በፊት መሆን አለበት።", "Guyyaan jalqabaa guyyaa xumuraa irratti ykn dura ta'uu qaba.")}
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-faint font-medium">
           <Clock className="w-3.5 h-3.5" />
           {isFetching && !isLoading
-            ? t("Refreshing…")
-            : t("Totals include paid orders only.")}
+            ? t("Refreshing…", "በማደስ ላይ…", "Haaromsaa jira…")
+            : t("Totals include paid orders only.", "ድምሩ የተከፈሉ ትዕዛዞችን ብቻ ያካትታል።", "Waliigalli ajajawwan kaffalaman qofa dabalata.")}
         </div>
       </div>
 
       {isLoading && !rangeInvalid && (
         <div className="flex items-center justify-center py-24">
-          <LoadingSpinner size="lg" label={t("Loading reports…")} />
+          <LoadingSpinner size="lg" label={t("Loading reports…", "ሪፖርቶችን በመጫን ላይ…", "Gabaasawwan fe'aa jira…")} />
         </div>
       )}
 
       {isError && !isLoading && !rangeInvalid && (
         <ErrorState
-          title={t("Failed to load reports")}
-          description={t("Please try again in a moment.")}
+          title={t("Failed to load reports", "ሪፖርቶችን መጫን አልተሳካም", "Gabaasawwan fe'uu hin milkoofne")}
+          description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
           onRetry={() => refetch()}
         />
       )}
@@ -284,18 +284,18 @@ export default function AdminReportsPage() {
             <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
               <div className="px-5 py-4 border-b border-outline-variant/40">
                 <h2 className="text-sm font-bold text-on-surface">
-                  {t("By Day")}
+                  {t("By Day", "በቀን", "Guyyaan")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Daily paid revenue")}
+                  {t("Daily paid revenue", "የቀን የተከፈለ ገቢ", "Galii guyyaa kaffalame")}
                 </p>
               </div>
 
               {data.byDay.length === 0 ? (
                 <EmptyState
                   icon={<FileText className="w-7 h-7" />}
-                  title={t("No sales in this range")}
-                  description={t("Try a wider date range.")}
+                  title={t("No sales in this range", "በዚህ ክልል ሽያጭ የለም", "Gosa kana keessatti gurgurtaan hin jiru")}
+                  description={t("Try a wider date range.", "ሰፋ ያለ የቀን ክልል ይሞክሩ።", "Gosa guyyaa bal'aa yaali.")}
                   className="py-10"
                 />
               ) : (
@@ -340,30 +340,30 @@ export default function AdminReportsPage() {
             <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
               <div className="px-5 py-4 border-b border-outline-variant/40">
                 <h2 className="text-sm font-bold text-on-surface">
-                  {t("By Order Type")}
+                  {t("By Order Type", "በትዕዛዝ ዓይነት", "Gosa Ajajaan")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Revenue per service type")}
+                  {t("Revenue per service type", "በአገልግሎት ዓይነት ገቢ", "Galii gosa tajaajilaatiin")}
                 </p>
               </div>
 
               {data.byType.length === 0 ? (
                 <EmptyState
                   icon={<ShoppingBag className="w-7 h-7" />}
-                  title={t("No orders in this range")}
-                  description={t("Paid orders will be summarised here.")}
+                  title={t("No orders in this range", "በዚህ ክልል ትዕዛዝ የለም", "Gosa kana keessatti ajajni hin jiru")}
+                  description={t("Paid orders will be summarised here.", "የተከፈሉ ትዕዛዞች እዚህ ይጠቃለላሉ።", "Ajajawwan kaffalaman asitti ni cuunfamu.")}
                   className="py-10"
                 />
               ) : (
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
-                      <th className="px-5 py-2.5 font-bold">{t("Type")}</th>
+                      <th className="px-5 py-2.5 font-bold">{t("Type", "አይነት", "Gosa")}</th>
                       <th className="px-5 py-2.5 font-bold text-right">
-                        {t("Orders")}
+                        {t("Orders", "ትዕዛዞች", "Ajajawwan")}
                       </th>
                       <th className="px-5 py-2.5 font-bold text-right">
-                        {t("Revenue")}
+                        {t("Revenue", "ገቢ", "Galii")}
                       </th>
                     </tr>
                   </thead>
@@ -393,10 +393,10 @@ export default function AdminReportsPage() {
               <Banknote className="w-4 h-4 text-on-surface-faint" />
               <div>
                 <h2 className="text-sm font-bold text-on-surface">
-                  {t("By Payment Method")}
+                  {t("By Payment Method", "በክፍያ ዘዴ", "Mala Kaffaltiitiin")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Revenue per payment method")}
+                  {t("Revenue per payment method", "በክፍያ ዘዴ ገቢ", "Galii mala kaffaltiitiin")}
                 </p>
               </div>
             </div>
@@ -404,20 +404,20 @@ export default function AdminReportsPage() {
             {!data.byPaymentMethod || data.byPaymentMethod.length === 0 ? (
               <EmptyState
                 icon={<Banknote className="w-7 h-7" />}
-                title={t("No payments in this range")}
-                description={t("Paid orders will be summarised by method here.")}
+                title={t("No payments in this range", "በዚህ ክልል ክፍያ የለም", "Gosa kana keessatti kaffaltiin hin jiru")}
+                description={t("Paid orders will be summarised by method here.", "የተከፈሉ ትዕዛዞች በእዚህ በዘዴ ይጠቃለላሉ።", "Ajajawwan kaffalaman asitti malaan ni cuunfamu.")}
                 className="py-10"
               />
             ) : (
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
-                    <th className="px-5 py-2.5 font-bold">{t("Method")}</th>
+                    <th className="px-5 py-2.5 font-bold">{t("Method", "ዘዴ", "Mala")}</th>
                     <th className="px-5 py-2.5 font-bold text-right">
-                      {t("Orders")}
+                      {t("Orders", "ትዕዛዞች", "Ajajawwan")}
                     </th>
                     <th className="px-5 py-2.5 font-bold text-right">
-                      {t("Revenue")}
+                      {t("Revenue", "ገቢ", "Galii")}
                     </th>
                   </tr>
                 </thead>
@@ -446,10 +446,10 @@ export default function AdminReportsPage() {
               <Package className="w-4 h-4 text-on-surface-faint" />
               <div>
                 <h2 className="text-sm font-bold text-on-surface">
-                  {t("Top Items")}
+                  {t("Top Items", "ከፍተኛ እቃዎች", "Meeshaalee Olii")}
                 </h2>
                 <p className="text-[11px] text-on-surface-muted mt-0.5">
-                  {t("Best sellers by quantity in this range")}
+                  {t("Best sellers by quantity in this range", "በዚህ ክልል በብዛት የተሸጡ", "Turuu baay'inaan gosa kana keessatti")}
                 </p>
               </div>
             </div>
@@ -457,8 +457,8 @@ export default function AdminReportsPage() {
             {data.topItems.length === 0 ? (
               <EmptyState
                 icon={<Package className="w-7 h-7" />}
-                title={t("No items sold in this range")}
-                description={t("Paid orders will rank your dishes here.")}
+                title={t("No items sold in this range", "በዚህ ክልል የተሸጠ እቃ የለም", "Gosa kana keessatti meeshaan gurgurame hin jiru")}
+                description={t("Paid orders will rank your dishes here.", "የተከፈሉ ትዕዛዞች ምግቦችዎን እዚህ ደረጃ ይሰጣሉ።", "Ajajawwan kaffalaman nyaatota kee asitti sadarkaa kenna.")}
                 className="py-10"
               />
             ) : (
@@ -477,7 +477,7 @@ export default function AdminReportsPage() {
                       </span>
                       <span className="block text-[11px] text-on-surface-faint">
                         <span className="tabular-nums">{item.quantity}</span>{" "}
-                        {t("sold")}
+                        {t("sold", "ተሸጠ", "gurgurame")}
                       </span>
                     </span>
                     <span className="font-bold text-on-surface shrink-0 tabular-nums">

@@ -224,21 +224,21 @@ function AdminShellInner({
 
   const connectionLabel =
     connectionStatus === "connected"
-      ? t("Live")
+      ? t("Live", "ቀጥታ", "Kallattii")
       : connectionStatus === "connecting"
-        ? t("Syncing")
+        ? t("Syncing", "በማመሳሰል ላይ", "Walsimsiisaa jira")
         : connectionStatus === "idle"
-          ? t("Idle")
-          : t("Offline");
+          ? t("Idle", "በመጠበቅ ላይ", "Duubatti")
+          : t("Offline", "ከመስመር ውጭ", "Offline");
 
   const connectionTitle =
     connectionStatus === "connected"
-      ? t("Connected to real-time updates")
+      ? t("Connected to real-time updates", "ከቅጽበታዊ ዝማኔዎች ጋር ተገናኝቷል", "Haaromsa yeroo qabatamaa waliin wal qunnameera")
       : connectionStatus === "connecting"
-        ? t("Connecting to real-time updates…")
+        ? t("Connecting to real-time updates…", "ከቅጽበታዊ ዝማኔዎች ጋር በመገናኘት ላይ…", "Haaromsa yeroo qabatamaa waliin wal qunnamaa jira…")
         : connectionStatus === "idle"
-          ? t("Select a branch to receive live updates")
-          : t("Disconnected — reconnecting…");
+          ? t("Select a branch to receive live updates", "ቀጥታ ዝማኔዎችን ለመቀበል ቅርንጫፍ ይምረጡ", "Haaromsa kallattii fudhachuuf damee filadhu")
+          : t("Disconnected — reconnecting…", "ተቋርጧል — በድጋሚ በመገናኘት ላይ…", "Citemeera — irra deebi'amee wal qunnamaa jira…");
 
   const handleLogout = () => {
     localStorage.removeItem("admin_token");
@@ -249,7 +249,7 @@ function AdminShellInner({
   return (
     <div className="min-h-screen bg-surface flex flex-col md:flex-row font-sans antialiased">
       <a href="#main-content" className="skip-link">
-        {t("Skip to content")}
+        {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
       </a>
 
       {/* Mobile top bar */}
@@ -259,7 +259,7 @@ function AdminShellInner({
             <Store className="w-4 h-4" />
           </div>
           <span className="font-semibold text-on-surface text-sm tracking-tight truncate">
-            {t("Luxury Café")}
+            {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
           </span>
         </div>
 
@@ -300,7 +300,7 @@ function AdminShellInner({
             type="button"
             onClick={() => setMobileMenuOpen((current) => !current)}
             className="touch-target p-1.5 rounded-lg text-on-surface-muted hover:bg-surface-container transition-colors"
-            aria-label={t("Toggle navigation")}
+            aria-label={t("Toggle navigation", "ዳሰሳ ቀያይር", "Daawwachuu Jijjiiri")}
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? (
@@ -343,10 +343,10 @@ function AdminShellInner({
             </div>
             <div>
               <h2 className="text-sm font-bold text-on-surface tracking-tight">
-                {t("Luxury Café")}
+                {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
               </h2>
               <p className="text-[11px] font-medium text-on-surface-faint">
-                {t("Branch Management")}
+                {t("Branch Management", "የቅርንጫፍ አስተዳደር", "Bulchiinsa Damee")}
               </p>
             </div>
           </div>
@@ -354,7 +354,7 @@ function AdminShellInner({
           {/* Branch selector */}
           <div className="md:block pt-1">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-faint mb-1.5 px-1">
-              {t("Active Branch")}
+              {t("Active Branch", "ንቁ ቅርንጫፍ", "Damee Socho'aa")}
             </label>
             <BranchSwitcher variant="sidebar" />
           </div>
@@ -440,8 +440,8 @@ function AdminShellInner({
               type="button"
               onClick={handleLogout}
               className="p-2 text-danger hover:bg-danger-container rounded-lg transition-colors"
-              title={t("Log out")}
-              aria-label={t("Log out")}
+              title={t("Log out", "ውጣ", "Ba'i")}
+              aria-label={t("Log out", "ውጣ", "Ba'i")}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -534,12 +534,10 @@ function AdminShellInner({
               <span className="mt-1.5 w-2 h-2 rounded-full bg-danger animate-pulse shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-on-surface">
-                  {t("Connection lost — reconnecting…")}
+                  {t("Connection lost — reconnecting…", "ግንኙነት ተቋርጧል — በድጋሚ በመገናኘት ላይ…", "Wal qunnamtiin addaan citeera — irra deebi'amee wal qunnamaa jira…")}
                 </p>
                 <p className="text-on-surface-muted mt-0.5">
-                  {t(
-                    "Live updates are paused. Anything missed will be replayed automatically when the connection returns.",
-                  )}
+                  {t("Live updates are paused. Anything missed will be replayed automatically when the connection returns.", "ቀጥታ ዝማኔዎች �ቆመዋል። የቀረው ግንኙነቱ ሲመለስ በራስ-ሰር ይታደሳል።", "Haaromsi kallattii dhaabateera. Kan hafe wal qunnamtiin yeroo deebi'u ofumaan ni irra deebi'ama.")}
                 </p>
               </div>
             </div>
@@ -556,7 +554,7 @@ function AdminShellInner({
       <nav
         data-testid="admin-bottom-nav"
         className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur border-t border-outline-variant/60 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
-        aria-label={t("Primary")}
+        aria-label={t("Primary", "ዋና", "Ijoo")}
       >
         <div className="flex items-stretch px-2 pt-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] gap-1">
           {[
@@ -582,7 +580,7 @@ function AdminShellInner({
                   key="nav-more"
                   type="button"
                   onClick={() => setMobileMenuOpen((current) => !current)}
-                  aria-label={t("All")}
+                  aria-label={t("All", "ሁሉም", "Hunda")}
                   className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
                 >
                   <span
@@ -601,7 +599,7 @@ function AdminShellInner({
                         : "text-on-surface-faint"
                     }`}
                   >
-                    {t("All")}
+                    {t("All", "ሁሉም", "Hunda")}
                   </span>
                 </button>
               );

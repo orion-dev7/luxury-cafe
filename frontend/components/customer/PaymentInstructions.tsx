@@ -98,16 +98,13 @@ export default function PaymentInstructions({
       <div className="space-y-1">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
           <ShieldCheck className="h-3.5 w-3.5" />
-          {t("Secure direct transfer", "ቀጥታ ዝውውር")}
+          {t("Secure direct transfer", "ቀጥታ ዝውውር", "Dabarsa Kallattii Nageenya Qabu")}
         </span>
         <h2 className="text-base font-black text-on-surface">
-          {t("Pay for your order", "ለትዕዛዝዎ ይክፈሉ")}
+          {t("Pay for your order", "ለትዕዛዝዎ ይክፈሉ", "Ajaja kee kaffali")}
         </h2>
         <p className="text-xs leading-relaxed text-on-surface-muted">
-          {t(
-            "Transfer the exact amount to the branch account below, then submit your transaction reference. Your order only goes to the kitchen once payment is verified.",
-            "ትክክለኛውን መጠን ወደ ከዚህ በታች ወደሚገኘው የቅርንጫፍ አካውንት ያስተላልፉ፣ ከዚያ የግብይት ማጣቀሻዎን ያስገቡ። ክፍያው ከተረጋገጠ በኋላ ብቻ ትዕዛዝዎ ወደ ኩሽና ይሄዳል።",
-          )}
+          {t("Transfer the exact amount to the branch account below, then submit your transaction reference. Your order only goes to the kitchen once payment is verified.", "ትክክለኛውን መጠን ወደ ከዚህ በታች ወደሚገኘው የቅርንጫፍ አካውንት ያስተላልፉ፣ ከዚያ የግብይት ማጣቀሻዎን ያስገቡ። ክፍያው ከተረጋገጠ በኋላ ብቻ ትዕዛዝዎ ወደ ኩሽና ይሄዳል።", "Hangii sirrii herrega damee jala jiru irratti dabarsiitii wabii daldalaa kee galchi. Ajajni kee kaffaltiin mirkanaa'e booda qofa kushinaatti deema.")}
         </p>
       </div>
 
@@ -115,7 +112,7 @@ export default function PaymentInstructions({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-primary/20 bg-primary-container/40 p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
-            {t("Exact amount", "ትክክለኛ መጠን")}
+            {t("Exact amount", "ትክክለኛ መጠን", "Hangii sirrii")}
           </p>
           <div className="mt-1 flex items-center justify-between gap-2">
             <p className="text-2xl font-black tabular-nums text-primary">
@@ -124,17 +121,17 @@ export default function PaymentInstructions({
             {copyButton(
               "amount",
               String(amount),
-              t("Copy amount", "መጠን ቅዳ"),
+              t("Copy amount", "መጠን ቅዳ", "Hangii garagalchi"),
             )}
           </div>
           <p className="mt-1 text-[10px] text-on-surface-faint">
-            {t("VAT included — no extra fees", "ቫት ተካቷል — ተጨማሪ ክፍያ የለም")}
+            {t("VAT included — no extra fees", "ቫት ተካቷል — ተጨማሪ ክፍያ የለም", "VAT dabaleera — kaffaltiin dabalataa hin jiru")}
           </p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
-            {t("Order reference", "የትዕዛዝ ማጣቀሻ")}
+            {t("Order reference", "የትዕዛዝ ማጣቀሻ", "Wabii ajajaa")}
           </p>
           <div className="mt-1 flex items-center justify-between gap-2">
             <p className="font-mono text-lg font-black tracking-tight text-on-surface">
@@ -143,14 +140,11 @@ export default function PaymentInstructions({
             {copyButton(
               "order",
               orderNumber,
-              t("Copy order reference", "የትዕዛዝ ማጣቀሻ ቅዳ"),
+              t("Copy order reference", "የትዕዛዝ ማጣቀሻ ቅዳ", "Wabii ajajaa garagalchi"),
             )}
           </div>
           <p className="mt-1 text-[10px] text-on-surface-faint">
-            {t(
-              "Use this as the transfer remark",
-              "ይህንን እንደ ዝውውር ማስታወሻ ይጠቀሙ",
-            )}
+            {t("Use this as the transfer remark", "ይህንን እንደ ዝውውር ማስታወሻ ይጠቀሙ", "Kana akka yaadannoo dabarsaatti fayyadami")}
           </p>
         </div>
       </div>
@@ -158,14 +152,11 @@ export default function PaymentInstructions({
       {/* Branch accounts */}
       <div className="space-y-2">
         <p className="text-[10px] font-bold uppercase tracking-wider text-outline">
-          {t("Branch receiving accounts", "የቅርንጫፍ መቀበያ አካውንቶች")}
+          {t("Branch receiving accounts", "የቅርንጫፍ መቀበያ አካውንቶች", "Herrega fudhattoota damee")}
         </p>
         {sortedAccounts.length === 0 ? (
           <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            {t(
-              "No receiving account is configured yet. Please contact the branch.",
-              "የመቀበያ አካውንት አልተዘጋጀም። እባክዎ ቅርንጫፉን ያገናኙ።",
-            )}
+            {t("No receiving account is configured yet. Please contact the branch.", "የመቀበያ አካውንት አልተዘጋጀም። እባክዎ ቅርንጫፉን ያገናኙ።", "Ammaaf herregni fudhattootaa hin qindaa'in. Maaloo damee qunnami.")}
           </p>
         ) : (
           sortedAccounts.map((account, index) => {
@@ -193,7 +184,7 @@ export default function PaymentInstructions({
                       </span>
                       {account.isDefault && (
                         <span className="rounded-full bg-primary-container px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
-                          {t("Recommended", "የሚመከር")}
+                          {t("Recommended", "የሚመከር", "Gorfame")}
                         </span>
                       )}
                     </div>
@@ -207,12 +198,12 @@ export default function PaymentInstructions({
                   {copyButton(
                     copyKey,
                     account.accountNumber,
-                    t("Copy account number", "የአካውንት ቁጥር ቅዳ"),
+                    t("Copy account number", "የአካውንት ቁጥር ቅዳ", "Lakkoofsa herregaa garagalchi"),
                   )}
                 </div>
                 {account.instructions && (
                   <p className="mt-2 text-[11px] leading-relaxed text-on-surface-faint">
-                    {t(account.instructions)}
+                    {account.instructions}
                   </p>
                 )}
               </div>
@@ -226,32 +217,20 @@ export default function PaymentInstructions({
         <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-on-surface">
             <Smartphone className="h-3.5 w-3.5 text-primary" />
-            {t("Telebirr steps", "የቴሌብር ደረጃዎች")}
+            {t("Telebirr steps", "የቴሌብር ደረጃዎች", "Tarkaanfiiwwan Telebirr")}
           </p>
           <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-on-surface-muted">
             <li>
-              {t(
-                "Open Telebirr and choose Send Money.",
-                "ቴሌብርን ይክፈቱና ገንዘብ ላክን ይምረጡ።",
-              )}
+              {t("Open Telebirr and choose Send Money.", "ቴሌብርን ይክፈቱና ገንዘብ ላክን ይምረጡ።", "Telebirr baniitii Send Money filadhu.")}
             </li>
             <li>
-              {t(
-                "Send the exact amount to the Telebirr number above.",
-                "ትክክለኛውን መጠን ከላይ ወደሚገኘው የቴሌብር ቁጥር ይላኩ።",
-              )}
+              {t("Send the exact amount to the Telebirr number above.", "ትክክለኛውን መጠን ከላይ ወደሚገኘው የቴሌብር ቁጥር ይላኩ።", "Hangii sirrii lakkoofsa Telebirr olii irratti ergi.")}
             </li>
             <li>
-              {t(
-                "Copy the transaction number from the confirmation SMS.",
-                "የግብይት ቁጥሩን ከማረጋገጫ SMS ይቅዱ።",
-              )}
+              {t("Copy the transaction number from the confirmation SMS.", "የግብይት ቁጥሩን ከማረጋገጫ SMS ይቅዱ።", "Lakkoofsa daldalaa SMS mirkaneessaa irraa garagalchi.")}
             </li>
             <li>
-              {t(
-                "Tap “I’ve paid” and enter the reference below.",
-                "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።",
-              )}
+              {t("Tap “I’ve paid” and enter the reference below.", "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።", "“Kaffaleera” tuqiitii wabii jalaa galchi.")}
             </li>
           </ol>
         </div>
@@ -259,32 +238,20 @@ export default function PaymentInstructions({
         <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-on-surface">
             <Building2 className="h-3.5 w-3.5 text-primary" />
-            {t("CBE / bank steps", "የCBE / ባንክ ደረጃዎች")}
+            {t("CBE / bank steps", "የCBE / ባንክ ደረጃዎች", "Tarkaanfiiwwan CBE / baankii")}
           </p>
           <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-on-surface-muted">
             <li>
-              {t(
-                "Open your CBE app or visit a branch.",
-                "የCBE አፕሊኬሽንዎን ይክፈቱ ወይም ቅርንጫፍ ይጎብኙ።",
-              )}
+              {t("Open your CBE app or visit a branch.", "የCBE አፕሊኬሽንዎን ይክፈቱ ወይም ቅርንጫፍ ይጎብኙ።", "Appii CBE kee bani ykn damee daawwadhu.")}
             </li>
             <li>
-              {t(
-                "Transfer the exact amount to the bank account above.",
-                "ትክክለኛውን መጠን ከላይ ወደሚገኘው የባንክ አካውንት ያስተላልፉ።",
-              )}
+              {t("Transfer the exact amount to the bank account above.", "ትክክለኛውን መጠን ከላይ ወደሚገኘው የባንክ አካውንት ያስተላልፉ።", "Hangii sirrii herrega baankii olii irratti dabarsi.")}
             </li>
             <li>
-              {t(
-                "Keep the transaction reference from the receipt or SMS.",
-                "የግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ያስቀምጡ።",
-              )}
+              {t("Keep the transaction reference from the receipt or SMS.", "የግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ያስቀምጡ።", "Wabii daldalaa nagahee ykn SMS irraa tursi.")}
             </li>
             <li>
-              {t(
-                "Tap “I’ve paid” and enter the reference below.",
-                "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።",
-              )}
+              {t("Tap “I’ve paid” and enter the reference below.", "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።", "“Kaffaleera” tuqiitii wabii jalaa galchi.")}
             </li>
           </ol>
         </div>
@@ -295,7 +262,7 @@ export default function PaymentInstructions({
         onClick={onPaid}
         className="w-full rounded-2xl bg-primary px-5 py-3.5 text-sm font-bold text-on-primary shadow-sm transition-opacity hover:opacity-90 active:scale-[0.99]"
       >
-        {t("I’ve paid — enter transaction reference", "ከፍያለሁ — የግብይት ማጣቀሻ አስገባ")}
+        {t("I’ve paid — enter transaction reference", "ከፍያለሁ — የግብይት ማጣቀሻ አስገባ", "Kaffaleera — wabii daldalaa galchi")}
       </button>
 
       {branchName && (

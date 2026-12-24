@@ -107,13 +107,13 @@ export default function AdminCategoriesPage() {
       invalidate();
       setModalOpen(false);
       toast({
-        title: editing ? t("Category updated") : t("Category created"),
+        title: editing ? t("Category updated", "ምድብ ተሻሽሏል", "Ramaddiin haaromfameera") : t("Category created", "ምድብ ተፈጥሯል", "Ramaddiin uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save category"),
+        title: t("Could not save category", "ምድቡን ማስቀመጥ አልተቻለም", "Ramaddii olkaawuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -125,12 +125,12 @@ export default function AdminCategoriesPage() {
     onSuccess: () => {
       invalidate();
       setDeleteTarget(null);
-      toast({ title: t("Category deleted"), type: "success" });
+      toast({ title: t("Category deleted", "ምድብ ተሰርዟል", "Ramaddiin haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       setDeleteTarget(null);
       toast({
-        title: t("Could not delete category"),
+        title: t("Could not delete category", "ምድቡን መሰረዝ አልተቻለም", "Ramaddii haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -143,7 +143,7 @@ export default function AdminCategoriesPage() {
     onSuccess: () => invalidate(),
     onError: (err: Error) => {
       toast({
-        title: t("Could not reorder categories"),
+        title: t("Could not reorder categories", "ምድቦችን እንደገና ማደራጀት አልተቻለም", "Ramaddiiwwan irra deebi'ii tartiibessuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -210,10 +210,10 @@ export default function AdminCategoriesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Categories")}
+            {t("Categories", "ምድቦች", "Ramaddiiwwan")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Organise each branch's menu into sections.")}
+            {t("Organise each branch's menu into sections.", "የእያንዳንዱን ቅርንጫፍ ምናሌ ወደ ክፍሎች ያደራጁ።", "Menyuu damee tokkoon tokkoon isaa gara kutaa-addaatti qindeessi.")}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -222,11 +222,11 @@ export default function AdminCategoriesPage() {
             disabled={!canCreate}
             icon={<Plus className="w-4 h-4" />}
           >
-            {t("New Category")}
+            {t("New Category", "አዲስ ምድብ", "Ramaddii Haaraa")}
           </Button>
           {!canCreate && (
             <p className="text-[11px] text-amber-600 font-medium">
-              {t("Select a specific branch first.")}
+              {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
             </p>
           )}
         </div>
@@ -234,9 +234,7 @@ export default function AdminCategoriesPage() {
 
       {!selectedBranch && (
         <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-xs text-on-surface-muted">
-          {t(
-            "You are viewing All Branches. Select one branch in the switcher to add, edit or reorder its categories.",
-          )}
+          {t("You are viewing All Branches. Select one branch in the switcher to add, edit or reorder its categories.", "ሁሉንም ቅርንጫፎች እያዩ ነው። ምድቦችን ለመጨመር፣ ለማርትዕ ወይም ለማደራጀት በመቀየሪያው ውስጥ አንድ ቅርንጫፍ ይምረጡ።", "Dameewwan Hunda ilaalaa jirta. Ramaddiiwwan dabaluu, gulaaluu ykn tartiibessuuf jijjiirraa keessatti damee tokko filadhu.")}
         </div>
       )}
 
@@ -255,14 +253,14 @@ export default function AdminCategoriesPage() {
 
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading categories…")} />
-            {t("Loading categories…")}
+            <LoadingSpinner size="sm" label={t("Loading categories…", "ምድቦችን በመጫን ላይ…", "Ramaddiiwwan fe'aa jira…")} />
+            {t("Loading categories…", "ምድቦችን በመጫን ላይ…", "Ramaddiiwwan fe'aa jira…")}
           </div>
         )}
 
         {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load categories")}
+            title={t("Failed to load categories", "ምድቦችን መጫን አልተሳካም", "Ramaddiiwwan fe'uu hin milkoofne")}
             onRetry={() => refetch()}
             className="py-8"
           />
@@ -271,8 +269,8 @@ export default function AdminCategoriesPage() {
         {!isLoading && !isError && categories.length === 0 && (
           <EmptyState
             icon={<FolderTree className="w-7 h-7" />}
-            title={t("No categories yet")}
-            description={t("Create your first menu section.")}
+            title={t("No categories yet", "እስካሁን ምድብ የለም", "Ammaaf ramaddiin hin jiru")}
+            description={t("Create your first menu section.", "የመጀመሪያ የምናሌ ክፍልዎን ፍጠሩ።", "Kutaa menyuu kee jalqabaa uumi.")}
             className="py-10"
           />
         )}
@@ -315,7 +313,7 @@ export default function AdminCategoriesPage() {
                 {selectedBranch && (
                   <span
                     className="cursor-grab active:cursor-grabbing text-on-surface-faint hover:text-on-surface"
-                    title={t("Drag to reorder")}
+                    title={t("Drag to reorder", "ለማደራጀት ጎትት", "Tartiibessuuf harkisi")}
                   >
                     <GripVertical className="w-4 h-4" />
                   </span>
@@ -327,7 +325,7 @@ export default function AdminCategoriesPage() {
                       onClick={() => moveCategory(category, -1)}
                       disabled={reorderMutation.isPending}
                       className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
-                      aria-label={t("Move up")}
+                      aria-label={t("Move up", "ወደ ላይ አንቀሳቅስ", "Ol sochi")}
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -336,7 +334,7 @@ export default function AdminCategoriesPage() {
                       onClick={() => moveCategory(category, 1)}
                       disabled={reorderMutation.isPending}
                       className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
-                      aria-label={t("Move down")}
+                      aria-label={t("Move down", "ወደ ታች አንቀሳቅስ", "Gadii sochi")}
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -358,13 +356,13 @@ export default function AdminCategoriesPage() {
                     )}
                     {!category.isActive && (
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
-                        {t("Hidden")}
+                        {t("Hidden", "የተደበቀ", "Dhokate")}
                       </span>
                     )}
                   </p>
                   <p className="text-[11px] text-on-surface-faint mt-0.5 flex flex-wrap items-center gap-2">
                     <span>
-                      {t("Order")}: {category.displayOrder}
+                      {t("Order", "ትዕዛዝ", "Ajaja")}: {category.displayOrder}
                     </span>
                     {!selectedBranch && branchName(category.branchId) && (
                       <span className="inline-flex items-center gap-1">
@@ -382,13 +380,13 @@ export default function AdminCategoriesPage() {
                     onClick={() => openEdit(category)}
                     icon={<Pencil className="w-3.5 h-3.5" />}
                   >
-                    {t("Edit")}
+                    {t("Edit", "አርትዕ", "Gulaali")}
                   </Button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(category)}
                     className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                    aria-label={t("Delete")}
+                    aria-label={t("Delete", "ሰርዝ", "Haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -402,7 +400,7 @@ export default function AdminCategoriesPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? t("Edit Category") : t("New Category")}
+        title={editing ? t("Edit Category", "ምድብ አርትዕ", "Ramaddii Gulaali") : t("New Category", "አዲስ ምድብ", "Ramaddii Haaraa")}
         size="sm"
       >
         <form
@@ -414,7 +412,7 @@ export default function AdminCategoriesPage() {
         >
           <div>
             <label htmlFor="cat-name" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Name")} *
+              {t("Name", "ስም", "Maqaa")} *
             </label>
             <input
               id="cat-name"
@@ -426,7 +424,7 @@ export default function AdminCategoriesPage() {
           </div>
           <div>
             <label htmlFor="cat-name-am" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Amharic name")}
+              {t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa")}
             </label>
             <input
               id="cat-name-am"
@@ -437,7 +435,7 @@ export default function AdminCategoriesPage() {
           </div>
           <div>
             <label htmlFor="cat-name-om" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Afaan Oromoo name")}
+              {t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo")}
             </label>
             <input
               id="cat-name-om"
@@ -448,7 +446,7 @@ export default function AdminCategoriesPage() {
           </div>
           <div>
             <label htmlFor="cat-order" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Display order")}
+              {t("Display order", "የማሳያ ቅደም ተከተል", "Tartiiba agarsiisaa")}
             </label>
             <input
               id="cat-order"
@@ -468,7 +466,7 @@ export default function AdminCategoriesPage() {
               onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
               className="rounded border-outline-variant"
             />
-            {t("Visible on the public menu")}
+            {t("Visible on the public menu", "በህዝባዊ ምናሌው ላይ ይታያል", "Menyuu uummataa irratti mul'ata")}
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -479,7 +477,7 @@ export default function AdminCategoriesPage() {
               onClick={() => setModalOpen(false)}
               disabled={saveMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -487,7 +485,7 @@ export default function AdminCategoriesPage() {
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >
-              {editing ? t("Save changes") : t("Create")}
+              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
@@ -499,13 +497,13 @@ export default function AdminCategoriesPage() {
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
-        title={t("Delete category?")}
+        title={t("Delete category?", "ምድቡን መሰረዝ?", "Ramaddii haquu?")}
         description={
           deleteTarget
-            ? `${t("Delete")} "${deleteTarget.name}"? ${t("This cannot be undone. Categories with items cannot be deleted.")}`
+            ? `${t("Delete", "ሰርዝ", "Haqi")} "${deleteTarget.name}"? ${t("This cannot be undone. Categories with items cannot be deleted.", "ይህ መመለስ አይቻልም። እቃ ያላቸው ምድቦች ሊሰረዙ አይችሉም።", "Kun hin deebi'u. Ramaddiiwwan meeshaa qaban hin haqamu.")}`
             : undefined
         }
-        confirmLabel={t("Delete")}
+        confirmLabel={t("Delete", "ሰርዝ", "Haqi")}
         variant="danger"
         loading={deleteMutation.isPending}
       />

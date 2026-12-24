@@ -19,7 +19,7 @@ export default function CustomerHeader({
 }: {
   settings: RestaurantSettings;
 }) {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const { tableNumber } = useCart();
   const isMounted = useSyncExternalStore(
     emptySubscribe,
@@ -139,9 +139,7 @@ export default function CustomerHeader({
                   {t("Fine Dining & Delicacies", "ጥሩ ምግብ እና ጣዕም", "Nyaata Biyyaa & Mi'aawaa")}
                 </span>
                 <h1
-                  className={`font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-tight drop-shadow-lg leading-tight ${
-                    language === "am" ? "font-amharic" : ""
-                  }`}
+                  className="font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-tight drop-shadow-lg leading-tight"
                 >
                   {localizedName}
                 </h1>

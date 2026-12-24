@@ -380,14 +380,14 @@ export default function AdminOrdersPage() {
     onSuccess: (_result, vars) => {
       invalidate();
       toast({
-        title: t("Order updated"),
-        description: `${t("Status changed to")} ${t(...labelOf(ORDER_STATUS_LABELS, vars.status))}.`,
+        title: t("Order updated", "ትዕዛዝ ተሻሽሏል", "Ajajni haaromfameera"),
+        description: `${t("Status changed to", "ሁኔታ ተቀይሯል ወደ", "Haalli jijjiirame gara")} ${t(...labelOf(ORDER_STATUS_LABELS, vars.status))}.`,
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not update order"),
+        title: t("Could not update order", "ትዕዛዙን ማዘመን አልተቻለም", "Ajaja haaromsuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -402,14 +402,14 @@ export default function AdminOrdersPage() {
       setShowCancel(false);
       setCancelReason("");
       toast({
-        title: t("Order cancelled"),
-        description: t("The customer will see this order as cancelled."),
+        title: t("Order cancelled", "ትዕዛዝ ተሰርዟል", "Ajajni haqameera"),
+        description: t("The customer will see this order as cancelled.", "ደንበኛው ይህን ትዕዛዝ እንደተሰረዘ ያያል።", "Maamilli ajaja kana akka haqameetti ni ilaata."),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not cancel order"),
+        title: t("Could not cancel order", "ትዕዛዙን መሰረዝ አልተቻለም", "Ajaja haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -441,14 +441,14 @@ export default function AdminOrdersPage() {
       invalidate();
       resetRefundForm();
       toast({
-        title: t("Refund recorded"),
-        description: t("The order was cancelled and marked as refunded."),
+        title: t("Refund recorded", "መመላሽ ተመዝግቧል", "Deebisuun galmeeffameera"),
+        description: t("The order was cancelled and marked as refunded.", "ትዕዛዙ ተሰርዟል እና ተመላሽ ሆኗል ተብሎ ተምልክቷል።", "Ajajni haqameera fi akka deebi'etti mallattoo godhameera."),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not record refund"),
+        title: t("Could not record refund", "መመላሽን መመዝገብ አልተቻለም", "Deebisuu galmeessuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -539,10 +539,10 @@ export default function AdminOrdersPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-          {t("Orders")}
+          {t("Orders", "ትዕዛዞች", "Ajajawwan")}
         </h1>
         <p className="text-xs text-on-surface-muted font-medium mt-1">
-          {t("Paid orders only — unpaid orders never reach the kitchen.")}
+          {t("Paid orders only — unpaid orders never reach the kitchen.", "የተከፈሉ ትዕዛዞች ብቻ — ያልተከፈሉ ትዕዛዞች ወደ ኩሽና አይደርሱም።", "Ajajawwan kaffalaman qofa — ajajawwan hin kaffalamne gonkumaa kushina hin geenyan.")}
         </p>
       </div>
 
@@ -560,7 +560,7 @@ export default function AdminOrdersPage() {
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
-              {t("Board")}
+              {t("Board", "ቦርድ", "Boordii")}
             </button>
             <button
               type="button"
@@ -572,7 +572,7 @@ export default function AdminOrdersPage() {
               }`}
             >
               <List className="w-3.5 h-3.5" />
-              {t("List")}
+              {t("List", "ዝርዝር", "Tarree")}
             </button>
           </div>
 
@@ -603,7 +603,7 @@ export default function AdminOrdersPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t("Search order #, name or phone…")}
+              placeholder={t("Search order #, name or phone…", "የትዕዛዝ #፣ ስም ወይም ስልክ ይፈልጉ…", "Lakkoofsa ajajaa #, maqaa ykn bilbila barbaadi…")}
               className="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
             />
           </div>
@@ -614,12 +614,12 @@ export default function AdminOrdersPage() {
               setPage(1);
             }}
             className="px-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
-            aria-label={t("Order type")}
+            aria-label={t("Order type", "የትዕዛዝ ዓይነት", "Gosa ajajaa")}
           >
-            <option value="ALL">{t("All Types")}</option>
-            <option value="DINE_IN">{t("Dine-in")}</option>
-            <option value="PICKUP">{t("Pickup")}</option>
-            <option value="DELIVERY">{t("Delivery")}</option>
+            <option value="ALL">{t("All Types", "ሁሉም ዓይነቶች", "Gosoota Hunda")}</option>
+            <option value="DINE_IN">{t("Dine-in", "በቦታው", "Asitti Nyaachuu")}</option>
+            <option value="PICKUP">{t("Pickup", "መውሰድ", "Fudhachuu")}</option>
+            <option value="DELIVERY">{t("Delivery", "ማድረስ", "Geessuu")}</option>
           </select>
           <select
             value={paymentStatus}
@@ -628,9 +628,9 @@ export default function AdminOrdersPage() {
               setPage(1);
             }}
             className="px-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
-            aria-label={t("Payment status")}
+            aria-label={t("Payment status", "የክፍያ ሁኔታ", "Haala kaffaltii")}
           >
-            <option value="ALL">{t("All Payment Statuses")}</option>
+            <option value="ALL">{t("All Payment Statuses", "ሁሉም የክፍያ ሁኔታዎች", "Haalota Kaffaltii Hunda")}</option>
             {PAYMENT_STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
                 {t(...labelOf(PAYMENT_STATUS_LABELS, status))}
@@ -639,7 +639,7 @@ export default function AdminOrdersPage() {
           </select>
           <div className="flex items-center gap-1.5">
             <label htmlFor="orders-from" className="sr-only">
-              {t("From")}
+              {t("From", "ከ", "Irraa")}
             </label>
             <input
               id="orders-from"
@@ -650,13 +650,13 @@ export default function AdminOrdersPage() {
                 setDateFrom(e.target.value);
                 setPage(1);
               }}
-              aria-label={t("From date")}
-              title={t("From date")}
+              aria-label={t("From date", "ከቀን", "Guyyaa irraa")}
+              title={t("From date", "ከቀን", "Guyyaa irraa")}
               className="px-2.5 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface focus:border-primary focus:outline-none"
             />
             <span className="text-[11px] text-on-surface-faint">–</span>
             <label htmlFor="orders-to" className="sr-only">
-              {t("To")}
+              {t("To", "እስከ", "Hanga")}
             </label>
             <input
               id="orders-to"
@@ -667,20 +667,20 @@ export default function AdminOrdersPage() {
                 setDateTo(e.target.value);
                 setPage(1);
               }}
-              aria-label={t("To date")}
-              title={t("To date")}
+              aria-label={t("To date", "እስከ ቀን", "Guyyaa hanga")}
+              title={t("To date", "እስከ ቀን", "Guyyaa hanga")}
               className="px-2.5 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              {t("Clear filters")}
+              {t("Clear filters", "ማጣሪያዎችን አጽዳ", "Filtoota qulqulleessi")}
             </Button>
           )}
         </div>
         {dateRangeInvalid && (
           <p className="text-[11px] font-semibold text-rose-600">
-            {t("The start date must be on or before the end date.")}
+            {t("The start date must be on or before the end date.", "የመጀመሪያው ቀን በመጨረሻው ቀን ላይ ወይም ከዚያ በፊት መሆን አለበት።", "Guyyaan jalqabaa guyyaa xumuraa irratti ykn dura ta'uu qaba.")}
           </p>
         )}
       </div>
@@ -690,25 +690,23 @@ export default function AdminOrdersPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <p className="text-[11px] font-medium text-on-surface-muted">
-              {t(
-                "Paid orders only. Move each order forward with its action button.",
-              )}
+              {t("Paid orders only. Move each order forward with its action button.", "የተከፈሉ ትዕዛዞች ብቻ። እያንዳንዱን ትዕዛዝ በተግባር አዝራሩ ያራምዱ።", "Ajajawwan kaffalaman qofa. Ajaja tokkoon tokkoon isaa tuqaa hojii isaatiin dursi.")}
             </p>
             {isFetching && !isLoading && (
-              <LoadingSpinner size="sm" label={t("Refreshing…")} />
+              <LoadingSpinner size="sm" label={t("Refreshing…", "በማደስ ላይ…", "Haaromsaa jira…")} />
             )}
           </div>
 
           {isLoading && (
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest py-16 text-sm text-on-surface-faint">
-              <LoadingSpinner size="sm" label={t("Loading orders…")} />
-              {t("Loading orders…")}
+              <LoadingSpinner size="sm" label={t("Loading orders…", "ትዕዛዞችን በመጫን ላይ…", "Ajajawwan fe'aa jira…")} />
+              {t("Loading orders…", "ትዕዛዞችን በመጫን ላይ…", "Ajajawwan fe'aa jira…")}
             </div>
           )}
 
           {isError && !isLoading && (
             <ErrorState
-              title={t("Failed to load orders")}
+              title={t("Failed to load orders", "ትዕዛዞችን መጫን አልተሳካም", "Ajajawwan fe'uu hin milkoofne")}
               onRetry={() => refetch()}
               className="py-8"
             />
@@ -752,7 +750,7 @@ export default function AdminOrdersPage() {
                                 <p className="mt-0.5 truncate text-[11px] text-on-surface-muted">
                                   {item.customerName}
                                   {item.tableNumber
-                                    ? ` · ${t("Table")} ${item.tableNumber}`
+                                    ? ` · ${t("Table", "ጠረጴዛ", "Minii")} ${item.tableNumber}`
                                     : item.orderType === "DELIVERY" &&
                                         item.deliveryZoneName
                                       ? ` · ${item.deliveryZoneName}`
@@ -770,7 +768,7 @@ export default function AdminOrdersPage() {
                               </span>
                               {item.status === "OUT_FOR_DELIVERY" && (
                                 <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
-                                  {t("Out for delivery")}
+                                  {t("Out for delivery", "በማድረስ ላይ", "Gara Keessanii Deemaa Jira")}
                                 </span>
                               )}
                               {!selectedBranch && branchName(item.branchId) && (
@@ -790,7 +788,7 @@ export default function AdminOrdersPage() {
                               ))}
                               {item.items.length > 3 && (
                                 <li className="text-on-surface-faint">
-                                  +{item.items.length - 3} {t("more")}
+                                  +{item.items.length - 3} {t("more", "ተጨማሪ", "dabalata")}
                                 </li>
                               )}
                             </ul>
@@ -829,7 +827,7 @@ export default function AdminOrdersPage() {
                                 onClick={() => openOrder(item.id)}
                                 icon={<Eye className="w-3.5 h-3.5" />}
                               >
-                                {t("View")}
+                                {t("View", "ተመልከት", "Ilaali")}
                               </Button>
                             </div>
                           </article>
@@ -858,20 +856,20 @@ export default function AdminOrdersPage() {
             )}
           </div>
           {isFetching && !isLoading && (
-            <LoadingSpinner size="sm" label={t("Refreshing…")} />
+            <LoadingSpinner size="sm" label={t("Refreshing…", "በማደስ ላይ…", "Haaromsaa jira…")} />
           )}
         </div>
 
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading orders…")} />
-            {t("Loading orders…")}
+            <LoadingSpinner size="sm" label={t("Loading orders…", "ትዕዛዞችን በመጫን ላይ…", "Ajajawwan fe'aa jira…")} />
+            {t("Loading orders…", "ትዕዛዞችን በመጫን ላይ…", "Ajajawwan fe'aa jira…")}
           </div>
         )}
 
         {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load orders")}
+            title={t("Failed to load orders", "ትዕዛዞችን መጫን አልተሳካም", "Ajajawwan fe'uu hin milkoofne")}
             onRetry={() => refetch()}
             className="py-8"
           />
@@ -880,10 +878,8 @@ export default function AdminOrdersPage() {
         {!isLoading && !isError && orders.length === 0 && (
           <EmptyState
             icon={<ClipboardList className="w-7 h-7" />}
-            title={t("No orders found")}
-            description={t(
-              "Verified, paid orders will appear here. Try another filter or wait for the next payment.",
-            )}
+            title={t("No orders found", "ትዕዛዝ አልተገኘም", "Ajajni hin argamne")}
+            description={t("Verified, paid orders will appear here. Try another filter or wait for the next payment.", "የተረጋገጡ የተከፈሉ ትዕዛዞች እዚህ ይታያሉ። ሌላ ማጣሪያ ይሞክሩ ወይም የሚቀጥለውን ክፍያ ይጠብቁ።", "Ajajawwan mirkaneeffamanii kaffalaman asitti mul'atu. Filtara biraa yaali ykn kaffaltii itti aanu eegi.")}
             className="py-10"
           />
         )}
@@ -920,7 +916,7 @@ export default function AdminOrdersPage() {
                   </div>
                   <p className="text-[11px] text-on-surface-muted mt-1 truncate">
                     {item.customerName}
-                    {item.tableNumber ? ` · ${t("Table")} ${item.tableNumber}` : ""}
+                    {item.tableNumber ? ` · ${t("Table", "ጠረጴዛ", "Minii")} ${item.tableNumber}` : ""}
                     {item.customerPhone ? ` · ${item.customerPhone}` : ""}
                     {" · "}
                     {formatDateTime(item.createdAt)}
@@ -942,7 +938,7 @@ export default function AdminOrdersPage() {
                   onClick={() => openOrder(item.id)}
                   icon={<Eye className="w-3.5 h-3.5" />}
                 >
-                  {t("View")}
+                  {t("View", "ተመልከት", "Ilaali")}
                 </Button>
               </div>
             ))}
@@ -953,7 +949,7 @@ export default function AdminOrdersPage() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-outline-variant/40">
             <span className="text-[11px] font-medium text-on-surface-muted">
-              {t("Page")} {page} / {totalPages}
+              {t("Page", "ገጽ", "Fuula")} {page} / {totalPages}
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -961,7 +957,7 @@ export default function AdminOrdersPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="p-1.5 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
-                aria-label={t("Previous page")}
+                aria-label={t("Previous page", "ቀዳሚ ገጽ", "Fuula duraa")}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -970,7 +966,7 @@ export default function AdminOrdersPage() {
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="p-1.5 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
-                aria-label={t("Next page")}
+                aria-label={t("Next page", "ቀጣይ ገጽ", "Fuula itti aanu")}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -985,17 +981,17 @@ export default function AdminOrdersPage() {
       <Modal
         isOpen={Boolean(selectedOrderId)}
         onClose={closeOrder}
-        title={order ? `#${order.orderNumber}` : t("Order")}
+        title={order ? `#${order.orderNumber}` : t("Order", "ትዕዛዝ", "Ajaja")}
         description={order ? formatDateTime(order.createdAt) : undefined}
         size="lg"
       >
         {detailLoading && !order ? (
           <div className="flex items-center justify-center py-12">
-            <LoadingSpinner size="md" label={t("Loading order…")} />
+            <LoadingSpinner size="md" label={t("Loading order…", "ትዕዛዙን በመጫን ላይ…", "Ajaja fe'aa jira…")} />
           </div>
         ) : !order ? (
           <p className="text-sm text-on-surface-muted py-8 text-center">
-            {t("Order not found.")}
+            {t("Order not found.", "ትዕዛዝ አልተገኘም።", "Ajajni hin argamne.")}
           </p>
         ) : (
           <div className="space-y-5">
@@ -1015,7 +1011,7 @@ export default function AdminOrdersPage() {
                   "bg-surface-container text-on-surface-muted border-outline-variant/50"
                 }`}
               >
-                {t("Payment")}:{" "}
+                {t("Payment", "ክፍያ", "Kaffaltii")}:{" "}
                 {t(...labelOf(PAYMENT_STATUS_LABELS, order.paymentStatus))}
               </span>
               <span className="text-[11px] font-semibold text-on-surface-muted">
@@ -1035,7 +1031,7 @@ export default function AdminOrdersPage() {
                 )}
                 {order.tableNumber ? (
                   <p className="text-on-surface-muted">
-                    {t("Table")} {order.tableNumber}
+                    {t("Table", "ጠረጴዛ", "Minii")} {order.tableNumber}
                   </p>
                 ) : null}
               </div>
@@ -1045,7 +1041,7 @@ export default function AdminOrdersPage() {
                   <>
                     <p className="font-bold text-on-surface flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5" />
-                      {order.deliveryZoneName || t("Delivery")}
+                      {order.deliveryZoneName || t("Delivery", "ማድረስ", "Geessuu")}
                     </p>
                     <p className="text-on-surface-muted leading-relaxed">
                       {order.deliveryAddress?.line1}
@@ -1062,8 +1058,8 @@ export default function AdminOrdersPage() {
                 ) : (
                   <p className="text-on-surface-muted">
                     {order.orderType === "PICKUP"
-                      ? t("Customer will pick up at the counter.")
-                      : t("Served at the table.")}
+                      ? t("Customer will pick up at the counter.", "ደንበኛው ከቆጣሪው ይወስዳል።", "Maamilli kawaa irraa fudhata.")
+                      : t("Served at the table.", "በጠረጴዛው ላይ ይቀርባል።", "Minjaa irratti dhiyaata.")}
                   </p>
                 )}
               </div>
@@ -1072,7 +1068,7 @@ export default function AdminOrdersPage() {
             {/* Notes */}
             {order.notes && (
               <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 text-xs">
-                <p className="font-bold text-on-surface mb-1">{t("Order notes")}</p>
+                <p className="font-bold text-on-surface mb-1">{t("Order notes", "የትዕዛዝ ማስታወሻ", "Yaada Ajajaa")}</p>
                 <p className="text-on-surface-muted">{order.notes}</p>
               </div>
             )}
@@ -1080,7 +1076,7 @@ export default function AdminOrdersPage() {
             {/* Items */}
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
-                {t("Items")}
+                {t("Items", "እቃዎች", "Meeshaalee")}
               </h3>
               <div className="rounded-xl border border-outline-variant/40 overflow-hidden">
                 <div className="divide-y divide-outline-variant/40">
@@ -1109,14 +1105,14 @@ export default function AdminOrdersPage() {
 
               <dl className="mt-3 space-y-1 text-xs px-1">
                 <div className="flex justify-between">
-                  <dt className="text-on-surface-muted">{t("Subtotal")}</dt>
+                  <dt className="text-on-surface-muted">{t("Subtotal", "ድምር", "Ida'ama")}</dt>
                   <dd className="font-semibold text-on-surface tabular-nums">
                     {formatCurrency(order.subtotal)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-on-surface-muted">
-                    {t("VAT (included)")}
+                    {t("VAT (included)", "ቫት (ተካቷል)", "VAT (dabalameera)")}
                   </dt>
                   <dd className="font-semibold text-on-surface tabular-nums">
                     {formatCurrency(order.vat)}
@@ -1124,14 +1120,14 @@ export default function AdminOrdersPage() {
                 </div>
                 {order.deliveryFee > 0 && (
                   <div className="flex justify-between">
-                    <dt className="text-on-surface-muted">{t("Delivery fee")}</dt>
+                    <dt className="text-on-surface-muted">{t("Delivery fee", "የማድረሻ ክፍያ", "Kaffaltii Geessuu")}</dt>
                     <dd className="font-semibold text-on-surface tabular-nums">
                       {formatCurrency(order.deliveryFee)}
                     </dd>
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t border-outline-variant/40 text-sm">
-                  <dt className="font-bold text-on-surface">{t("Total")}</dt>
+                  <dt className="font-bold text-on-surface">{t("Total", "ጠቅላላ", "Waliigala")}</dt>
                   <dd className="font-black text-on-surface tabular-nums">
                     {formatCurrency(order.total)}
                   </dd>
@@ -1147,10 +1143,10 @@ export default function AdminOrdersPage() {
               order.reviewNote ||
               order.refundedAmount !== undefined) && (
               <div className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3 text-xs space-y-1">
-                <p className="font-bold text-on-surface">{t("Payment details")}</p>
+                <p className="font-bold text-on-surface">{t("Payment details", "የክፍያ ዝርዝሮች", "Bal'ina kaffaltii")}</p>
                 {order.paymentReference && (
                   <p className="text-on-surface-muted">
-                    {t("Reference")}:{" "}
+                    {t("Reference", "ማጣቀሻ", "Wabii")}:{" "}
                     <span className="font-mono font-semibold text-on-surface">
                       {order.paymentReference}
                     </span>
@@ -1158,7 +1154,7 @@ export default function AdminOrdersPage() {
                 )}
                 {(order.paymentMethod || order.paymentAccount) && (
                   <p className="text-on-surface-muted">
-                    {t("Method")}:{" "}
+                    {t("Method", "ዘዴ", "Mala")}:{" "}
                     <span className="font-semibold text-on-surface">
                       {[order.paymentMethod, order.paymentAccount]
                         .filter(Boolean)
@@ -1168,7 +1164,7 @@ export default function AdminOrdersPage() {
                 )}
                 {order.paidAmount !== undefined && (
                   <p className="text-on-surface-muted">
-                    {t("Paid amount")}:{" "}
+                    {t("Paid amount", "የተከፈለ መጠን", "Hangii kaffalame")}:{" "}
                     <span className="font-semibold text-on-surface tabular-nums">
                       {formatCurrency(order.paidAmount)}
                     </span>
@@ -1176,23 +1172,23 @@ export default function AdminOrdersPage() {
                 )}
                 {order.paidAt && (
                   <p className="text-on-surface-faint">
-                    {t("Paid at")}: {formatDateTime(order.paidAt)}
+                    {t("Paid at", "የተከፈለበት", "Yeroo kaffalame")}: {formatDateTime(order.paidAt)}
                   </p>
                 )}
                 {order.reviewNote && (
                   <p className="text-on-surface-muted">
-                    {t("Review note")}: {order.reviewNote}
+                    {t("Review note", "የግምገማ ማስታወሻ", "Yaadannoo gamaggamaa")}: {order.reviewNote}
                   </p>
                 )}
                 {order.refundedAmount !== undefined && (
                   <div className="pt-1.5 mt-1.5 border-t border-outline-variant/40 space-y-1">
                     <p className="font-bold text-rose-700">
-                      <span className="tabular-nums">{t("Refund")}: {formatCurrency(order.refundedAmount)}</span>
+                      <span className="tabular-nums">{t("Refund", "መመላሽ", "Deebisuu")}: {formatCurrency(order.refundedAmount)}</span>
                       {order.refundMethod ? ` · ${order.refundMethod}` : ""}
                     </p>
                     {order.refundReference && (
                       <p className="text-on-surface-muted">
-                        {t("Refund reference")}:{" "}
+                        {t("Refund reference", "የመመላሽ ማጣቀሻ", "Wabii deebisuu")}:{" "}
                         <span className="font-mono font-semibold text-on-surface">
                           {order.refundReference}
                         </span>
@@ -1200,12 +1196,12 @@ export default function AdminOrdersPage() {
                     )}
                     {order.refundNote && (
                       <p className="text-on-surface-muted">
-                        {t("Refund note")}: {order.refundNote}
+                        {t("Refund note", "የመመላሽ ማስታወሻ", "Yaadannoo deebisuu")}: {order.refundNote}
                       </p>
                     )}
                     {order.refundedAt && (
                       <p className="text-on-surface-faint">
-                        {t("Refunded at")}: {formatDateTime(order.refundedAt)}
+                        {t("Refunded at", "የተመለሰበት", "Yeroo deebi'e")}: {formatDateTime(order.refundedAt)}
                       </p>
                     )}
                   </div>
@@ -1217,7 +1213,7 @@ export default function AdminOrdersPage() {
             {paymentAttempts.length > 0 && (
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
-                  {t("Payment evidence")}
+                  {t("Payment evidence", "የክፍያ ማስረጃ", "Ragaa kaffaltii")}
                 </h3>
                 <div className="space-y-2.5">
                   {paymentAttempts.map((attempt) => (
@@ -1234,7 +1230,7 @@ export default function AdminOrdersPage() {
             {/* Cancel reason */}
             {order.cancelReason && (
               <p className="text-xs text-rose-600 font-medium">
-                {t("Cancellation reason")}: {order.cancelReason}
+                {t("Cancellation reason", "የስረዛ ምክንያት", "Sababa Haquu")}: {order.cancelReason}
               </p>
             )}
 
@@ -1242,7 +1238,7 @@ export default function AdminOrdersPage() {
             {order.statusHistory && order.statusHistory.length > 0 && (
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-faint mb-2">
-                  {t("Status history")}
+                  {t("Status history", "የሁኔታ ታሪክ", "Seenaa haalaa")}
                 </h3>
                 <ol className="space-y-2">
                   {order.statusHistory.map((event, index) => (
@@ -1275,14 +1271,14 @@ export default function AdminOrdersPage() {
                   htmlFor="cancel-reason"
                   className="block text-xs font-bold text-on-surface"
                 >
-                  {t("Reason for cancelling")}
+                  {t("Reason for cancelling", "የመሰረዝ ምክንያት", "Sababa haquu")}
                 </label>
                 <textarea
                   id="cancel-reason"
                   rows={2}
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder={t("e.g. Customer requested cancellation")}
+                  placeholder={t("e.g. Customer requested cancellation", "ለምሳሌ ደንበኛው ስረዛ ጠይቋል", "fkn maamilli haquu gaafateera")}
                   className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
                 <div className="flex justify-end gap-2">
@@ -1295,7 +1291,7 @@ export default function AdminOrdersPage() {
                     }}
                     disabled={cancelMutation.isPending}
                   >
-                    {t("Keep order")}
+                    {t("Keep order", "ትዕዛዙን አቆይ", "Ajaja tursi")}
                   </Button>
                   <Button
                     variant="danger"
@@ -1308,7 +1304,7 @@ export default function AdminOrdersPage() {
                       })
                     }
                   >
-                    {t("Confirm cancel")}
+                    {t("Confirm cancel", "ስረዛውን አረጋግጥ", "Haquu mirkaneessi")}
                   </Button>
                 </div>
               </div>
@@ -1318,12 +1314,10 @@ export default function AdminOrdersPage() {
             {showRefund && canRefund && (
               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
                 <p className="text-xs font-bold text-on-surface">
-                  {t("Record a refund")}
+                  {t("Record a refund", "መመላሽ መዝግብ", "Deebisuu galmeessi")}
                 </p>
                 <p className="text-[11px] leading-relaxed text-on-surface-muted">
-                  {t(
-                    "Recording a refund cancels the order and marks the payment as refunded.",
-                  )}
+                  {t("Recording a refund cancels the order and marks the payment as refunded.", "መመላሽ መመዝገብ ትዕዛዙን ይሰርዛል እና ክፍያውን ተመላሽ ሆኗል ብሎ ይምልከታል።", "Deebisuu galmeessuun ajaja haqee kaffaltii deebi'eera jedhee mallattoo godha.")}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
@@ -1331,7 +1325,7 @@ export default function AdminOrdersPage() {
                       htmlFor="order-refund-amount"
                       className="block text-[11px] font-semibold text-on-surface-muted mb-1"
                     >
-                      {t("Refund amount (ETB)")}
+                      {t("Refund amount (ETB)", "የመመላሽ መጠን (ብር)", "Hangii deebisuu (ETB)")}
                     </label>
                     <input
                       id="order-refund-amount"
@@ -1349,7 +1343,7 @@ export default function AdminOrdersPage() {
                     />
                     {!refundAmountValid && (
                       <p className="mt-1 text-[10px] font-semibold text-rose-600">
-                        {t("Refund amount must be greater than 0.")}
+                        {t("Refund amount must be greater than 0.", "የመመላሽ መጠን ከ0 በላይ መሆን አለበት።", "Hangiin deebisuu 0 ol ta'uu qaba.")}
                       </p>
                     )}
                   </div>
@@ -1358,14 +1352,14 @@ export default function AdminOrdersPage() {
                       htmlFor="order-refund-method"
                       className="block text-[11px] font-semibold text-on-surface-muted mb-1"
                     >
-                      {t("Refund method (optional)")}
+                      {t("Refund method (optional)", "የመመላሽ ዘዴ (አማራጭ)", "Mala deebisuu (filannoo)")}
                     </label>
                     <input
                       id="order-refund-method"
                       type="text"
                       value={refundMethod}
                       onChange={(e) => setRefundMethod(e.target.value)}
-                      placeholder={t("e.g. Telebirr, cash")}
+                      placeholder={t("e.g. Telebirr, cash", "ለምሳሌ ቴሌብር፣ ጥሬ ገንዘብ", "fkn Telebirr, maallaqa harkaa")}
                       className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                     />
                   </div>
@@ -1375,14 +1369,14 @@ export default function AdminOrdersPage() {
                     htmlFor="order-refund-reference"
                     className="block text-[11px] font-semibold text-on-surface-muted mb-1"
                   >
-                    {t("Refund reference (optional)")}
+                    {t("Refund reference (optional)", "የመመላሽ ማጣቀሻ (አማራጭ)", "Wabii deebisuu (filannoo)")}
                   </label>
                   <input
                     id="order-refund-reference"
                     type="text"
                     value={refundReference}
                     onChange={(e) => setRefundReference(e.target.value)}
-                    placeholder={t("e.g. Bank transfer reference")}
+                    placeholder={t("e.g. Bank transfer reference", "ለምሳሌ የባንክ ዝውውር ማጣቀሻ", "fkn wabii dabarsa baankii")}
                     className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -1391,14 +1385,14 @@ export default function AdminOrdersPage() {
                     htmlFor="order-refund-note"
                     className="block text-[11px] font-semibold text-on-surface-muted mb-1"
                   >
-                    {t("Refund note")}
+                    {t("Refund note", "የመመላሽ ማስታወሻ", "Yaadannoo deebisuu")}
                   </label>
                   <textarea
                     id="order-refund-note"
                     rows={2}
                     value={refundNote}
                     onChange={(e) => setRefundNote(e.target.value)}
-                    placeholder={t("e.g. Customer requested a refund")}
+                    placeholder={t("e.g. Customer requested a refund", "ለምሳሌ ደንበኛው መመላሽ ጠይቋል", "fkn maamilli deebisuu gaafateera")}
                     className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -1409,7 +1403,7 @@ export default function AdminOrdersPage() {
                     onClick={resetRefundForm}
                     disabled={refundMutation.isPending}
                   >
-                    {t("Cancel")}
+                    {t("Cancel", "ሰርዝ", "Haqi")}
                   </Button>
                   <Button
                     variant="danger"
@@ -1422,7 +1416,7 @@ export default function AdminOrdersPage() {
                     }
                     onClick={handleRefund}
                   >
-                    {t("Confirm refund")}
+                    {t("Confirm refund", "መመላሽን አረጋግጥ", "Deebisuu mirkaneessi")}
                   </Button>
                 </div>
               </div>
@@ -1438,7 +1432,7 @@ export default function AdminOrdersPage() {
                     onClick={openRefund}
                     icon={<RotateCcw className="w-4 h-4" />}
                   >
-                    {t("Refund Payment")}
+                    {t("Refund Payment", "ክፍያ መላሽ አድርግ", "Kaffaltii Deebisi")}
                   </Button>
                 )}
                 {canCancel && !showCancel && !showRefund && (
@@ -1451,7 +1445,7 @@ export default function AdminOrdersPage() {
                     }}
                     icon={<XCircle className="w-4 h-4" />}
                   >
-                    {t("Cancel Order")}
+                    {t("Cancel Order", "ትዕዛዝ ሰርዝ", "Ajaja Haqi")}
                   </Button>
                 )}
                 {actions.map((action) => (

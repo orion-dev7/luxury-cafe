@@ -445,7 +445,7 @@ Estimates assume one experienced developer. Each phase ends green (`tsc`, lint, 
 1. Create the Verify.ET account on the free **Starter** plan; generate an API key (`verification:write`, `verification:read`); register the webhook `https://<api-domain>/api/webhooks/verify-et` and save `whsec_...`.
 2. Register an SMS sender ID (AfroMessage / Ethio Telecom) — long lead time, start now.
 3. Create the Telegram bot with `@BotFather`, note the token; create one group per branch and add the bot (group IDs are entered in Branch settings at launch).
-4. Branch receiving accounts, delivery zones/fees and delivery hours are entered in the admin at launch (Phase 9).
+4. Branch receiving accounts, delivery zones/fees and delivery hours are entered in the admin at launch (Phase 10).
 5. Fill real values into the server `.env` as each account is ready.
 
 ```env
@@ -567,7 +567,23 @@ ORDER_EXPIRY_MINUTES=30
 
 **Acceptance**: an Amharic-only customer can order; throttled 3G menu loads under ~3s; 80mm receipt prints correctly.
 
-### Phase 9 — Launch (2 days)
+### Phase 9 — UI/UX overhaul (menu + admin) (~26 days)
+
+Full specification: [`docs/rebuild/phase-9-ui.md`](docs/rebuild/phase-9-ui.md). Summary:
+
+1. **9A Foundations** — warm editorial Ethiopian-luxury tokens (parchment/espresso/brass + burgundy accent), Fraunces display + Plus Jakarta Sans + Noto Sans/Serif Ethiopic, global font stacks and `<html lang>` sync, full branch-color token derivation, shared primitives (`StatusBadge`, `Sheet`, skeletons), unified semantic status tones, trilingual `t()` coverage test.
+2. **9F-1 Menu-depth backend (parallel)** — food option groups/modifiers with server-owned price deltas, allergens, prep minutes, pairings; order-item option snapshots; pricing validation + tests; `NEEDS_PROOF`/request-proof, dashboard comparison, reports compare, duplicate-food endpoint, tracking timestamps, Telegram order deep link.
+3. **9B Customer menu** — compact sticky header, branch switcher, single-row scroll-spy category rail, dense cards + featured row, quick-add, trilingual search, closed-state handling, item sheet + `/food/[id]` fallback, persistent favorites, cart sheet, minimal footer, localized empty/error/offline states.
+4. **9C Cart, checkout, tracking** — two-column/sticky checkout, flow stepper, inline validation, only configured payment providers, clearer payment/tracking story with timestamps and next steps, order again, adaptive polling.
+5. **9D Admin command center** — SSE-driven invalidation (no 30s polling), urgency queue + order age/stall timers, dashboard comparisons, prominent branch open/closed switch, notification bell, deep links from feed/payments/Telegram, order detail drawer, side-by-side payment review with approve / request-proof / reject, one-click cash entry, skeleton states.
+6. **9E Admin polish** — inline sold-out toggle, duplicate/reorder/preview/crop, tri-lingual completeness indicators, options/allergens/pairings editor, sound + print preview settings, report presets/compare, Ctrl+K command palette, full admin trilingual pass.
+7. **9G QA** — accessibility (AA contrast, keyboard, 44px, reduced motion), performance, full test suite, pay-first/pricing/SSE/webhook/PWA regression matrix across mobile/desktop and en/am/om.
+
+**Locked**: no kitchen display mode; favorites persist in localStorage; trilingual customer + admin; pay-first and server-pricing invariants unchanged.
+
+**Acceptance**: every audit issue fixed; full guest order works on mobile in en/am/om; admin is a live SSE command center with deep-linked order handling; all tests, lint, typecheck and builds green.
+
+### Phase 10 — Launch (2 days)
 
 1. Staging deploy (API + web + Mongo Atlas), HTTPS, envs, webhook URLs registered with Verify.ET and Telegram.
 2. E2E: 10 orders across banks, 2 failures, 2 manual approvals, 1 duplicate reference, 1 expired-order payment, 1 refund, 1 webhook replay.
@@ -579,7 +595,7 @@ ORDER_EXPIRY_MINUTES=30
 
 **Acceptance**: a real customer pays to the café account and the owner's phone buzzes before the customer sits down.
 
-**Total: ~26–33 working days** for one developer, plus sender-ID and provider onboarding lead time.
+**Total: ~52–59 working days** for one developer (Phases 0–8 ~26–33 days + Phase 9 ~26 days), plus sender-ID and provider onboarding lead time.
 
 ---
 
@@ -620,7 +636,7 @@ ORDER_EXPIRY_MINUTES=30
 9. **Verify.ET plan** — free Starter (200 verifications/month) until volume exceeds it, then Dev Plus.
 10. **Delivery staff** — branch staff; no rider assignment in the app.
 
-### Entered at launch (Phase 9)
+### Entered at launch (Phase 10)
 
 Phases 2–4 are built and tested against test values in seed data; nothing below blocks development. These are data-entry tasks on launch day.
 

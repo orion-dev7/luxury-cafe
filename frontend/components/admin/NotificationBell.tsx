@@ -107,8 +107,8 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
         className="relative p-2 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container transition-colors"
         aria-label={
           unreadCount
-            ? `${t("Notifications")} (${unreadCount} ${t("unread")})`
-            : t("Notifications")
+            ? `${t("Notifications", "ማሳወቂያዎች", "Beeksisawwan")} (${unreadCount} ${t("unread", "ያልተነበበ", "hin dubbatamne")})`
+            : t("Notifications", "ማሳወቂያዎች", "Beeksisawwan")
         }
       >
         <Bell className="w-4.5 h-4.5" />
@@ -125,12 +125,12 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
           <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40">
             <div>
               <h3 className="text-sm font-bold text-on-surface">
-                {t("Notifications")}
+                {t("Notifications", "ማሳወቂያዎች", "Beeksisawwan")}
               </h3>
               <p className="text-[11px] text-on-surface-faint font-medium">
                 {unreadCount > 0
-                  ? `${unreadCount} ${t("unread")}`
-                  : t("All caught up")}
+                  ? `${unreadCount} ${t("unread", "ያልተነበበ", "hin dubbatamne")}`
+                  : t("All caught up", "ሁሉንም ተከታትለዋል", "Hundi isin bira ga'eera")}
               </p>
             </div>
 
@@ -141,7 +141,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
                 className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-success hover:bg-success-container transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                {t("Mark all read")}
+                {t("Mark all read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
               </button>
             )}
           </div>
@@ -150,7 +150,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
             {isLoading && notifications.length === 0 && (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-on-surface-faint">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                {t("Loading…")}
+                {t("Loading…", "በመጫን ላይ…", "Fe'aa jira…")}
               </div>
             )}
 
@@ -158,7 +158,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
               <div className="py-8 text-center">
                 <Bell className="w-6 h-6 text-on-surface-faint mx-auto" />
                 <p className="text-xs text-on-surface-faint font-medium mt-2">
-                  {t("No notifications yet")}
+                  {t("No notifications yet", "እስካሁን ማሳወቂያ የለም", "Ammaaf beeksisni hin jiru")}
                 </p>
               </div>
             )}
@@ -213,7 +213,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
             onClick={() => setOpen(false)}
             className="flex items-center justify-center gap-1 px-4 py-2.5 border-t border-outline-variant/40 text-xs font-semibold text-on-surface-muted hover:bg-surface-container transition-colors"
           >
-            {t("View all notifications")}
+            {t("View all notifications", "ሁሉንም ማሳወቂያዎች ተመልከት", "Beeksisawwan Hunda Ilaali")}
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
         </div>

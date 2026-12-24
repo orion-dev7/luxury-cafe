@@ -22,7 +22,7 @@ export default function CategoryPills({
   onSelect,
   onActiveChange,
 }: CategoryPillsProps) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [scrolledId, setScrolledId] = useState<string | null>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
 
@@ -65,7 +65,7 @@ export default function CategoryPills({
           (mode === "filter" ? activeId === null : scrolledId === null)
             ? "bg-primary text-on-primary shadow-md scale-105"
             : "bg-surface-container-lowest text-outline border border-outline-variant hover:border-outline"
-        } ${language === "am" ? "font-amharic" : ""}`}
+        } `}
       >
         <LayoutGrid className="w-4 h-4" />
         <span>{t("All Items", "ሁሉንም", "Meeshaalee Hunda")}</span>
@@ -85,7 +85,7 @@ export default function CategoryPills({
               isActive
                 ? "bg-primary text-on-primary shadow-md scale-105"
                 : "bg-surface-container-lowest text-outline border border-outline-variant hover:border-outline"
-            } ${language === "am" ? "font-amharic" : ""}`}
+            } `}
           >
             <IconComponent
               className={`w-4 h-4 ${isActive ? "text-on-primary" : "text-primary"}`}

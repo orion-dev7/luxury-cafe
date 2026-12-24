@@ -173,7 +173,7 @@ export default function FoodDetail({
           </>
         ) : (
           <div className="w-full h-full flex items-center justify-center font-bold text-outline">
-            {t("No Image Available")}
+            {t("No Image Available", "ምስል አልተገኘም", "Suuraan hin argamne")}
           </div>
         )}
       </section>
@@ -200,14 +200,12 @@ export default function FoodDetail({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <h1
-                className={`text-3xl sm:text-4xl md:text-5xl font-black text-on-surface tracking-tight ${
-                  language === "am" ? "font-amharic" : ""
-                }`}
+                className="text-3xl sm:text-4xl md:text-5xl font-black text-on-surface tracking-tight"
               >
                 {t(food.name, food.nameAm, food.nameOm)}
               </h1>
               {food.nameAm && language !== "am" && (
-                <p className="text-base font-amharic text-outline mt-1">
+                <p className="text-base text-outline mt-1">
                   {food.nameAm}
                 </p>
               )}
@@ -314,9 +312,7 @@ export default function FoodDetail({
             {t("Description", "መግለጫ", "Ibsa")}
           </h2>
           <p
-            className={`text-base text-on-surface-muted leading-relaxed ${
-              language === "am" ? "font-amharic" : ""
-            }`}
+            className="text-base text-on-surface-muted leading-relaxed"
           >
             {t(food.description || "", food.descriptionAm, food.descriptionOm)}
           </p>

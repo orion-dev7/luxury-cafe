@@ -163,7 +163,7 @@ export default function CheckoutPage() {
     quoteQuery.error instanceof Error
       ? quoteQuery.error.message
       : quoteQuery.isError
-        ? t("Could not calculate the total. Please try again.")
+        ? t("Could not calculate the total. Please try again.", "ድምሩን ማስላት አልተቻለም። እባክዎ እንደገና ይሞክሩ።", "Waliigala shallaguu hin dandeenye. Maaloo irra deebi'ii yaali.")
         : null;
 
   // Any change to the order payload starts a fresh idempotency key, while a
@@ -217,7 +217,7 @@ export default function CheckoutPage() {
     },
     onError: (error: Error) => {
       setFormError(
-        error.message || t("Could not place the order. Please try again."),
+        error.message || t("Could not place the order. Please try again.", "ትዕዛዙን ማድረግ አልተቻለም። እባክዎ እንደገና ይሞክሩ።", "Ajaja kennuu hin dandeenye. Maaloo irra deebi'ii yaali."),
       );
     },
   });
@@ -229,57 +229,42 @@ export default function CheckoutPage() {
 
     if (!branchId) {
       setFormError(
-        t(
-          "Choose a branch from the menu before checking out.",
-          "እባክዎ ከመክፈልዎ በፊት ከምናሌው ቅርንጫፍ ይምረጡ።",
-        ),
+        t("Choose a branch from the menu before checking out.", "እባክዎ ከመክፈልዎ በፊት ከምናሌው ቅርንጫፍ ይምረጡ።", "Osoo hin kaffalin dura menyuu irraa damee filadhu."),
       );
       return;
     }
     if (!nameValid) {
-      setFormError(t("Please enter your name.", "እባክዎ ስምዎን ያስገቡ።"));
+      setFormError(t("Please enter your name.", "እባክዎ ስምዎን ያስገቡ።", "Maaloo maqaa kee galchi."));
       return;
     }
     if (!phoneValid) {
       setFormError(
-        t(
-          "Please enter a valid phone number (e.g. +251 911 234 567).",
-          "እባክዎ ትክክለኛ የስልክ ቁጥር ያስገቡ (ለምሳሌ +251 911 234 567)።",
-        ),
+        t("Please enter a valid phone number (e.g. +251 911 234 567).", "እባክዎ ትክክለኛ የስልክ ቁጥር ያስገቡ (ለምሳሌ +251 911 234 567)።", "Maaloo lakkoofsa bilbilaa sirrii galchi (fakkeenyaaf +251 911 234 567)."),
       );
       return;
     }
     if (orderType === "DINE_IN" && !tableToken && !tableNumberValid) {
       setFormError(
-        t(
-          "Enter your table number or scan the table QR code.",
-          "የጠረጴዛ ቁጥርዎን ያስገቡ ወይም የጠረጴዛ QR ኮድ ይቃኙ።",
-        ),
+        t("Enter your table number or scan the table QR code.", "የጠረጴዛ ቁጥርዎን ያስገቡ ወይም የጠረጴዛ QR ኮድ ይቃኙ።", "Lakkoofsa minjaa kee galchi ykn QR koodii minjaa scan godhi."),
       );
       return;
     }
     if (orderType === "DELIVERY") {
       if (!branch?.deliveryEnabled) {
         setFormError(
-          t(
-            "Delivery is not available at this branch.",
-            "በዚህ ቅርንጫፍ ማድረስ አይገኝም።",
-          ),
+          t("Delivery is not available at this branch.", "በዚህ ቅርንጫፍ ማድረስ አይገኝም።", "Damee kana irratti geessuun hin argamu."),
         );
         return;
       }
       if (!deliveryZoneName) {
         setFormError(
-          t("Choose a delivery zone.", "የማድረሻ ዞን ይምረጡ።"),
+          t("Choose a delivery zone.", "የማድረሻ ዞን ይምረጡ።", "Zoonii geessuu filadhu."),
         );
         return;
       }
       if (deliveryLine1.trim().length < 5) {
         setFormError(
-          t(
-            "Enter your delivery address.",
-            "የማድረሻ አድራሻዎን ያስገቡ።",
-          ),
+          t("Enter your delivery address.", "የማድረሻ አድራሻዎን ያስገቡ።", "Teessoo geessuu kee galchi."),
         );
         return;
       }
@@ -287,10 +272,7 @@ export default function CheckoutPage() {
     if (!quote || quoteQuery.isError || quoteQuery.isFetching) {
       setFormError(
         quoteError ||
-          t(
-            "Wait for the total to be calculated before continuing.",
-            "ከመቀጠልዎ በፊት ጠቅላላው እስኪሰላ ይጠብቁ።",
-          ),
+          t("Wait for the total to be calculated before continuing.", "ከመቀጠልዎ በፊት ጠቅላላው እስኪሰላ ይጠብቁ።", "Osoo hin itti fufin dura waliigalli akka shallagamu eegi."),
       );
       return;
     }
@@ -347,13 +329,13 @@ export default function CheckoutPage() {
             className="inline-flex items-center gap-2 text-xs font-semibold text-outline hover:text-on-surface"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
+            {t("Back to Menu", "ወደ ምናሌ ተመለስ", "Gara Menyuu Deebi'i")}
           </Link>
 
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-4 h-4 text-primary" />
             <span className="text-xs font-bold text-on-surface">
-              {t("Your Order", "የእርስዎ ትዕዛዝ")}
+              {t("Your Order", "የእርስዎ ትዕዛዝ", "Ajaja Kee")}
             </span>
           </div>
         </div>
@@ -368,14 +350,11 @@ export default function CheckoutPage() {
 
             <div>
               <h1 className="text-base font-bold">
-                {t("Your cart is empty", "ቅርጫትዎ ባዶ ነው")}
+                {t("Your cart is empty", "ቅርጫትዎ ባዶ ነው", "Gaariin kee duwwaa jira")}
               </h1>
 
               <p className="text-xs text-outline mt-1 max-w-xs mx-auto leading-relaxed">
-                {t(
-                  "Browse the menu and add a few dishes to get started.",
-                  "እባክዎ ምናሌውን ይዩና አንዳንድ ምግቦችን በመጨመር ይጀምሩ።",
-                )}
+                {t("Browse the menu and add a few dishes to get started.", "እባክዎ ምናሌውን ይዩና አንዳንድ ምግቦችን በመጨመር ይጀምሩ።", "Menyuu ilaaliitii jalqabuuf nyaatota muraasa dabali.")}
               </p>
             </div>
 
@@ -383,26 +362,23 @@ export default function CheckoutPage() {
               href={menuHref}
               className="inline-flex items-center gap-2 px-5 py-3 bg-primary text-on-primary rounded-full text-xs font-bold shadow-sm"
             >
-              {t("Browse Menu", "ምናሌ ይመልከቱ")}
+              {t("Browse Menu", "ምናሌ ይመልከቱ", "Menyuu Ilaali")}
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
         ) : !branchId ? (
           <div className="bg-surface-container-low border border-outline-variant rounded-3xl p-8 text-center space-y-3">
             <h1 className="text-base font-bold">
-              {t("Choose a branch first", "መጀመሪያ ቅርንጫፍ ይምረጡ")}
+              {t("Choose a branch first", "መጀመሪያ ቅርንጫፍ ይምረጡ", "Duraan damee filadhu")}
             </h1>
             <p className="text-xs text-outline leading-relaxed">
-              {t(
-                "Open a branch menu so we know which kitchen prepares your order.",
-                "ትዕዛዝዎን የሚያዘጋጀውን ኩሽና እንድናውቅ የቅርንጫፍ ምናሌ ይክፈቱ።",
-              )}
+              {t("Open a branch menu so we know which kitchen prepares your order.", "ትዕዛዝዎን የሚያዘጋጀውን ኩሽና እንድናውቅ የቅርንጫፍ ምናሌ ይክፈቱ።", "Ajajni kee kushina kam akka qopheessu beekuuf menyuu damee bani.")}
             </p>
             <Link
               href="/"
               className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
             >
-              {t("Choose a Branch", "ቅርንጫፍ ይምረጡ")}
+              {t("Choose a Branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhu")}
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
@@ -413,16 +389,10 @@ export default function CheckoutPage() {
                 <Clock className="w-5 h-5 text-warning shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-on-surface">
-                    {t(
-                      "This branch is not accepting orders right now.",
-                      "ይህ ቅርንጫፍ አሁን ትዕዛዝ አይቀበልም።",
-                    )}
+                    {t("This branch is not accepting orders right now.", "ይህ ቅርንጫፍ አሁን ትዕዛዝ አይቀበልም።", "Dameen kun yeroo ammaa ajajawwan hin fudhatu.")}
                   </p>
                   <p className="text-[11px] text-on-surface-muted leading-relaxed">
-                    {t(
-                      "You can still build your cart, but orders can only be placed once the branch reopens.",
-                      "ቅርጫትዎን መሙላት ይችላሉ፣ ነገር ግን ቅርንጫፉ እስኪከፈት ድረስ ትዕዛዝ ማስቀመጥ አይቻልም።",
-                    )}
+                    {t("You can still build your cart, but orders can only be placed once the branch reopens.", "ቅርጫትዎን መሙላት ይችላሉ፣ ነገር ግን ቅርንጫፉ እስኪከፈት ድረስ ትዕዛዝ ማስቀመጥ አይቻልም።", "Ammallee gaarii kee guutuu dandeessa, garuu dameen yeroo irra deebi'ee banamu qofa ajaja kennuu dandeessa.")}
                   </p>
                 </div>
               </div>
@@ -431,7 +401,7 @@ export default function CheckoutPage() {
             {/* Order type */}
             <section className="bg-surface-container-low border border-outline-variant rounded-3xl p-4 space-y-3">
               <p className="text-[10px] uppercase tracking-wider font-bold text-outline">
-                {t("How would you like your order?", "ትዕዛዝዎን እንዴት ይፈልጋሉ?")}
+                {t("How would you like your order?", "ትዕዛዝዎን እንዴት ይፈልጋሉ?", "Ajaja kee akkamitti barbaadda?")}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <button
@@ -444,7 +414,7 @@ export default function CheckoutPage() {
                   }`}
                 >
                   <Utensils className="w-4 h-4" />
-                  {t("Dine-in", "በቦታው")}
+                  {t("Dine-in", "በቦታው", "Asitti Nyaachuu")}
                 </button>
                 <button
                   type="button"
@@ -456,7 +426,7 @@ export default function CheckoutPage() {
                   }`}
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  {t("Pickup", "መውሰድ")}
+                  {t("Pickup", "መውሰድ", "Fudhachuu")}
                 </button>
                 <button
                   type="button"
@@ -469,7 +439,7 @@ export default function CheckoutPage() {
                   }`}
                 >
                   <Truck className="w-4 h-4" />
-                  {t("Delivery", "ማድረስ")}
+                  {t("Delivery", "ማድረስ", "Geessuu")}
                 </button>
               </div>
 
@@ -479,7 +449,7 @@ export default function CheckoutPage() {
                     htmlFor="checkout-table"
                     className="block text-xs font-semibold text-on-surface"
                   >
-                    {t("Table number", "የጠረጴዛ ቁጥር")}
+                    {t("Table number", "የጠረጴዛ ቁጥር", "Lakkoofsa Minjaa")}
                   </label>
                   <input
                     id="checkout-table"
@@ -491,22 +461,16 @@ export default function CheckoutPage() {
                       setTableNumber(event.target.value);
                       if (tableToken) setTableToken("");
                     }}
-                    placeholder={t("e.g. 7", "ለምሳሌ 7")}
+                    placeholder={t("e.g. 7", "ለምሳሌ 7", "fkn 7")}
                     className="w-full px-3 py-2.5 bg-surface border border-outline-variant rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   {tableToken && tableNumberValid ? (
                     <p className="text-[11px] text-success font-semibold">
-                      {t(
-                        "Table confirmed from the QR code you scanned.",
-                        "ጠረጴዛው ከቃኙት QR ኮድ ተረጋግጧል።",
-                      )}
+                      {t("Table confirmed from the QR code you scanned.", "ጠረጴዛው ከቃኙት QR ኮድ ተረጋግጧል።", "Minjaan QR koodii scan goote irraa mirkanaa'eera.")}
                     </p>
                   ) : (
                     <p className="text-[11px] text-on-surface-faint">
-                      {t(
-                        "Scan your table's QR code to fill this automatically, or enter the number printed on your table.",
-                        "ይህን በራስ-ሰር ለመሙላት የጠረጴዛዎን QR ኮድ ይቃኙ፣ ወይም በጠረጴዛዎ ላይ የተጻፈውን ቁጥር ያስገቡ።",
-                      )}
+                      {t("Scan your table's QR code to fill this automatically, or enter the number printed on your table.", "ይህን በራስ-ሰር ለመሙላት የጠረጴዛዎን QR ኮድ ይቃኙ፣ ወይም በጠረጴዛዎ ላይ የተጻፈውን ቁጥር ያስገቡ።", "Kana ofumaan guutuuf QR koodii minjaa kee scan godhi, ykn lakkoofsa minjaa kee irratti maxxanfame galchi.")}
                     </p>
                   )}
                 </div>
@@ -516,17 +480,11 @@ export default function CheckoutPage() {
                 <div className="space-y-3 pt-1">
                   {branch && !branch.deliveryEnabled ? (
                     <div className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-[11px] text-on-surface-muted">
-                      {t(
-                        "This branch does not offer delivery. Choose pickup or dine-in instead.",
-                        "ይህ ቅርንጫፍ ማድረስ አይሰጥም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።",
-                      )}
+                      {t("This branch does not offer delivery. Choose pickup or dine-in instead.", "ይህ ቅርንጫፍ ማድረስ አይሰጥም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።", "Dameen kun geessuu hin kennu. Bakka sanaa fudhachuu ykn asitti nyaachuu filadhu.")}
                     </div>
                   ) : activeZones.length === 0 ? (
                     <div className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-[11px] text-on-surface-muted">
-                      {t(
-                        "Delivery zones are not configured for this branch yet. Choose pickup or dine-in instead.",
-                        "ለዚህ ቅርንጫፍ የማድረሻ ዞኖች ገና አልተዋቀሩም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።",
-                      )}
+                      {t("Delivery zones are not configured for this branch yet. Choose pickup or dine-in instead.", "ለዚህ ቅርንጫፍ የማድረሻ ዞኖች ገና አልተዋቀሩም። በምትኩ መውሰድ ወይም በቦታው ይምረጡ።", "Damee kanaaf zoonota geessuu amma hin qindaa'in. Bakka sanaa fudhachuu ykn asitti nyaachuu filadhu.")}
                     </div>
                   ) : (
                     <>
@@ -535,7 +493,7 @@ export default function CheckoutPage() {
                           htmlFor="delivery-zone"
                           className="block text-xs font-semibold text-on-surface mb-1"
                         >
-                          {t("Delivery zone", "የማድረሻ ዞን")}
+                          {t("Delivery zone", "የማድረሻ ዞን", "Zoonii geessuu")}
                         </label>
                         <select
                           id="delivery-zone"
@@ -547,13 +505,13 @@ export default function CheckoutPage() {
                           className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm font-semibold text-on-surface focus:border-primary focus:outline-none"
                         >
                           <option value="">
-                            {t("Choose your zone", "ዞንዎን ይምረጡ")}
+                            {t("Choose your zone", "ዞንዎን ይምረጡ", "Zoonii kee filadhu")}
                           </option>
                           {activeZones.map((zone) => (
                             <option key={zone.name} value={zone.name}>
                               {zone.name} — {formatCurrency(zone.fee)}
                               {zone.minOrder > 0
-                                ? ` · ${t("min", "ዝቅተኛ")} ${formatCurrency(zone.minOrder)}`
+                                ? ` · ${t("min", "ዝቅተኛ", "daq")} ${formatCurrency(zone.minOrder)}`
                                 : ""}
                             </option>
                           ))}
@@ -585,7 +543,7 @@ export default function CheckoutPage() {
                       {branch?.deliveryHours && (
                         <p className="text-[11px] text-on-surface-muted flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" />
-                          {t("Delivery hours", "የማድረሻ ሰዓታት")}:{" "}
+                          {t("Delivery hours", "የማድረሻ ሰዓታት", "Sa'aatii geessuu")}:{" "}
                           {branch.deliveryHours}
                         </p>
                       )}
@@ -595,7 +553,7 @@ export default function CheckoutPage() {
                           htmlFor="delivery-line1"
                           className="block text-xs font-semibold text-on-surface mb-1"
                         >
-                          {t("Delivery address", "የማድረሻ አድራሻ")}
+                          {t("Delivery address", "የማድረሻ አድራሻ", "Teessoo geessuu")}
                         </label>
                         <textarea
                           id="delivery-line1"
@@ -606,10 +564,7 @@ export default function CheckoutPage() {
                             setDeliveryLine1(event.target.value);
                             setFormError(null);
                           }}
-                          placeholder={t(
-                            "House number, street, area…",
-                            "የቤት ቁጥር፣ መንገድ፣ አካባቢ…",
-                          )}
+                          placeholder={t("House number, street, area…", "የቤት ቁጥር፣ መንገድ፣ አካባቢ…", "Lakkoofsa Manaa, daandii, naannoo…")}
                           className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
                         />
                       </div>
@@ -619,7 +574,7 @@ export default function CheckoutPage() {
                           htmlFor="delivery-landmark"
                           className="block text-xs font-semibold text-on-surface mb-1"
                         >
-                          {t("Landmark (optional)", "መለያ ምልክት (አማራጭ)")}
+                          {t("Landmark (optional)", "መለያ ምልክት (አማራጭ)", "Mallattoo iddoo (filannoo)")}
                         </label>
                         <input
                           id="delivery-landmark"
@@ -628,10 +583,7 @@ export default function CheckoutPage() {
                           onChange={(event) =>
                             setDeliveryLandmark(event.target.value)
                           }
-                          placeholder={t(
-                            "Near a known place or building",
-                            "በሚታወቅ ቦታ ወይም ህንፃ አጠገብ",
-                          )}
+                          placeholder={t("Near a known place or building", "በሚታወቅ ቦታ ወይም ህንፃ አጠገብ", "Bakka beekamaa ykn ijaarsa dhihoo")}
                           className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
                         />
                       </div>
@@ -644,7 +596,7 @@ export default function CheckoutPage() {
             {/* Contact */}
             <section className="bg-surface-container-low border border-outline-variant rounded-3xl p-4 space-y-3">
               <p className="text-[10px] uppercase tracking-wider font-bold text-outline">
-                {t("Your details", "የእርስዎ መረጃ")}
+                {t("Your details", "የእርስዎ መረጃ", "Bal'ina Kee")}
               </p>
 
               <div>
@@ -652,7 +604,7 @@ export default function CheckoutPage() {
                   htmlFor="customer-name"
                   className="block text-xs font-semibold text-on-surface mb-1"
                 >
-                  {t("Full name", "ሙሉ ስም")}
+                  {t("Full name", "ሙሉ ስም", "Maqaa Guutuu")}
                 </label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
@@ -666,7 +618,7 @@ export default function CheckoutPage() {
                       setCustomerName(event.target.value);
                       setFormError(null);
                     }}
-                    placeholder={t("Your name", "ስምዎ")}
+                    placeholder={t("Your name", "ስምዎ", "Maqaa Kee")}
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -677,7 +629,7 @@ export default function CheckoutPage() {
                   htmlFor="customer-phone"
                   className="block text-xs font-semibold text-on-surface mb-1"
                 >
-                  {t("Phone number", "የስልክ ቁጥር")}
+                  {t("Phone number", "የስልክ ቁጥር", "Lakkoofsa Bilbilaa")}
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-faint" />
@@ -701,10 +653,7 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <p className="text-[11px] text-on-surface-faint mt-1">
-                  {t(
-                    "We only use this to contact you about this order.",
-                    "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
-                  )}
+                  {t("We only use this to contact you about this order.", "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።", "Kana fayyadamnuu qofa waa'ee ajaja kanaa si qunnamuuf.")}
                 </p>
               </div>
             </section>
@@ -793,10 +742,7 @@ export default function CheckoutPage() {
                       onChange={(event) =>
                         updateItemNotes(item.food.id, event.target.value)
                       }
-                      placeholder={t(
-                        "Add a note for this item (optional) — e.g. no onions",
-                        "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር",
-                      )}
+                      placeholder={t("Add a note for this item (optional) — e.g. no onions", "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር", "Meeshaa kanaaf yaadannoo dabali (filannoo) — fakkeenyaaf qullubbii hin qabu")}
                       className="w-full rounded-xl border border-outline-variant/70 bg-surface px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
                     />
                   </div>
@@ -810,7 +756,7 @@ export default function CheckoutPage() {
                 htmlFor="order-note"
                 className="block text-[10px] uppercase tracking-wider font-bold text-outline mb-1.5"
               >
-                {t("Order note (optional)", "የትዕዛዝ ማስታወሻ (አማራጭ)")}
+                {t("Order note (optional)", "የትዕዛዝ ማስታወሻ (አማራጭ)", "Yaadannoo ajajaa (filannoo)")}
               </label>
               <textarea
                 id="order-note"
@@ -818,10 +764,7 @@ export default function CheckoutPage() {
                 maxLength={500}
                 value={orderNote}
                 onChange={(event) => setOrderNote(event.target.value)}
-                placeholder={t(
-                  "Anything else the branch should know?",
-                  "ቅርንጫፉ ማወቅ ያለበት ሌላ ነገር አለ?",
-                )}
+                placeholder={t("Anything else the branch should know?", "ቅርንጫፉ ማወቅ ያለበት ሌላ ነገር አለ?", "Dameen wanti biraa beekuu qabu jiraa?")}
                 className="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </section>
@@ -832,7 +775,7 @@ export default function CheckoutPage() {
                 <>
                   <div className="flex items-center justify-between text-on-surface-muted">
                     <span>
-                      {t("Subtotal", "ድምር")} · {totalItems}{" "}
+                      {t("Subtotal", "ድምር", "Ida'ama")} · {totalItems}{" "}
                       {t(
                         totalItems === 1 ? "item" : "items",
                         totalItems === 1 ? "እቃ" : "እቃዎች",
@@ -846,7 +789,7 @@ export default function CheckoutPage() {
                   {quote.deliveryFee > 0 && (
                     <div className="flex items-center justify-between text-on-surface-muted">
                       <span>
-                        {t("Delivery fee", "የማድረሻ ክፍያ")}
+                        {t("Delivery fee", "የማድረሻ ክፍያ", "Kaffaltii Geessuu")}
                         {quote.zoneName ? ` · ${quote.zoneName}` : ""}
                       </span>
                       <span className="font-semibold text-on-surface">
@@ -856,7 +799,7 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex items-center justify-between text-on-surface-muted">
                     <span>
-                      {t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)")}
+                      {t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)", "VAT (dabalameera)")}
                     </span>
                     <span className="font-semibold text-on-surface">
                       {formatCurrency(quote.vat)}
@@ -864,7 +807,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex items-center justify-between border-t border-outline-variant/40 pt-2">
                     <span className="font-black text-on-surface">
-                      {t("Total", "ጠቅላላ")}
+                      {t("Total", "ጠቅላላ", "Waliigala")}
                     </span>
                     <span className="font-black text-xl text-primary">
                       {formatCurrency(quote.total)}
@@ -875,9 +818,9 @@ export default function CheckoutPage() {
                 <div className="flex items-center justify-center gap-2 py-2 text-xs text-on-surface-muted">
                   <LoadingSpinner
                     size="sm"
-                    label={t("Calculating total…", "ጠቅላላውን በማስላት ላይ…")}
+                    label={t("Calculating total…", "ጠቅላላውን በማስላት ላይ…", "Waliigala shallagaa jira…")}
                   />
-                  {t("Calculating total…", "ጠቅላላውን በማስላት ላይ…")}
+                  {t("Calculating total…", "ጠቅላላውን በማስላት ላይ…", "Waliigala shallagaa jira…")}
                 </div>
               )}
 
@@ -891,10 +834,7 @@ export default function CheckoutPage() {
               <div className="flex items-start gap-2 border-t border-outline-variant/40 pt-2 text-[11px] text-on-surface-faint leading-relaxed">
                 <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>
-                  {t(
-                    "Prices include VAT. Totals are calculated by the branch and confirmed when you place the order.",
-                    "ዋጋዎች ተጨማሪ እሴት ታክስን ያካትታሉ። ጠቅላላው በቅርንጫፉ ይሰላል እና ትዕዛዝ ሲያስቀምጡ ይረጋገጣል።",
-                  )}
+                  {t("Prices include VAT. Totals are calculated by the branch and confirmed when you place the order.", "ዋጋዎች ተጨማሪ እሴት ታክስን ያካትታሉ። ጠቅላላው በቅርንጫፉ ይሰላል እና ትዕዛዝ ሲያስቀምጡ ይረጋገጣል።", "Gatiiwwan VAT dabalatee. Waliigala dameedhaan shallagamee yeroo ajaja kennitu mirkaneeffama.")}
                 </span>
               </div>
             </section>
@@ -903,16 +843,10 @@ export default function CheckoutPage() {
               <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="text-xs font-bold text-on-surface">
-                  {t(
-                    "Pay first — the kitchen starts only after payment is verified.",
-                    "መጀመሪያ ይክፈሉ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
-                  )}
+                  {t("Pay first — the kitchen starts only after payment is verified.", "መጀመሪያ ይክፈሉ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።", "Duraan kaffali — kushinaan mirkaneessa kaffaltii booda qofa jalqaba.")}
                 </p>
                 <p className="text-[11px] text-on-surface-muted leading-relaxed">
-                  {t(
-                    "Placing this order reserves it for 30 minutes while you complete payment. The branch confirms your payment before the kitchen starts.",
-                    "ይህን ትዕዛዝ ማስቀመጥ ክፍያውን እስኪፈጽሙ ለ30 ደቂቃ ይይዘዋል። ቅርንጫፉ ክፍያውን ካረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
-                  )}
+                  {t("Placing this order reserves it for 30 minutes while you complete payment. The branch confirms your payment before the kitchen starts.", "ይህን ትዕዛዝ ማስቀመጥ ክፍያውን እስኪፈጽሙ ለ30 ደቂቃ ይይዘዋል። ቅርንጫፉ ክፍያውን ካረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።", "Ajaja kana kennuun hanga kaffaltii kee xumurtutti daqiiqaa 30f siif qabata. Dameen kushinaan osoo hin jalqabin dura kaffaltii kee mirkaneessa.")}
                 </p>
               </div>
             </div>
@@ -942,20 +876,17 @@ export default function CheckoutPage() {
                 {createOrderMutation.isPending ? (
                   <LoadingSpinner
                     size="sm"
-                    label={t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…")}
+                    label={t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…", "Ajaja kennamaa jira…")}
                   />
                 ) : (
                   <ShieldCheck className="w-4 h-4" />
                 )}
                 {createOrderMutation.isPending
-                  ? t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…")
-                  : t("Continue to Payment", "ወደ ክፍያ ቀጥል")}
+                  ? t("Placing order…", "ትዕዛዝ በማስቀመጥ ላይ…", "Ajaja kennamaa jira…")
+                  : t("Continue to Payment", "ወደ ክፍያ ቀጥል", "Gara Kaffaltiitti Itti Fufi")}
               </button>
               <p className="text-[11px] text-center text-on-surface-faint">
-                {t(
-                  "No payment is taken yet. Your order stays unpaid until you complete payment.",
-                  "እስካሁን ምንም ክፍያ አልተወሰደም። ክፍያውን እስኪፈጽሙ ድረስ ትዕዛዝዎ ያልተከፈለ ሆኖ ይቆያል።",
-                )}
+                {t("No payment is taken yet. Your order stays unpaid until you complete payment.", "እስካሁን ምንም ክፍያ አልተወሰደም። ክፍያውን እስኪፈጽሙ ድረስ ትዕዛዝዎ ያልተከፈለ ሆኖ ይቆያል።", "Ammaaf kaffaltiin hin fudhatamne. Ajajni kee kaffaltii kee yeroo xumurtuutti hin kaffalamne ta'ee tura.")}
               </p>
             </div>
           </form>

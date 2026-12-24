@@ -1,108 +1,107 @@
 @import "tailwindcss";
 
+/* ──────────────────────────────────────────────────────────────────────────
+   Phase 9 design system — warm editorial Ethiopian-luxury.
+   Parchment/cream surfaces, espresso ink, brass primary actions, coffee-cherry
+   burgundy accent. Semantic tones are reserved for meaning only.
+   ────────────────────────────────────────────────────────────────────────── */
+
 @theme inline {
-  /* Surface palette (warm neutrals) */
-  --color-surface: #fcf9f8;
-  --color-surface-dim: #dcd9d9;
-  --color-surface-bright: #fcf9f8;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f6f3f2;
-  --color-surface-container: #f1eeed;
-  --color-surface-container-high: #ebe8e7;
-  --color-surface-container-highest: #e5e2e1;
+  /* Surfaces — parchment & warm cream */
+  --color-surface: #fbf7f1;
+  --color-surface-dim: #e6dbcb;
+  --color-surface-bright: #fffdf9;
+  --color-surface-container-lowest: #fffdf9;
+  --color-surface-container-low: #f6f0e6;
+  --color-surface-container: #efe7da;
+  --color-surface-container-high: #e6dbcb;
+  --color-surface-container-highest: #dccfbc;
 
-  /* Primary (deep blue — Ethiopian flag inspired) */
-  --color-primary: #1e3a8a;
-  --color-on-primary: #ffffff;
-  --color-primary-light: #3b5db6;
-  --color-primary-container: #dbeafe;
-  --color-on-primary-container: #1e3a8a;
-
-  /* Accent (warm gold/amber — CTA color) */
-  --color-accent: #d97706;
-  --color-on-accent: #ffffff;
-  --color-accent-light: #f59e0b;
-  --color-accent-container: #fef3c7;
-  --color-on-accent-container: #92400e;
-
-  /* Semantic: Success */
-  --color-success: #16a34a;
-  --color-on-success: #ffffff;
-  --color-success-container: #dcfce7;
-  --color-on-success-container: #166534;
-
-  /* Semantic: Warning */
-  --color-warning: #ea580c;
-  --color-on-warning: #ffffff;
-  --color-warning-container: #fff7ed;
-  --color-on-warning-container: #9a3412;
-
-  /* Semantic: Danger */
-  --color-danger: #dc2626;
-  --color-on-danger: #ffffff;
-  --color-danger-container: #fef2f2;
-  --color-on-danger-container: #991b1b;
-
-  /* Semantic: Info */
-  --color-info: #2563eb;
-  --color-on-info: #ffffff;
-  --color-info-container: #eff6ff;
-  --color-on-info-container: #1e40af;
-
-  /* Text colors */
-  --color-on-surface: #1c1b1b;
-  --color-on-surface-muted: #6b7280;
-  --color-on-surface-faint: #9ca3af;
+  /* Ink — espresso */
+  --color-on-surface: #241a15;
+  --color-on-surface-muted: #6e5e53;
+  --color-on-surface-faint: #9a8a7e;
 
   /* Outline */
-  --color-outline: #85736d;
-  --color-outline-variant: #d7c2b9;
+  --color-outline: #8a776a;
+  --color-outline-variant: #ded2c4;
+
+  /* Primary — brass ramp (primary CTA + key icons) */
+  --color-primary: #8c5e24;
+  --color-on-primary: #fffdf9;
+  --color-primary-light: #b08245;
+  --color-primary-container: #f1e2c8;
+  --color-on-primary-container: #4a2f0e;
+
+  /* Brand accent — coffee-cherry burgundy (identity + active states) */
+  --color-accent: #7a2e2e;
+  --color-on-accent: #fffdf9;
+  --color-accent-light: #9a4545;
+  --color-accent-container: #f3dcdc;
+  --color-on-accent-container: #4a1919;
+
+  /* Semantic: Success — deep green */
+  --color-success: #2f6b4f;
+  --color-on-success: #fffdf9;
+  --color-success-container: #dcefe4;
+  --color-on-success-container: #1c4532;
+
+  /* Semantic: Warning — burnt amber */
+  --color-warning: #9a5b13;
+  --color-on-warning: #fffdf9;
+  --color-warning-container: #f8e7cc;
+  --color-on-warning-container: #5c3407;
+
+  /* Semantic: Danger — brick red */
+  --color-danger: #a33a2e;
+  --color-on-danger: #fffdf9;
+  --color-danger-container: #f7ddd8;
+  --color-on-danger-container: #5e1c15;
+
+  /* Semantic: Info — slate blue */
+  --color-info: #3e5c76;
+  --color-on-info: #fffdf9;
+  --color-info-container: #dde8f0;
+  --color-on-info-container: #1f3243;
+
+  /* Focus / selection */
+  --color-focus: #8c5e24;
 
   /* Breakpoints */
   --breakpoint-xs: 400px;
 
-  /* Typography */
-  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  /* Typography — merged Latin + Ethiopic stacks via unicode-range */
+  --font-sans: var(--font-plus-jakarta), "Noto Sans Ethiopic", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), "Noto Serif Ethiopic", Georgia,
+    "Times New Roman", serif;
 
-  /* Border radius */
+  /* Border radius — restrained 2 / 4 / 8 / 12 / 14 / 18 */
   --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 24px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
+  /* Elevation — soft warm shadows */
+  --shadow-xs: 0 1px 2px rgba(36, 26, 21, 0.05);
+  --shadow-sm: 0 1px 2px rgba(36, 26, 21, 0.06),
+    0 1px 3px rgba(36, 26, 21, 0.05);
+  --shadow-md: 0 4px 10px -2px rgba(36, 26, 21, 0.08),
+    0 2px 4px -2px rgba(36, 26, 21, 0.05);
+  --shadow-lg: 0 12px 24px -6px rgba(36, 26, 21, 0.12),
+    0 4px 8px -4px rgba(36, 26, 21, 0.06);
+  --shadow-xl: 0 24px 48px -12px rgba(36, 26, 21, 0.18),
+    0 10px 20px -8px rgba(36, 26, 21, 0.08);
 
-  /* Animation */
+  /* Motion */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ─── Base ─── */
-body {
-  font-family: var(--font-sans);
-  background-color: var(--color-surface);
-  color: var(--color-on-surface);
-  margin: 0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* ─── Focus rings (accessibility) ─── */
-*:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* ─── Amharic text ─── */
+/* ─── Ethiopic font faces (merged into global stacks via unicode-range) ─── */
 @font-face {
   font-family: "Noto Sans Ethiopic";
   src: url("/fonts/noto-sans-ethiopic-400.woff2") format("woff2");
@@ -130,12 +129,67 @@ body {
   unicode-range: U+0000-00FF, U+0131, U+0152-0153;
 }
 
-.font-amharic {
-  font-family: "Noto Sans Ethiopic", "Nyala", "Ethiopic", sans-serif;
-  letter-spacing: 0;
+@font-face {
+  font-family: "Noto Serif Ethiopic";
+  src: url("/fonts/noto-serif-ethiopic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E,
+    U+1E7E0-1E7E6, U+1E7E8-1E7EB, U+1E7ED-1E7EE, U+1E7F0-1E7FE;
 }
 
-/* ─── Skip-to-content link (accessibility) ─── */
+@font-face {
+  font-family: "Noto Serif Ethiopic";
+  src: url("/fonts/noto-serif-ethiopic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E,
+    U+1E7E0-1E7E6, U+1E7E8-1E7EB, U+1E7ED-1E7EE, U+1E7F0-1E7FE;
+}
+
+/* ─── Base ─── */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.tabular-nums,
+.price {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ─── Focus rings (accessibility) ─── */
+*:focus-visible {
+  outline: 2px solid var(--color-focus, var(--color-primary));
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ─── Skip-to-content link ─── */
 .skip-link {
   position: fixed;
   top: -100px;
@@ -144,9 +198,9 @@ body {
   padding: 10px 16px;
   background: var(--color-primary);
   color: var(--color-on-primary);
-  border-radius: var(--radius-md);
-  font-size: 12px;
-  font-weight: 700;
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  font-weight: 600;
   transition: top 0.15s var(--ease-smooth);
   box-shadow: var(--shadow-md);
 }
@@ -183,7 +237,7 @@ body {
   table.mobile-cards tr {
     border: 1px solid var(--color-outline-variant);
     border-radius: var(--radius-xl);
-    background: #fff;
+    background: var(--color-surface-container-lowest);
     margin-bottom: 12px;
     overflow: hidden;
     box-shadow: var(--shadow-xs);
@@ -195,17 +249,15 @@ body {
     gap: 12px;
     padding: 10px 14px;
     text-align: right;
-    border-bottom: 1px dashed var(--color-outline-variant);
+    border-bottom: 1px solid var(--color-outline-variant);
   }
   table.mobile-cards td:last-child {
     border-bottom: none;
   }
   table.mobile-cards td::before {
     content: attr(data-label);
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--color-on-surface-muted);
     text-align: left;
     flex-shrink: 0;
@@ -241,14 +293,73 @@ body {
   }
 }
 
-/* ─── Smooth page transitions ─── */
+/* ─── Restrained motion ─── */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes countPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes newOrderIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    background-color: var(--color-primary-container);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
 }
 
 .page-enter {
   animation: fadeIn 0.2s var(--ease-smooth) forwards;
+}
+
+.count-pop {
+  animation: countPop 220ms var(--ease-spring);
+}
+
+.new-order-enter {
+  animation: newOrderIn 900ms var(--ease-smooth);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 253, 249, 0.65) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
 }
 
 /* ─── Scrollbar styling ─── */
@@ -268,6 +379,15 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-outline);
+}
+
+/* Hide scrollbar for horizontal category rail while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* ─── Selection ─── */

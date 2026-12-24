@@ -35,18 +35,18 @@ export default function AccessDenied({
         </div>
 
         <h1 className="text-base font-bold text-on-surface mt-5">
-          {t("You don't have access to this section")}
+          {t("You don't have access to this section", "ይህን ክፍል መዳረሻ የለዎትም", "Kutaa kanaaf access hin qabdu")}
         </h1>
 
         <p className="text-xs text-on-surface-muted mt-2 leading-relaxed">
           {message ||
-            t("Your current role doesn't include permission for this area.")}
+            t("Your current role doesn't include permission for this area.", "የአሁኑ ሚናዎ ለዚህ አካባቢ ፈቃድ አያካትትም።", "Gaheen kee ammaa iddoo kanaaf hayyama hin dabalatu.")}
         </p>
 
         {roles.length > 0 && (
           <p className="text-[11px] text-on-surface-faint mt-3">
             <span className="font-semibold text-on-surface-muted">
-              {t("Required role")}:
+              {t("Required role", "የሚያስፈልግ ሚና", "Gahee Barbaachisu")}:
             </span>{" "}
             {required}
           </p>
@@ -57,13 +57,11 @@ export default function AccessDenied({
           className="mt-6 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary transition-colors"
         >
           <LayoutDashboard className="w-3.5 h-3.5" />
-          <span>{t("Go to Dashboard")}</span>
+          <span>{t("Go to Dashboard", "ወደ ዳሽቦርድ ሂድ", "Gara Daashboordiitti Deemi")}</span>
         </Link>
 
         <p className="text-[10px] text-on-surface-faint mt-4">
-          {t(
-            "If you believe this is a mistake, ask an owner to update your access.",
-          )}
+          {t("If you believe this is a mistake, ask an owner to update your access.", "ይህ ስህተት ነው ብለው ካሰቡ ባለቤቱ መዳረሻዎን እንዲያዘምን ይጠይቁ።", "Kun dogoggora jedhee yoo yaadde abbaa qabeenyaa fooyya'ii access kee akka haaromsu gaafadhu.")}
         </p>
       </div>
     </div>

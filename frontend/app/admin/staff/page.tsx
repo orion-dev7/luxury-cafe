@@ -128,7 +128,7 @@ export default function AdminStaffPage() {
         return adminApi.updateStaff(editing.id, payload);
       }
       if (!payload.password) {
-        throw new Error(t("A password is required for new staff."));
+        throw new Error(t("A password is required for new staff.", "ለአዲስ ሰራተኛ የይለፍ ቃል ያስፈልጋል።", "Hojjetaa haaraaf jechi darbii barbaachisa."));
       }
       return adminApi.createStaff(payload);
     },
@@ -137,13 +137,13 @@ export default function AdminStaffPage() {
       setModalOpen(false);
       setEditing(null);
       toast({
-        title: editing ? t("Staff member updated") : t("Staff member created"),
+        title: editing ? t("Staff member updated", "ሰራተኛ ተሻሽሏል", "Hojjetaan haaromfameera") : t("Staff member created", "ሰራተኛ ተፈጥሯል", "Hojjetaan uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save staff member"),
+        title: t("Could not save staff member", "ሰራተኛውን ማስቀመጥ አልተቻለም", "Hojjetaa olkaawuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -155,12 +155,12 @@ export default function AdminStaffPage() {
     onSuccess: () => {
       invalidate();
       setDeleteTarget(null);
-      toast({ title: t("Staff member removed"), type: "success" });
+      toast({ title: t("Staff member removed", "ሰራተኛ ተወግዷል", "Hojjetaan haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       setDeleteTarget(null);
       toast({
-        title: t("Could not remove staff member"),
+        title: t("Could not remove staff member", "ሰራተኛውን ማስወገድ አልተቻለም", "Hojjetaa haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -178,14 +178,14 @@ export default function AdminStaffPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Staff")}
+            {t("Staff", "ሰራተኞች", "Hojjettoota")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Owners see every branch. Admins only see the branches assigned to them.")}
+            {t("Owners see every branch. Admins only see the branches assigned to them.", "ባለቤቶች ሁሉንም ቅርንጫፎች ያያሉ። አስተዳዳሪዎች የተመደቡላቸውን ቅርንጫፎች ብቻ ያያሉ።", "Abbootiin qabeenyaa dameewwan hunda ilaalu. Bulchitoonni dameewwan isaaniif ramadaman qofa ilaalu.")}
           </p>
         </div>
         <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
-          {t("New Staff Member")}
+          {t("New Staff Member", "አዲስ ሰራተኛ", "Hojjetaa Haaraa")}
         </Button>
       </div>
 
@@ -204,14 +204,14 @@ export default function AdminStaffPage() {
 
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading staff…")} />
-            {t("Loading staff…")}
+            <LoadingSpinner size="sm" label={t("Loading staff…", "ሰራተኞችን በመጫን ላይ…", "Hojjettoota fe'aa jira…")} />
+            {t("Loading staff…", "ሰራተኞችን በመጫን ላይ…", "Hojjettoota fe'aa jira…")}
           </div>
         )}
 
         {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load staff")}
+            title={t("Failed to load staff", "ሰራተኞችን መጫን አልተሳካም", "Hojjettoota fe'uu hin milkoofne")}
             onRetry={() => refetch()}
             className="py-8"
           />
@@ -220,8 +220,8 @@ export default function AdminStaffPage() {
         {!isLoading && !isError && staff.length === 0 && (
           <EmptyState
             icon={<Users className="w-7 h-7" />}
-            title={t("No staff yet")}
-            description={t("Add an admin to help manage a branch.")}
+            title={t("No staff yet", "እስካሁን ሰራተኛ የለም", "Ammaaf hojjetaan hin jiru")}
+            description={t("Add an admin to help manage a branch.", "ቅርንጫፍ እንዲያስተዳድር አስተዳዳሪ ጨምር።", "Damee bulchuuf bulchaa dabali.")}
             className="py-10"
           />
         )}
@@ -258,12 +258,12 @@ export default function AdminStaffPage() {
                       </span>
                       {!member.isActive && (
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
-                          {t("Inactive")}
+                          {t("Inactive", "የቦረቀ", "Dhaabate")}
                         </span>
                       )}
                       {isSelf && (
                         <span className="text-[10px] font-semibold text-on-surface-faint">
-                          ({t("You")})
+                          ({t("You", "እርስዎ", "Ati")})
                         </span>
                       )}
                     </div>
@@ -275,7 +275,7 @@ export default function AdminStaffPage() {
                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                       {member.role === "OWNER" ? (
                         <span className="text-[10px] font-semibold text-on-surface-faint">
-                          {t("All branches")}
+                          {t("All branches", "ሁሉም ቅርንጫፎች", "Dameewwan hunda")}
                         </span>
                       ) : member.branchIds.length > 0 ? (
                         member.branchIds.map((id) => (
@@ -284,12 +284,12 @@ export default function AdminStaffPage() {
                             className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-container text-on-surface-muted"
                           >
                             <Building2 className="w-3 h-3" />
-                            {branchName(id) || t("Branch")}
+                            {branchName(id) || t("Branch", "ቅርንጫፍ", "Damee")}
                           </span>
                         ))
                       ) : (
                         <span className="text-[10px] font-semibold text-amber-600">
-                          {t("No branches assigned")}
+                          {t("No branches assigned", "የተመደበ ቅርንጫፍ የለም", "Dameen ramadame hin jiru")}
                         </span>
                       )}
                     </div>
@@ -303,14 +303,14 @@ export default function AdminStaffPage() {
                         onClick={() => openEdit(member)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
                       >
-                        {t("Edit")}
+                        {t("Edit", "አርትዕ", "Gulaali")}
                       </Button>
                       {!isSelf && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(member)}
                           className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                          aria-label={t("Remove")}
+                          aria-label={t("Remove", "አስወግድ", "Haqi")}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -330,7 +330,7 @@ export default function AdminStaffPage() {
           setModalOpen(false);
           setEditing(null);
         }}
-        title={editing ? t("Edit Staff Member") : t("New Staff Member")}
+        title={editing ? t("Edit Staff Member", "ሰራተኛ አርትዕ", "Hojjetaa Gulaali") : t("New Staff Member", "አዲስ ሰራተኛ", "Hojjetaa Haaraa")}
         size="md"
       >
         <form
@@ -343,7 +343,7 @@ export default function AdminStaffPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="staff-name" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Name")} *
+                {t("Name", "ስም", "Maqaa")} *
               </label>
               <input
                 id="staff-name"
@@ -355,7 +355,7 @@ export default function AdminStaffPage() {
             </div>
             <div>
               <label htmlFor="staff-email" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Email")} *
+                {t("Email", "ኢሜይል", "Imeelii")} *
               </label>
               <input
                 id="staff-email"
@@ -368,7 +368,7 @@ export default function AdminStaffPage() {
             </div>
             <div>
               <label htmlFor="staff-password" className="block text-xs font-semibold text-on-surface mb-1">
-                {editing ? t("New password (optional)") : t("Password")}
+                {editing ? t("New password (optional)", "አዲስ የይለፍ ቃል (አማራጭ)", "Jecha darbii haaraa (filannoo)") : t("Password", "የይለፍ ቃል", "Jecha Darbii")}
                 {!editing && " *"}
               </label>
               <input
@@ -380,13 +380,13 @@ export default function AdminStaffPage() {
                 onChange={(e) =>
                   setForm({ ...form, password: e.target.value })
                 }
-                placeholder={editing ? t("Leave blank to keep current") : undefined}
+                placeholder={editing ? t("Leave blank to keep current", "የአሁኑን ለማቆየት ባዶ ይተዉ", "Kan ammaa tursuuf duwwaa dhiisi") : undefined}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
               <label htmlFor="staff-role" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Role")}
+                {t("Role", "ሚና", "Gahee")}
               </label>
               <select
                 id="staff-role"
@@ -397,12 +397,12 @@ export default function AdminStaffPage() {
                 }
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
               >
-                <option value="ADMIN">{t("Admin")}</option>
-                {isOwner && <option value="OWNER">{t("Owner")}</option>}
+                <option value="ADMIN">{t("Admin", "አስተዳዳሪ", "Bulchaa")}</option>
+                {isOwner && <option value="OWNER">{t("Owner", "ባለቤት", "Abbaa Qabeenyaa")}</option>}
               </select>
               {!isOwner && (
                 <p className="text-[10px] text-on-surface-faint mt-1">
-                  {t("Only the owner can create or assign owners.")}
+                  {t("Only the owner can create or assign owners.", "ባለቤት ብቻ ባለቤቶችን መፍጠር ወይም መመደብ ይችላል።", "Abbaa qabeenyaa qofti abbootii qabeenyaa uumuu ykn ramaduu danda'a.")}
                 </p>
               )}
             </div>
@@ -410,15 +410,15 @@ export default function AdminStaffPage() {
 
           <div>
             <p className="block text-xs font-semibold text-on-surface mb-1.5">
-              {t("Assigned branches")}
+              {t("Assigned branches", "የተመደቡ ቅርንጫፎች", "Dameewwan ramadaman")}
             </p>
             {form.role === "OWNER" && isOwner ? (
               <p className="text-[11px] text-on-surface-muted rounded-xl border border-outline-variant/40 bg-surface-container/40 px-3 py-2">
-                {t("Owners automatically have access to all branches.")}
+                {t("Owners automatically have access to all branches.", "ባለቤቶች በራስ-ሰር ለሁሉም ቅርንጫፎች መዳረሻ አላቸው።", "Abbootiin qabeenyaa ofumaan dameewwan hundaaf access qabu.")}
               </p>
             ) : branches.length === 0 ? (
               <p className="text-[11px] text-on-surface-muted">
-                {t("No branches available to assign.")}
+                {t("No branches available to assign.", "ለመመደብ የሚገኝ ቅርንጫፍ የለም።", "Damee ramaduuf argamu hin jiru.")}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -451,12 +451,12 @@ export default function AdminStaffPage() {
             {form.isActive ? (
               <span className="inline-flex items-center gap-1.5">
                 <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                {t("Active — can sign in")}
+                {t("Active — can sign in", "ንቁ — መግባት ይችላል", "Socho'aa — seenuu danda'a")}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 <UserX className="w-3.5 h-3.5 text-on-surface-faint" />
-                {t("Inactive — cannot sign in")}
+                {t("Inactive — cannot sign in", "የቦረቀ — መግባት አይችልም", "Dhaabate — seenuu hin danda'u")}
               </span>
             )}
           </label>
@@ -472,7 +472,7 @@ export default function AdminStaffPage() {
               }}
               disabled={saveMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -480,7 +480,7 @@ export default function AdminStaffPage() {
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >
-              {editing ? t("Save changes") : t("Create")}
+              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
@@ -492,13 +492,13 @@ export default function AdminStaffPage() {
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
-        title={t("Remove staff member?")}
+        title={t("Remove staff member?", "ሰራተኛውን ማስወገድ?", "Hojjetaa haquu?")}
         description={
           deleteTarget
-            ? `${t("Remove")} ${deleteTarget.name} (${deleteTarget.email})? ${t("They will immediately lose access.")}`
+            ? `${t("Remove", "አስወግድ", "Haqi")} ${deleteTarget.name} (${deleteTarget.email})? ${t("They will immediately lose access.", "ወዲያውኑ መዳረሻቸውን ያጣሉ።", "Battaluma access isaanii ni dhabu.")}`
             : undefined
         }
-        confirmLabel={t("Remove")}
+        confirmLabel={t("Remove", "አስወግድ", "Haqi")}
         variant="danger"
         loading={deleteMutation.isPending}
       />

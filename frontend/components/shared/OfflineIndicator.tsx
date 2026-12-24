@@ -24,7 +24,7 @@ export function OfflineIndicator() {
       >
         <span className="inline-flex items-center gap-2">
           <WifiOff className="w-4 h-4 shrink-0" />
-          {t("You're offline. Changes will sync when connected.")}
+          {t("You're offline. Changes will sync when connected.", "ከመስመር ውጭ ነዎት። ሲገናኙ ለውጦች ይመሳሰላሉ።", "Offline jirta. Yeroo wal qunnamtu jijjiiramni ni walsimsiifama.")}
         </span>
       </motion.div>
     </AnimatePresence>

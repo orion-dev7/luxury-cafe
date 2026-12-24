@@ -145,13 +145,13 @@ export default function AdminBranchesPage() {
       setModalOpen(false);
       setEditing(null);
       toast({
-        title: editing ? t("Branch updated") : t("Branch created"),
+        title: editing ? t("Branch updated", "ቅርንጫፍ ተሻሽሏል", "Dameen haaromfameera") : t("Branch created", "ቅርንጫፍ ተፈጥሯል", "Dameen uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save branch"),
+        title: t("Could not save branch", "ቅርንጫፉን ማስቀመጥ አልተቻለም", "Damee olkaawuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -168,7 +168,7 @@ export default function AdminBranchesPage() {
   const copyMutation = useMutation({
     mutationFn: () => {
       if (!copyTarget || !copySourceId) {
-        throw new Error(t("Choose a source branch"));
+        throw new Error(t("Choose a source branch", "ምንጭ ቅርንጫፍ ይምረጡ", "Damee madda filadhu"));
       }
       return adminApi.copyBranchMenu(copyTarget.id, copySourceId, copyReplace);
     },
@@ -176,14 +176,14 @@ export default function AdminBranchesPage() {
       await invalidateAll();
       setCopyTarget(null);
       toast({
-        title: t("Menu copied"),
-        description: `${result.copiedCategories} ${t("categories")} · ${result.copiedFoods} ${t("items")}`,
+        title: t("Menu copied", "ምናሌ ተቀድቷል", "Menyuun garagalfameera"),
+        description: `${result.copiedCategories} ${t("categories", "ምድቦች", "ramaddiiwwan")} · ${result.copiedFoods} ${t("items", "እቃዎች", "meeshaalee")}`,
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not copy menu"),
+        title: t("Could not copy menu", "ምናሌውን መቅዳት አልተቻለም", "Menyuu garagalchuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -196,15 +196,15 @@ export default function AdminBranchesPage() {
       await invalidateAll();
       setDeactivateTarget(null);
       toast({
-        title: t("Branch deactivated"),
-        description: t("It no longer appears to customers or staff."),
+        title: t("Branch deactivated", "ቅርንጫፍ ተቦርቷል", "Dameen dhaabateera"),
+        description: t("It no longer appears to customers or staff.", "ከእንግዲህ ለደንበኞች ወይም ለሰራተኞች አይታይም።", "Ammas maamiltootaaf ykn hojjettootaaf hin mul'atu."),
         type: "success",
       });
     },
     onError: (err: Error) => {
       setDeactivateTarget(null);
       toast({
-        title: t("Could not deactivate branch"),
+        title: t("Could not deactivate branch", "ቅርንጫፉን ማቦርዝ አልተቻለም", "Damee dhaabuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -216,24 +216,22 @@ export default function AdminBranchesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Branches")}
+            {t("Branches", "ቅርንጫፎች", "Dameewwan")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Each branch has its own menu, tables, payment accounts and delivery zones.")}
+            {t("Each branch has its own menu, tables, payment accounts and delivery zones.", "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ፣ ጠረጴዛዎች፣ የክፍያ መለያዎች እና የማድረሻ ዞኖች አሉት።", "Damee tokkoon tokkoon isaa menyuu mataa isaa, miniiwwan, herrega kaffaltii fi zoonota geessuu qaba.")}
           </p>
         </div>
         {isOwner && (
           <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
-            {t("New Branch")}
+            {t("New Branch", "አዲስ ቅርንጫፍ", "Damee Haaraa")}
           </Button>
         )}
       </div>
 
       {!isOwner && (
         <div className="rounded-xl border border-outline-variant/50 bg-surface-container/60 px-4 py-3 text-xs text-on-surface-muted">
-          {t(
-            "Only the owner can create, edit or deactivate branches. You can view the branches assigned to you.",
-          )}
+          {t("Only the owner can create, edit or deactivate branches. You can view the branches assigned to you.", "ባለቤቱ ብቻ ቅርንጫፎችን መፍጠር፣ ማርትዕ ወይም ማቦርዝ ይችላል። የተመደቡልዎን ቅርንጫፎች ማየት ይችላሉ።", "Abbaa qabeenyaa qofti dameewwan uumuu, gulaaluu ykn dhaabuu danda'a. Dameewwan sitti ramadaman ilaaluu dandeessa.")}
         </div>
       )}
 
@@ -241,8 +239,8 @@ export default function AdminBranchesPage() {
         <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
           <EmptyState
             icon={<Building2 className="w-7 h-7" />}
-            title={t("No branches yet")}
-            description={t("Create your first branch to start building the menu.")}
+            title={t("No branches yet", "እስካሁን ቅርንጫፍ የለም", "Ammaaf dameen hin jiru")}
+            description={t("Create your first branch to start building the menu.", "ምናሌ መገንባት ለመጀመር የመጀመሪያ ቅርንጫፍዎን ፍጠሩ።", "Menyuu ijaaruu jalqabuuf damee kee jalqabaa uumi.")}
             className="py-12"
           />
         </div>
@@ -277,14 +275,14 @@ export default function AdminBranchesPage() {
                       }`}
                     >
                       {!branch.isActive
-                        ? t("Inactive")
+                        ? t("Inactive", "የቦረቀ", "Dhaabate")
                         : branch.isOpen
-                          ? t("Open")
-                          : t("Closed")}
+                          ? t("Open", "ክፍት", "Banameera")
+                          : t("Closed", "ተዘግቷል", "Cufameera")}
                     </span>
                     {branch.isActive && !branch.isAcceptingOrders && (
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700">
-                        {t("Not accepting")}
+                        {t("Not accepting", "አይቀበልም", "Hin fudhatu")}
                       </span>
                     )}
                   </div>
@@ -318,12 +316,12 @@ export default function AdminBranchesPage() {
                   <p className="flex items-center gap-2">
                     <Truck className="w-3.5 h-3.5 shrink-0 text-on-surface-faint" />
                     {branch.deliveryEnabled
-                      ? `${t("Delivery enabled")}${
+                      ? `${t("Delivery enabled", "ማድረስ ተካፍቷል", "Geessuun banameera")}${
                           branch.deliveryHours
                             ? ` · ${branch.deliveryHours}`
                             : ""
                         }`
-                      : t("Delivery disabled")}
+                      : t("Delivery disabled", "ማድረስ ተሰናክሏል", "Geessuun dhaameera")}
                   </p>
                 </div>
               </div>
@@ -337,7 +335,7 @@ export default function AdminBranchesPage() {
                       onClick={() => openCopy(branch)}
                       icon={<Copy className="w-3.5 h-3.5" />}
                     >
-                      {t("Copy menu")}
+                      {t("Copy menu", "ምናሌ ቅዳ", "Menyuu garagalchi")}
                     </Button>
                   )}
                   {isOwner && (
@@ -348,7 +346,7 @@ export default function AdminBranchesPage() {
                         onClick={() => openEdit(branch)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
                       >
-                        {t("Edit")}
+                        {t("Edit", "አርትዕ", "Gulaali")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -357,7 +355,7 @@ export default function AdminBranchesPage() {
                         icon={<Trash2 className="w-3.5 h-3.5" />}
                         className="text-rose-600"
                       >
-                        {t("Deactivate")}
+                        {t("Deactivate", "አቦርዝ", "Dhaabi")}
                       </Button>
                     </>
                   )}
@@ -371,11 +369,11 @@ export default function AdminBranchesPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? t("Edit Branch") : t("New Branch")}
+        title={editing ? t("Edit Branch", "ቅርንጫፍ አርትዕ", "Damee Gulaali") : t("New Branch", "አዲስ ቅርንጫፍ", "Damee Haaraa")}
         description={
           editing
-            ? t("Update branch details. Menu settings live in Settings.")
-            : t("Create a new branch. You can refine its settings afterwards.")
+            ? t("Update branch details. Menu settings live in Settings.", "የቅርንጫፍ ዝርዝሮችን ያዘምኑ። የምናሌ ቅንብሮች በቅንብሮች ውስጥ ናቸው።", "Bal'ina damee haaromsi. Qindaa'inni menyuu Qindaa'ina keessa jira.")
+            : t("Create a new branch. You can refine its settings afterwards.", "አዲስ ቅርንጫፍ ፍጠር። ቅንብሮቹን በኋላ ማስተካከል ይችላሉ።", "Damee haaraa uumi. Qindaa'ina isaa booda sirreessuu dandeessa.")
         }
         size="lg"
       >
@@ -390,7 +388,7 @@ export default function AdminBranchesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="branch-name" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Name")} *
+                {t("Name", "ስም", "Maqaa")} *
               </label>
               <input
                 id="branch-name"
@@ -402,7 +400,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-name-am" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Amharic name")}
+                {t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa")}
               </label>
               <input
                 id="branch-name-am"
@@ -413,7 +411,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-name-om" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Afaan Oromoo name")}
+                {t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo")}
               </label>
               <input
                 id="branch-name-om"
@@ -435,19 +433,19 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-slug" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("URL slug")}
+                {t("URL slug", "የURL ስለግ", "Sleegii URL")}
               </label>
               <input
                 id="branch-slug"
                 value={form.slug}
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                placeholder={t("e.g. bole (auto-generated if empty)")}
+                placeholder={t("e.g. bole (auto-generated if empty)", "ለምሳሌ bole (ባዶ ከሆነ በራስ-ሰር ይፈጠራል)", "fkn bole (duwwaa yoo ta'e ofumaan uumama)")}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
               <label htmlFor="branch-tax" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("VAT rate (%)")}
+                {t("VAT rate (%)", "የቫት መጠን (%)", "Reetii VAT (%)")}
               </label>
               <input
                 id="branch-tax"
@@ -463,7 +461,7 @@ export default function AdminBranchesPage() {
 
           <div>
             <label htmlFor="branch-description" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Description")}
+              {t("Description", "መግለጫ", "Ibsa")}
             </label>
             <textarea
               id="branch-description"
@@ -479,7 +477,7 @@ export default function AdminBranchesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="branch-address" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Address")}
+                {t("Address", "አድራሻ", "Teessoo")}
               </label>
               <input
                 id="branch-address"
@@ -490,7 +488,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-phone" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Phone")}
+                {t("Phone", "ስልክ", "Bilbila")}
               </label>
               <input
                 id="branch-phone"
@@ -501,7 +499,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-email" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Email")}
+                {t("Email", "ኢሜይል", "Imeelii")}
               </label>
               <input
                 id="branch-email"
@@ -513,7 +511,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-website" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Website URL")}
+                {t("Website URL", "የድር ጣቢያ አድራሻ", "URL Marsariitii")}
               </label>
               <input
                 id="branch-website"
@@ -527,7 +525,7 @@ export default function AdminBranchesPage() {
             </div>
             <div>
               <label htmlFor="branch-delivery-hours" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Delivery hours")}
+                {t("Delivery hours", "የማድረሻ ሰዓቶች", "Sa'aatii geessuu")}
               </label>
               <input
                 id="branch-delivery-hours"
@@ -535,13 +533,13 @@ export default function AdminBranchesPage() {
                 onChange={(e) =>
                   setForm({ ...form, deliveryHours: e.target.value })
                 }
-                placeholder={t("e.g. 11:00 – 21:30")}
+                placeholder={t("e.g. 11:00 – 21:30", "ለምሳሌ 11:00 – 21:30", "fkn 11:00 – 21:30")}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
               <label htmlFor="branch-telegram" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Telegram group ID")}
+                {t("Telegram group ID", "የቴሌግራም ቡድን መለያ", "ID Garee Telegram")}
               </label>
               <input
                 id="branch-telegram"
@@ -549,7 +547,7 @@ export default function AdminBranchesPage() {
                 onChange={(e) =>
                   setForm({ ...form, telegramGroupId: e.target.value })
                 }
-                placeholder={t("e.g. -1001234567890")}
+                placeholder={t("e.g. -1001234567890", "ለምሳሌ -1001234567890", "fkn -1001234567890")}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
@@ -563,7 +561,7 @@ export default function AdminBranchesPage() {
                 onChange={(e) => setForm({ ...form, isOpen: e.target.checked })}
                 className="rounded border-outline-variant"
               />
-              {t("Open")}
+              {t("Open", "ክፍት", "Banameera")}
             </label>
             <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
               <input
@@ -574,7 +572,7 @@ export default function AdminBranchesPage() {
                 }
                 className="rounded border-outline-variant"
               />
-              {t("Accepting orders")}
+              {t("Accepting orders", "ትዕዛዞችን መቀበል", "Ajaja fudhachuu")}
             </label>
             <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
               <input
@@ -585,7 +583,7 @@ export default function AdminBranchesPage() {
                 }
                 className="rounded border-outline-variant"
               />
-              {t("Delivery enabled")}
+              {t("Delivery enabled", "ማድረስ ተካፍቷል", "Geessuun banameera")}
             </label>
           </div>
 
@@ -597,7 +595,7 @@ export default function AdminBranchesPage() {
               onClick={() => setModalOpen(false)}
               disabled={saveMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -605,7 +603,7 @@ export default function AdminBranchesPage() {
               loading={saveMutation.isPending}
               disabled={saveMutation.isPending || !form.name.trim()}
             >
-              {editing ? t("Save changes") : t("Create Branch")}
+              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create Branch", "ቅርንጫፍ ፍጠር", "Damee Uumi")}
             </Button>
           </div>
         </form>
@@ -614,10 +612,10 @@ export default function AdminBranchesPage() {
       <Modal
         isOpen={Boolean(copyTarget)}
         onClose={() => setCopyTarget(null)}
-        title={t("Copy menu from another branch")}
+        title={t("Copy menu from another branch", "ምናሌን ከሌላ ቅርንጫፍ ቅዳ", "Menyuu damee biraa irraa garagalchi")}
         description={
           copyTarget
-            ? `${t("Copy categories and items into")} "${copyTarget.name}".`
+            ? `${t("Copy categories and items into", "ምድቦችን እና እቃዎችን ወደሚከተለው ቅዳ", "Ramaddiiwwan fi meeshaalee gara kanatti garagalchi")} "${copyTarget.name}".`
             : undefined
         }
         size="sm"
@@ -635,7 +633,7 @@ export default function AdminBranchesPage() {
               htmlFor="copy-source"
               className="block text-xs font-semibold text-on-surface mb-1"
             >
-              {t("Source branch")}
+              {t("Source branch", "ምንጭ ቅርንጫፍ", "Damee Maddaa")}
             </label>
             <select
               id="copy-source"
@@ -643,7 +641,7 @@ export default function AdminBranchesPage() {
               onChange={(e) => setCopySourceId(e.target.value)}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             >
-              <option value="">{t("Select a branch")}</option>
+              <option value="">{t("Select a branch", "ቅርንጫፍ ይምረጡ", "Damee filadhu")}</option>
               {branches
                 .filter((b) => b.isActive && b.id !== copyTarget?.id)
                 .map((branch) => (
@@ -662,17 +660,13 @@ export default function AdminBranchesPage() {
               className="mt-0.5 rounded border-outline-variant"
             />
             <span>
-              {t(
-                "Replace the existing menu in this branch (categories and items are removed first).",
-              )}
+              {t("Replace the existing menu in this branch (categories and items are removed first).", "በዚህ ቅርንጫፍ ያለውን ምናሌ ተካ (ምድቦችና እቃዎች በመጀመሪያ ይሰረዛሉ)።", "Menyuu damee kana keessa jiru bakka buusi (ramaddiiwwan fi meeshaaleen duraan haqamu).")}
             </span>
           </label>
 
           {copyReplace && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-              {t(
-                "Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Tables and settings are not changed.",
-              )}
+              {t("Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Tables and settings are not changed.", "በዒላማው ቅርንጫፍ ያሉ ምድቦችና እቃዎች ተሰርዘው በምንጩ ቅርንጫፍ ምናሌ ይተካሉ። ጠረጴዛዎችና ቅንብሮች አይለወጡም።", "Ramaddiiwwan fi meeshaaleen damee galtee keessa jiran haqamanii menyuu damee maddaan bakka bu'u. Miniiwwan fi qindaa'ini hin jijjiiramu.")}
             </p>
           )}
 
@@ -684,7 +678,7 @@ export default function AdminBranchesPage() {
               onClick={() => setCopyTarget(null)}
               disabled={copyMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -692,7 +686,7 @@ export default function AdminBranchesPage() {
               loading={copyMutation.isPending}
               disabled={copyMutation.isPending || !copySourceId}
             >
-              {t("Copy menu")}
+              {t("Copy menu", "ምናሌ ቅዳ", "Menyuu garagalchi")}
             </Button>
           </div>
         </form>
@@ -704,13 +698,13 @@ export default function AdminBranchesPage() {
         onConfirm={() => {
           if (deactivateTarget) deactivateMutation.mutate(deactivateTarget.id);
         }}
-        title={t("Deactivate branch?")}
+        title={t("Deactivate branch?", "ቅርንጫፉን ማቦርዝ?", "Damee dhaabuu?")}
         description={
           deactivateTarget
-            ? `${t("Deactivate")} "${deactivateTarget.name}"? ${t("Past orders are kept, but the branch is hidden from customers and staff who are not assigned to it.")}`
+            ? `${t("Deactivate", "አቦርዝ", "Dhaabi")} "${deactivateTarget.name}"? ${t("Past orders are kept, but the branch is hidden from customers and staff who are not assigned to it.", "ያለፉ ትዕዛዞች ይቀመጣሉ፣ ነገር ግን ቅርንጫፉ ካልተመደቡ ደንበኞችና ሰራተኞች ይደበቃል።", "Ajajawwan darbe ni turu, garuu dameen maamiltoota fi hojjettoota hin ramadamne irraa dhokata.")}`
             : undefined
         }
-        confirmLabel={t("Deactivate")}
+        confirmLabel={t("Deactivate", "አቦርዝ", "Dhaabi")}
         variant="danger"
         loading={deactivateMutation.isPending}
       />

@@ -159,6 +159,43 @@ export interface Category {
   updatedAt?: string;
 }
 
+export type Allergen =
+  | "NUTS"
+  | "GLUTEN"
+  | "DAIRY"
+  | "EGGS"
+  | "SOY"
+  | "SESAME"
+  | "FISH"
+  | "SHELLFISH";
+
+export interface FoodOption {
+  id: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  priceDelta: number;
+  isDefault?: boolean;
+  isAvailable?: boolean;
+  sortOrder?: number;
+}
+
+export interface FoodOptionGroup {
+  id: string;
+  name: string;
+  nameAm?: string;
+  nameOm?: string;
+  description?: string;
+  descriptionAm?: string;
+  descriptionOm?: string;
+  required?: boolean;
+  minSelections?: number;
+  maxSelections?: number;
+  sortOrder?: number;
+  isActive?: boolean;
+  options: FoodOption[];
+}
+
 export interface Food {
   id: string;
   branchId: string;
@@ -183,6 +220,10 @@ export interface Food {
   isSpicy: boolean;
   containsNuts: boolean;
   isGlutenFree: boolean;
+  optionGroups?: FoodOptionGroup[];
+  allergens?: Allergen[];
+  prepMinutes?: number;
+  relatedFoodIds?: string[];
   /** Server-enriched first image for fast card rendering. */
   thumbnailUrl?: string;
   /** Server-enriched display-ready dietary labels. */
@@ -227,6 +268,7 @@ export type PaymentStatus =
   | "SUBMITTED"
   | "VERIFYING"
   | "NEEDS_REVIEW"
+  | "NEEDS_PROOF"
   | "PAID"
   | "FAILED"
   | "REFUNDED";
@@ -246,6 +288,18 @@ export interface OrderStatusEvent {
   by?: string;
 }
 
+export interface SelectedOrderOption {
+  groupId: string;
+  groupName: string;
+  groupNameAm?: string;
+  groupNameOm?: string;
+  optionId: string;
+  optionName: string;
+  optionNameAm?: string;
+  optionNameOm?: string;
+  priceDelta: number;
+}
+
 export interface AdminOrderItem {
   id: string;
   orderId?: string;
@@ -253,6 +307,9 @@ export interface AdminOrderItem {
   name: string;
   nameAm?: string;
   nameOm?: string;
+  basePrice?: number;
+  optionsPrice?: number;
+  selectedOptions?: SelectedOrderOption[];
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -350,6 +407,9 @@ export interface PublicOrderItem {
   name: string;
   nameAm?: string;
   nameOm?: string;
+  basePrice?: number;
+  optionsPrice?: number;
+  selectedOptions?: SelectedOrderOption[];
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -406,6 +466,14 @@ export interface PublicOrder {
   notes?: string;
   expiresAt?: string;
   createdAt: string;
+  updatedAt?: string;
+  paidAt?: string;
+  cancelledAt?: string;
+  refundedAt?: string;
+  paymentMethod?: string;
+  paymentReference?: string;
+  proofRequestNote?: string;
+  statusHistory?: OrderStatusEvent[];
   latestPaymentAttempt?: PublicPaymentAttempt | null;
   branch: PublicOrderBranch;
   items: PublicOrderItem[];
@@ -615,6 +683,22 @@ export interface DashboardBranch {
   deliveryEnabled: boolean;
 }
 
+export interface DashboardComparison {
+  label: "yesterday";
+  dateKey: string;
+  previous: {
+    revenue: number;
+    orderCount: number;
+    avgOrder: number;
+    needsReview: number;
+  };
+  delta: {
+    revenuePct: number | null;
+    orderCountPct: number | null;
+    avgOrderPct: number | null;
+  };
+}
+
 export interface DashboardData {
   todayOrders: number;
   todayRevenue: number;
@@ -622,6 +706,7 @@ export interface DashboardData {
   activeOrders: number;
   awaitingPayment: number;
   needsReview: number;
+  comparison?: DashboardComparison;
   topItems: DashboardTopItem[];
   recentOrders: AdminOrder[];
   branchCount: number;
@@ -664,6 +749,7 @@ export interface ReportMethodRow {
 
 export interface ReportsData {
   summary: ReportSummary;
+  compare?: { summary: ReportSummary };
   byDay: ReportDayRow[];
   byType: ReportTypeRow[];
   byPaymentMethod: ReportMethodRow[];

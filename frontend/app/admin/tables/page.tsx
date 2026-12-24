@@ -133,13 +133,13 @@ export default function AdminTablesPage() {
       invalidate();
       setModalOpen(false);
       toast({
-        title: editing ? t("Table updated") : t("Table created"),
+        title: editing ? t("Table updated", "ጠረጴዛ ተሻሽሏል", "Minjaan haaromfameera") : t("Table created", "ጠረጴዛ ተፈጥሯል", "Minjaan uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save table"),
+        title: t("Could not save table", "ጠረጴዛውን ማስቀመጥ አልተቻለም", "Minjaa olkaawuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -160,10 +160,10 @@ export default function AdminTablesPage() {
         skipped: result.skipped ?? [],
       });
       toast({
-        title: t("Tables generated"),
-        description: `${result.created?.length ?? 0} ${t("created")}${
+        title: t("Tables generated", "ጠረጴዛዎች ተፈጥረዋል", "Miniiwwan uumamaniiru"),
+        description: `${result.created?.length ?? 0} ${t("created", "ተፈጠረ", "uumame")}${
           result.skipped?.length
-            ? `, ${result.skipped.length} ${t("skipped")}`
+            ? `, ${result.skipped.length} ${t("skipped", "ተዘሏል", "darbameera")}`
             : ""
         }`,
         type: "success",
@@ -171,7 +171,7 @@ export default function AdminTablesPage() {
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not generate tables"),
+        title: t("Could not generate tables", "ጠረጴዛዎችን መፍጠር አልተቻለም", "Miniiwwan uumuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -185,17 +185,15 @@ export default function AdminTablesPage() {
       setRotateTarget(null);
       if (qrTarget) closeQr();
       toast({
-        title: t("QR code rotated"),
-        description: t(
-          "The previous QR code for this table no longer works. Print and place the new one.",
-        ),
+        title: t("QR code rotated", "QR ኮዱ ተቀይሯል", "QR koodiin jijjiirameera"),
+        description: t("The previous QR code for this table no longer works. Print and place the new one.", "ለዚህ ጠረጴዛ የነበረው QR ኮድ ከእንግዲህ አይሰራም። አዲሱን አትመው ያስቀምጡ።", "QR koodiin minjaa kanaaf duraa ture amma hin hojjetu. Haaraa maxxansiitii dhiyeessi."),
         type: "success",
       });
     },
     onError: (err: Error) => {
       setRotateTarget(null);
       toast({
-        title: t("Could not rotate QR code"),
+        title: t("Could not rotate QR code", "QR ኮዱን መቀየር አልተቻለም", "QR koodii jijjiiruu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -207,12 +205,12 @@ export default function AdminTablesPage() {
     onSuccess: () => {
       invalidate();
       setDeleteTarget(null);
-      toast({ title: t("Table deleted"), type: "success" });
+      toast({ title: t("Table deleted", "ጠረጴዛ ተሰርዟል", "Minjaan haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       setDeleteTarget(null);
       toast({
-        title: t("Could not delete table"),
+        title: t("Could not delete table", "ጠረጴዛውን መሰረዝ አልተቻለም", "Minjaa haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -240,7 +238,7 @@ export default function AdminTablesPage() {
       setQrUrl(URL.createObjectURL(blob));
     } catch (err) {
       toast({
-        title: t("Could not generate QR code"),
+        title: t("Could not generate QR code", "QR ኮድ መፍጠር አልተቻለም", "QR koodii uumuu hin dandeenye"),
         description: err instanceof Error ? err.message : undefined,
         type: "error",
       });
@@ -259,7 +257,7 @@ export default function AdminTablesPage() {
       setSheetOpen(true);
     } catch (err) {
       toast({
-        title: t("Could not load QR sheet"),
+        title: t("Could not load QR sheet", "የQR ሉህ መጫን አልተቻለም", "Waraqaa QR fe'uu hin dandeenye"),
         description: err instanceof Error ? err.message : undefined,
         type: "error",
       });
@@ -275,10 +273,10 @@ export default function AdminTablesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Tables")}
+            {t("Tables", "ጠረጴዛዎች", "Miniiwwan")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Table numbers link QR codes to dine-in orders.")}
+            {t("Table numbers link QR codes to dine-in orders.", "የጠረጴዛ ቁጥሮች QR ኮዶችን ከበቦታው ትዕዛዞች ጋር ያገናኛሉ።", "Lakkoofsawwan minjaa QR koodota ajajawwan asitti nyaatamaniin wal qunnamsiisu.")}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -290,7 +288,7 @@ export default function AdminTablesPage() {
               loading={sheetLoading}
               icon={<Printer className="w-4 h-4" />}
             >
-              {t("Print QR Sheet")}
+              {t("Print QR Sheet", "የQR ሉህ አትም", "Waraqaa QR Maxxansi")}
             </Button>
             <Button
               variant="secondary"
@@ -298,19 +296,19 @@ export default function AdminTablesPage() {
               disabled={!canCreate}
               icon={<LayoutGrid className="w-4 h-4" />}
             >
-              {t("Generate Tables")}
+              {t("Generate Tables", "ጠረጴዛዎችን ፍጠር", "Miniiwwan Uumi")}
             </Button>
             <Button
               onClick={openCreate}
               disabled={!canCreate}
               icon={<Plus className="w-4 h-4" />}
             >
-              {t("New Table")}
+              {t("New Table", "አዲስ ጠረጴዛ", "Minjaa Haaraa")}
             </Button>
           </div>
           {!canCreate && (
             <p className="text-[11px] text-amber-600 font-medium">
-              {t("Select a specific branch first.")}
+              {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
             </p>
           )}
         </div>
@@ -331,14 +329,14 @@ export default function AdminTablesPage() {
 
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading tables…")} />
-            {t("Loading tables…")}
+            <LoadingSpinner size="sm" label={t("Loading tables…", "ጠረጴዛዎችን በመጫን ላይ…", "Miniiwwan fe'aa jira…")} />
+            {t("Loading tables…", "ጠረጴዛዎችን በመጫን ላይ…", "Miniiwwan fe'aa jira…")}
           </div>
         )}
 
         {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load tables")}
+            title={t("Failed to load tables", "ጠረጴዛዎችን መጫን አልተሳካም", "Miniiwwan fe'uu hin milkoofne")}
             onRetry={() => refetch()}
             className="py-8"
           />
@@ -347,10 +345,8 @@ export default function AdminTablesPage() {
         {!isLoading && !isError && tables.length === 0 && (
           <EmptyState
             icon={<LayoutGrid className="w-7 h-7" />}
-            title={t("No tables yet")}
-            description={t(
-              "Add tables one by one or generate them in a batch.",
-            )}
+            title={t("No tables yet", "እስካሁን ጠረጴዛ የለም", "Ammaaf minjaan hin jiru")}
+            description={t("Add tables one by one or generate them in a batch.", "ጠረጴዛዎችን አንድ በአንድ ጨምር ወይም በቡድን ፍጠር።", "Miniiwwan tokko tokkoon dabali ykn gareen uumi.")}
             className="py-10"
           />
         )}
@@ -370,7 +366,7 @@ export default function AdminTablesPage() {
                 >
                   <div className="min-w-0">
                     <p className="text-base font-black text-on-surface">
-                      {t("Table")} {table.tableNumber}
+                      {t("Table", "ጠረጴዛ", "Minii")} {table.tableNumber}
                     </p>
                     {table.label && (
                       <p className="text-[11px] font-semibold text-primary mt-0.5">
@@ -379,12 +375,12 @@ export default function AdminTablesPage() {
                     )}
                     <p className="text-[11px] text-on-surface-muted mt-1 inline-flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5" />
-                      {t("Seats")}: {table.capacity ?? 4}
+                      {t("Seats", "መቀመጫዎች", "Teessuma")}: {table.capacity ?? 4}
                     </p>
                     <p className="text-[11px] text-on-surface-faint mt-0.5 flex items-center gap-1.5">
                       {!table.isActive && (
                         <span className="font-semibold text-amber-600">
-                          {t("Inactive")}
+                          {t("Inactive", "የቦረቀ", "Dhaabate")}
                         </span>
                       )}
                       {!selectedBranch && branchName(table.branchId) && (
@@ -401,8 +397,8 @@ export default function AdminTablesPage() {
                       type="button"
                       onClick={() => openQr(table)}
                       className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
-                      aria-label={t("Show QR code")}
-                      title={t("Show QR code")}
+                      aria-label={t("Show QR code", "QR ኮድ አሳይ", "QR koodii agarsiisi")}
+                      title={t("Show QR code", "QR ኮድ አሳይ", "QR koodii agarsiisi")}
                     >
                       <QrCode className="w-4 h-4" />
                     </button>
@@ -410,8 +406,8 @@ export default function AdminTablesPage() {
                       type="button"
                       onClick={() => setRotateTarget(table)}
                       className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
-                      aria-label={t("Rotate QR token")}
-                      title={t("Rotate QR token")}
+                      aria-label={t("Rotate QR token", "የQR ቶከን ቀይር", "Token QR jijjiiri")}
+                      title={t("Rotate QR token", "የQR ቶከን ቀይር", "Token QR jijjiiri")}
                     >
                       <RefreshCw className="w-4 h-4" />
                     </button>
@@ -419,7 +415,7 @@ export default function AdminTablesPage() {
                       type="button"
                       onClick={() => openEdit(table)}
                       className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
-                      aria-label={t("Edit")}
+                      aria-label={t("Edit", "አርትዕ", "Gulaali")}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -427,7 +423,7 @@ export default function AdminTablesPage() {
                       type="button"
                       onClick={() => setDeleteTarget(table)}
                       className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                      aria-label={t("Delete")}
+                      aria-label={t("Delete", "ሰርዝ", "Haqi")}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -442,7 +438,7 @@ export default function AdminTablesPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? t("Edit Table") : t("New Table")}
+        title={editing ? t("Edit Table", "ጠረጴዛ አርትዕ", "Minjaa Gulaali") : t("New Table", "አዲስ ጠረጴዛ", "Minjaa Haaraa")}
         size="sm"
       >
         <form
@@ -455,7 +451,7 @@ export default function AdminTablesPage() {
         >
           <div>
             <label htmlFor="table-number" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Table number")} *
+              {t("Table number", "የጠረጴዛ ቁጥር", "Lakkoofsa Minjaa")} *
             </label>
             <input
               id="table-number"
@@ -471,20 +467,20 @@ export default function AdminTablesPage() {
           </div>
           <div>
             <label htmlFor="table-label" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Label (optional)")}
+              {t("Label (optional)", "ምልክት (አማራጭ)", "Mallattoo (filannoo)")}
             </label>
             <input
               id="table-label"
               value={form.label}
               maxLength={80}
-              placeholder={t("e.g. Window, Terrace, VIP")}
+              placeholder={t("e.g. Window, Terrace, VIP", "ለምሳሌ መስኮት፣ በረንዳ፣ VIP", "fkn Window, Terrace, VIP")}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
             <label htmlFor="table-capacity" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Seats")}
+              {t("Seats", "መቀመጫዎች", "Teessuma")}
             </label>
             <input
               id="table-capacity"
@@ -506,7 +502,7 @@ export default function AdminTablesPage() {
               }
               className="rounded border-outline-variant"
             />
-            {t("Active — customers can order for this table")}
+            {t("Active — customers can order for this table", "ንቁ — ደንበኞች ለዚህ ጠረጴዛ ማዘዝ ይችላሉ", "Socho'aa — maamiltoonni minjaa kanaaf ajajuu danda'u")}
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -517,7 +513,7 @@ export default function AdminTablesPage() {
               onClick={() => setModalOpen(false)}
               disabled={saveMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -525,7 +521,7 @@ export default function AdminTablesPage() {
               loading={saveMutation.isPending}
               disabled={saveMutation.isPending || !form.tableNumber.trim()}
             >
-              {editing ? t("Save changes") : t("Create")}
+              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
@@ -538,8 +534,8 @@ export default function AdminTablesPage() {
           setBatchOpen(false);
           setBatchResult(null);
         }}
-        title={t("Generate Tables")}
-        description={t("Create a sequential range of tables for this branch.")}
+        title={t("Generate Tables", "ጠረጴዛዎችን ፍጠር", "Miniiwwan Uumi")}
+        description={t("Create a sequential range of tables for this branch.", "ለዚህ ቅርንጫፍ ተከታታይ የጠረጴዛ ቁጥሮች ፍጠር።", "Damee kanaaf miniiwwan lakkoofsa itti aanu uumi.")}
         size="sm"
       >
         <form
@@ -554,7 +550,7 @@ export default function AdminTablesPage() {
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label htmlFor="batch-start" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Start at")}
+                {t("Start at", "ጀምር ከ", "Jalqaba irraa")}
               </label>
               <input
                 id="batch-start"
@@ -569,7 +565,7 @@ export default function AdminTablesPage() {
             </div>
             <div>
               <label htmlFor="batch-count" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Count")}
+                {t("Count", "ብዛት", "Baay'ina")}
               </label>
               <input
                 id="batch-count"
@@ -585,7 +581,7 @@ export default function AdminTablesPage() {
             </div>
             <div>
               <label htmlFor="batch-capacity" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Seats")}
+                {t("Seats", "መቀመጫዎች", "Teessuma")}
               </label>
               <input
                 id="batch-capacity"
@@ -603,11 +599,11 @@ export default function AdminTablesPage() {
           {batchResult && (
             <div className="rounded-xl border border-outline-variant/50 bg-surface-container/50 p-3 text-xs space-y-1">
               <p className="font-bold text-on-surface">
-                {batchResult.created} {t("tables created")}
+                {batchResult.created} {t("tables created", "ጠረጴዛዎች ተፈጥረዋል", "miniiwwan uumamaniiru")}
               </p>
               {batchResult.skipped.length > 0 && (
                 <p className="text-on-surface-muted">
-                  {t("Already existed (skipped)")}:{" "}
+                  {t("Already existed (skipped)", "አስቀድሞ ነበር (ተዘሏል)", "Dursee jira (darbameera)")}:{" "}
                   {batchResult.skipped.join(", ")}
                 </p>
               )}
@@ -625,7 +621,7 @@ export default function AdminTablesPage() {
               }}
               disabled={batchMutation.isPending}
             >
-              {t("Close")}
+              {t("Close", "ዝጋ", "Cufi")}
             </Button>
             <Button
               type="submit"
@@ -633,7 +629,7 @@ export default function AdminTablesPage() {
               loading={batchMutation.isPending}
               disabled={batchMutation.isPending}
             >
-              {t("Generate")}
+              {t("Generate", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
@@ -643,7 +639,7 @@ export default function AdminTablesPage() {
       <Modal
         isOpen={Boolean(qrTarget)}
         onClose={closeQr}
-        title={`${t("Table")} ${qrTarget?.tableNumber ?? ""} ${t("QR code")}`}
+        title={`${t("Table", "ጠረጴዛ", "Minii")} ${qrTarget?.tableNumber ?? ""} ${t("QR code", "QR ኮድ", "QR koodii")}`}
         description={
           qrTarget
             ? [qrTarget.label, selectedBranch?.name ?? branchName(qrTarget.branchId)]
@@ -656,31 +652,29 @@ export default function AdminTablesPage() {
         <div className="space-y-4 text-center">
           {qrLoading || !qrUrl ? (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-muted">
-              <LoadingSpinner size="sm" label={t("Generating QR code…")} />
-              {t("Generating QR code…")}
+              <LoadingSpinner size="sm" label={t("Generating QR code…", "QR ኮድ በመፍጠር ላይ…", "QR koodii uumaa jira…")} />
+              {t("Generating QR code…", "QR ኮድ በመፍጠር ላይ…", "QR koodii uumaa jira…")}
             </div>
           ) : (
             <div className="mx-auto w-full max-w-xs rounded-2xl border border-outline-variant/50 bg-white p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qrUrl}
-                alt={`${t("Table")} ${qrTarget?.tableNumber ?? ""} QR`}
+                alt={`${t("Table", "ጠረጴዛ", "Minii")} ${qrTarget?.tableNumber ?? ""} QR`}
                 className="w-full h-auto"
               />
               <p className="mt-2 text-xs font-bold text-on-surface">
-                {t("Scan to view the menu & order")}
+                {t("Scan to view the menu & order", "ምናሌውን ለማየት እና ለማዘዝ ይቃኙ", "Menyuu ilaaluuf fi ajajuuf scan godhi")}
               </p>
               <p className="text-[11px] text-on-surface-muted">
-                {t("Table")} {qrTarget?.tableNumber}
+                {t("Table", "ጠረጴዛ", "Minii")} {qrTarget?.tableNumber}
                 {qrTarget?.label ? ` · ${qrTarget.label}` : ""}
               </p>
             </div>
           )}
 
           <p className="text-[11px] text-on-surface-muted leading-relaxed">
-            {t(
-              "Customers who scan this code see the branch menu with this table selected. Rotating the token invalidates this QR code.",
-            )}
+            {t("Customers who scan this code see the branch menu with this table selected. Rotating the token invalidates this QR code.", "ይህን ኮድ የሚቃኙ ደንበኞች ይህ ጠረጴዛ ተመርጦ የቅርንጫፉን ምናሌ ያያሉ። ቶከኑን መቀየር ይህን QR ኮድ ዋጋ ቢስ ያደርገዋል።", "Maamiltoonni koodii kana scan goonan menyuu damee minjaa kana filatameen waliin ilaalu. Token jijjiiruun QR koodii kana hin fayyadamu gocha.")}
           </p>
 
           <div className="flex flex-wrap justify-center gap-2">
@@ -691,7 +685,7 @@ export default function AdminTablesPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant/60 px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
               >
                 <Download className="w-3.5 h-3.5" />
-                {t("Download PNG")}
+                {t("Download PNG", "PNG አውርድ", "PNG Buusi")}
               </a>
             )}
             {qrTarget && (
@@ -702,7 +696,7 @@ export default function AdminTablesPage() {
                 onClick={() => setRotateTarget(qrTarget)}
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
               >
-                {t("Rotate token")}
+                {t("Rotate token", "ቶከኑን ቀይር", "Token jijjiiri")}
               </Button>
             )}
           </div>
@@ -714,7 +708,7 @@ export default function AdminTablesPage() {
         <div className="fixed inset-0 z-[100] overflow-y-auto bg-white text-black">
           <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3">
             <div className="text-sm font-bold">
-              {t("QR Sheet")} — {sheetData.branch.name}
+              {t("QR Sheet", "የQR ሉህ", "Waraqaa QR")} — {sheetData.branch.name}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -723,14 +717,14 @@ export default function AdminTablesPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary"
               >
                 <Printer className="w-3.5 h-3.5" />
-                {t("Print")}
+                {t("Print", "አትም", "Maxxansi")}
               </button>
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
                 className="rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700"
               >
-                {t("Close")}
+                {t("Close", "ዝጋ", "Cufi")}
               </button>
             </div>
           </div>
@@ -746,7 +740,7 @@ export default function AdminTablesPage() {
                 </p>
               )}
               <p className="mt-1 text-xs text-neutral-500">
-                {t("Scan the QR code on your table to view the menu and order.")}
+                {t("Scan the QR code on your table to view the menu and order.", "ምናሌውን ለማየት እና ለማዘዝ በጠረጴዛዎ ላይ ያለውን QR ኮድ ይቃኙ።", "Menyuu ilaaluuf fi ajajuu minjaa kee irra jiru QR koodii scan godhi.")}
               </p>
             </div>
 
@@ -766,7 +760,7 @@ export default function AdminTablesPage() {
                       className="h-44 w-44"
                     />
                     <p className="mt-3 text-lg font-black">
-                      {t("Table")} {item.tableNumber}
+                      {t("Table", "ጠረጴዛ", "Minii")} {item.tableNumber}
                     </p>
                     {item.label && (
                       <p className="text-xs font-semibold text-neutral-600">
@@ -774,7 +768,7 @@ export default function AdminTablesPage() {
                       </p>
                     )}
                     <p className="mt-1 text-[11px] text-neutral-500">
-                      {t("Scan to view menu & order")}
+                      {t("Scan to view menu & order", "ምናሌ ለማየት እና ለማዘዝ ይቃኙ", "Menyuu ilaaluuf fi ajajuuf scan godhi")}
                     </p>
                   </div>
                 ))}
@@ -789,15 +783,13 @@ export default function AdminTablesPage() {
         onConfirm={() => {
           if (rotateTarget) rotateMutation.mutate(rotateTarget.id);
         }}
-        title={t("Rotate QR token?")}
+        title={t("Rotate QR token?", "የQR ቶከኑን መቀየር?", "Token QR jijjiiruu?")}
         description={
           rotateTarget
-            ? `${t("Rotate")} ${t("Table")} ${rotateTarget.tableNumber}? ${t(
-                "The table's existing printed QR code will stop working immediately. You will need to print and place the new code.",
-              )}`
+            ? `${t("Rotate", "ቀይር", "Naanna'i")} ${t("Table", "ጠረጴዛ", "Minii")} ${rotateTarget.tableNumber}? ${t("The table's existing printed QR code will stop working immediately. You will need to print and place the new code.", "የጠረጴዛው ነባር የታተመ QR ኮድ ወዲያውኑ መስራት ያቆማል። አዲሱን ኮድ አትመው ማስቀመጥ ያስፈልግዎታል።", "QR koodiin maxxanfamee jiru minjaa kanaa battaluma hojii dhaaba. Koodii haaraa maxxansii dhiyeessuu qabda.")}`
             : undefined
         }
-        confirmLabel={t("Rotate token")}
+        confirmLabel={t("Rotate token", "ቶከኑን ቀይር", "Token jijjiiri")}
         variant="danger"
         loading={rotateMutation.isPending}
       />
@@ -808,13 +800,13 @@ export default function AdminTablesPage() {
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
-        title={t("Delete table?")}
+        title={t("Delete table?", "ጠረጴዛውን መሰረዝ?", "Minjaa haquu?")}
         description={
           deleteTarget
-            ? `${t("Delete")} ${t("Table")} ${deleteTarget.tableNumber}? ${t("This cannot be undone.")}`
+            ? `${t("Delete", "ሰርዝ", "Haqi")} ${t("Table", "ጠረጴዛ", "Minii")} ${deleteTarget.tableNumber}? ${t("This cannot be undone.", "ይህ መመለስ አይቻልም።", "Kun hin deebi'u.")}`
             : undefined
         }
-        confirmLabel={t("Delete")}
+        confirmLabel={t("Delete", "ሰርዝ", "Haqi")}
         variant="danger"
         loading={deleteMutation.isPending}
       />

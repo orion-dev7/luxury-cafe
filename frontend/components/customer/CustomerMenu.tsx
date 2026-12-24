@@ -107,7 +107,7 @@ export default function CustomerMenu({
 }: CustomerMenuProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const {
     addToCart,
     branchId: cartBranchId,
@@ -333,9 +333,7 @@ export default function CustomerMenu({
               placeholder={t("Search delicacies...", "ምግብ ይፈልጉ...", "Nyaata barbaadi...")}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              className={`w-full px-4 py-3 pl-11 rounded-full text-sm md:text-base border-0 transition-all shadow-inner focus:outline-none focus:ring-2 bg-surface-container-low text-on-surface focus:ring-primary ${
-                language === "am" ? "font-amharic" : ""
-              }`}
+              className="w-full px-4 py-3 pl-11 rounded-full text-sm md:text-base border-0 transition-all shadow-inner focus:outline-none focus:ring-2 bg-surface-container-low text-on-surface focus:ring-primary"
             />
             <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 opacity-50 text-outline" />
           </div>
@@ -362,9 +360,7 @@ export default function CustomerMenu({
             className="text-center py-20 px-4 rounded-2xl border border-dashed border-outline-variant"
           >
             <p
-              className={`text-base font-medium text-outline ${
-                language === "am" ? "font-amharic" : ""
-              }`}
+              className="text-base font-medium text-outline"
             >
               {t(
                 "No delicious items match your search.",
@@ -433,9 +429,7 @@ export default function CustomerMenu({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs md:text-sm">
           <div className="space-y-2">
             <h4
-              className={`font-bold text-base text-on-surface ${
-                language === "am" ? "font-amharic" : ""
-              }`}
+              className="font-bold text-base text-on-surface"
             >
               {t(
                 effectiveSettings?.name,

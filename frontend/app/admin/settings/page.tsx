@@ -122,16 +122,16 @@ function TelegramPairingSection() {
       if (purpose === "OWNER") setOwnerCode(result);
       else setBranchCode(result);
       toast({
-        title: t("Pairing code generated"),
-        description: t("Send the /start command from Telegram within 15 minutes."),
+        title: t("Pairing code generated", "የጥንድ ኮድ ተፈጥሯል", "Koodiin cimtuu uumameera"),
+        description: t("Send the /start command from Telegram within 15 minutes.", "በ15 ደቂቃ ውስጥ ከቴሌግራም /start ትዕዛዙን ይላኩ።", "Daqiiqaa 15 keessatti Telegram irraa ajaja /start ergi."),
         type: "success",
       });
       void statusQuery.refetch();
     } catch (error) {
       toast({
-        title: t("Could not generate pairing code"),
+        title: t("Could not generate pairing code", "የጥንድ ኮድ መፍጠር አልተቻለም", "Koodii cimtuu uumuu hin dandeenye"),
         description:
-          error instanceof Error ? error.message : t("Please try again."),
+          error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -145,10 +145,10 @@ function TelegramPairingSection() {
       await navigator.clipboard.writeText(command);
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 2000);
-      toast({ title: t("Command copied"), type: "success" });
+      toast({ title: t("Command copied", "ትዕዛዙ ተቀድቷል", "Ajajni garagalfameera"), type: "success" });
     } catch {
       toast({
-        title: t("Copy failed"),
+        title: t("Copy failed", "መቅዳት አልተሳካም", "Garagalchuun hin milkoofne"),
         description: command,
         type: "warning",
       });
@@ -171,15 +171,15 @@ function TelegramPairingSection() {
           ) : (
             <Copy className="w-3.5 h-3.5" />
           )}
-          {t("Copy /start command")}
+          {t("Copy /start command", "የ/start ትዕዛዝ ቅዳ", "/start ajaja garagalchi")}
         </button>
       </div>
       <p className="text-[11px] text-on-surface-muted">
-        {t("Send this in Telegram")}:{" "}
+        {t("Send this in Telegram", "ይህን በቴሌግራም ላክ", "Kana Telegram irratti ergi")}:{" "}
         <code className="font-mono text-on-surface">/start {pairing.code}</code>
       </p>
       <p className="text-[10px] text-on-surface-faint">
-        {t("Expires")} {formatDateTime(pairing.expiresAt)}
+        {t("Expires", "ያበቃል", "Yeroon xumurama")} {formatDateTime(pairing.expiresAt)}
       </p>
       {pairing.deepLink && (
         <a
@@ -188,7 +188,7 @@ function TelegramPairingSection() {
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
         >
-          {t("Open private chat with the bot")}
+          {t("Open private chat with the bot", "ከቦቱ ጋር የግል ውይይት ክፈት", "Boochii waliin chat dhuunfaa bani")}
           <ExternalLink className="w-3 h-3" />
         </a>
       )}
@@ -204,7 +204,7 @@ function TelegramPairingSection() {
         <div className="flex items-center gap-2">
           <MessageCircle className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
-            {t("Telegram pairing")}
+            {t("Telegram pairing", "የቴሌግራም ጥምረት", "Cimtuu Telegram")}
           </h2>
         </div>
         {status?.telegram.botUsername && (
@@ -217,12 +217,12 @@ function TelegramPairingSection() {
       <div className="p-5 space-y-4">
         {status && !configured && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
-            {t("Telegram bot is not configured on the server yet. Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET, then register the webhook at /api/webhooks/telegram.")}
+            {t("Telegram bot is not configured on the server yet. Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET, then register the webhook at /api/webhooks/telegram.", "የቴሌግራም ቦት በአገልጋዩ ላይ ገና አልተዋቀረም። TELEGRAM_BOT_TOKEN እና TELEGRAM_WEBHOOK_SECRET ያዘጋጁ፣ ከዚያ ዌብሁኩን በ /api/webhooks/telegram ይመዝግቡ።", "Boochiin Telegram sarvara irratti amma hin qindaa'in. TELEGRAM_BOT_TOKEN fi TELEGRAM_WEBHOOK_SECRET qindiitii webhook kuufama /api/webhooks/telegram irratti galmeessi.")}
           </p>
         )}
 
         <p className="text-xs text-on-surface-muted leading-relaxed">
-          {t("Use a short-lived pairing code instead of copying chat ids. The bot handles /start <code> and validates every inline action with an HMAC signature.")}
+          {t("Use a short-lived pairing code instead of copying chat ids. The bot handles /start <code> and validates every inline action with an HMAC signature.", "የውይይት መለያዎችን ከመቅዳት ይልቅ ለአጭር ጊዜ የሚቆይ የጥንድ ኮድ ይጠቀሙ። ቦቱ /start <code> ን ይይዛል እና እያንዳንዱን ውስጠ-መስመር ተግባር በHMAC ፊርማ ያረጋግጣል።", "ID chat garagalchuu irraa koodii cimtuu yeroo gabaabaa fayyadami. Boochiin /start <code> fudhataatii hojii inline tokkoon tokkoon isaa mallattoo HMAC mirkaneessa.")}
         </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -230,7 +230,7 @@ function TelegramPairingSection() {
             <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-on-surface">
-                  {t("Owner DM")}
+                  {t("Owner DM", "የባለቤት መልእክት", "Ergaa Abbaa Qabeenyaa")}
                 </p>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
@@ -240,16 +240,16 @@ function TelegramPairingSection() {
                   }`}
                 >
                   {status?.telegram.ownerPaired
-                    ? t("Paired")
-                    : t("Not paired")}
+                    ? t("Paired", "ተጣምሯል", "Cimtameera")
+                    : t("Not paired", "አልተጣመረም", "Hin cimtu")}
                 </span>
               </div>
               <ol className="text-[11px] text-on-surface-muted space-y-1 list-decimal list-inside">
-                <li>{t("Generate a code, then open the bot in a private chat.")}</li>
+                <li>{t("Generate a code, then open the bot in a private chat.", "ኮድ ፍጠር፣ ከዚያ ቦቱን በግል ውይይት ክፈት።", "Koodii uumi, sana booda boochii chat dhuunfaa keessatti bani.")}</li>
                 <li>
-                  {t("Send /start <code> to the bot (or tap the deep link below).")}
+                  {t("Send /start <code> to the bot (or tap the deep link below).", "/start <code> ወደ ቦቱ ይላኩ (ወይም ከታች ያለውን ዲፕ ሊንክ ይንኩ)።", "/start <code> gara boochiitti ergi (ykn liinkii gadi fagoo jalaa tuqi).")}
                 </li>
-                <li>{t("Paid-order and review alerts will arrive in that DM.")}</li>
+                <li>{t("Paid-order and review alerts will arrive in that DM.", "የተከፈሉ ትዕዛዞች እና የግምገማ ማሳወቂያዎች በዚያ መልእክት ይደርሳሉ።", "Beeksisawwan ajaja kaffalamee fi gamaggamaa ergaa dhuunfaa sana keessatti ni dhufu.")}</li>
               </ol>
               <Button
                 type="button"
@@ -259,7 +259,7 @@ function TelegramPairingSection() {
                 disabled={Boolean(busy) || !configured}
                 onClick={() => void generate("OWNER")}
               >
-                {t("Generate owner code")}
+                {t("Generate owner code", "የባለቤት ኮድ ፍጠር", "Koodii Abbaa Qabeenyaa Uumi")}
               </Button>
               {ownerCode && renderCode(ownerCode, "owner")}
             </div>
@@ -268,7 +268,7 @@ function TelegramPairingSection() {
           <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-on-surface">
-                {t("Branch group")}
+                {t("Branch group", "የቅርንጫፍ ቡድን", "Garee Damee")}
                 {selectedBranch ? ` · ${selectedBranch.name}` : ""}
               </p>
               <span
@@ -279,23 +279,23 @@ function TelegramPairingSection() {
                 }`}
               >
                 {status?.telegram.branchGroupPaired
-                  ? t("Paired")
-                  : t("Not paired")}
+                  ? t("Paired", "ተጣምሯል", "Cimtameera")
+                  : t("Not paired", "አልተጣመረም", "Hin cimtu")}
               </span>
             </div>
             {status?.telegram.branchGroupPaired && status.telegram.branchGroupId && (
               <p className="text-[11px] text-on-surface-faint font-mono break-all">
-                {t("Group id")}: {status.telegram.branchGroupId}
+                {t("Group id", "የቡድን መለያ", "ID Garee")}: {status.telegram.branchGroupId}
               </p>
             )}
             <ol className="text-[11px] text-on-surface-muted space-y-1 list-decimal list-inside">
-              <li>{t("Create a Telegram group for this branch and add the bot.")}</li>
-              <li>{t("Select the branch in the header and generate a code.")}</li>
-              <li>{t("Send /start <code> inside that group.")}</li>
+              <li>{t("Create a Telegram group for this branch and add the bot.", "ለዚህ ቅርንጫፍ የቴሌግራም ቡድን ፍጠር እና ቦቱን ጨምር።", "Damee kanaaf garee Telegram uumii boochii dabali.")}</li>
+              <li>{t("Select the branch in the header and generate a code.", "በአርዕስቱ ውስጥ ቅርንጫፉን ይምረጡ እና ኮድ ፍጠሩ።", "Mata duree keessatti damee filadhuutii koodii uumi.")}</li>
+              <li>{t("Send /start <code> inside that group.", "በዚያ ቡድን ውስጥ /start <code> ይላኩ።", "Garee sana keessatti /start <code> ergi.")}</li>
             </ol>
             {!selectedBranch && (
               <p className="text-[11px] text-amber-700">
-                {t("Select a branch in the header first.")}
+                {t("Select a branch in the header first.", "መጀመሪያ በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Duraan mata duree keessatti damee filadhu.")}
               </p>
             )}
             <Button
@@ -306,7 +306,7 @@ function TelegramPairingSection() {
               disabled={Boolean(busy) || !configured || !selectedBranch}
               onClick={() => void generate("BRANCH")}
             >
-              {t("Generate group code")}
+              {t("Generate group code", "የቡድን ኮድ ፍጠር", "Koodii Garee Uumi")}
             </Button>
             {branchCode && renderCode(branchCode, "branch")}
           </div>
@@ -410,7 +410,7 @@ export default function AdminSettingsPage() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error(t("No settings loaded."));
+      if (!form) throw new Error(t("No settings loaded.", "ምንም ቅንብር አልተጫነም።", "Qindaa'inni hin fe'amne."));
       const socialLinks: SocialLink[] = [];
       if (form.facebookUrl.trim()) {
         socialLinks.push({
@@ -481,13 +481,13 @@ export default function AdminSettingsPage() {
     },
     onSuccess: () => {
       invalidate();
-      setStatus({ type: "success", text: t("Settings saved.") });
-      toast({ title: t("Settings saved"), type: "success" });
+      setStatus({ type: "success", text: t("Settings saved.", "ቅንብሮች ተቀምጠዋል።", "Qindaa'inni olkaa'ameera.") });
+      toast({ title: t("Settings saved", "ቅንብሮች ተቀምጠዋል", "Qindaa'inni olkaa'ameera"), type: "success" });
     },
     onError: (err: Error) => {
       setStatus({
         type: "error",
-        text: `${t("Could not save settings")}: ${err.message}`,
+        text: `${t("Could not save settings", "ቅንብሮቹን ማስቀመጥ አልተቻለም", "Qindaa'ina olkaawuu hin dandeenye")}: ${err.message}`,
       });
     },
   });
@@ -496,11 +496,11 @@ export default function AdminSettingsPage() {
     mutationFn: (file: File) => adminApi.uploadLogo(file),
     onSuccess: () => {
       invalidate();
-      toast({ title: t("Logo updated"), type: "success" });
+      toast({ title: t("Logo updated", "አርማ ተሻሽሏል", "Mallattoon haaromfameera"), type: "success" });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not upload logo"),
+        title: t("Could not upload logo", "አርማ መጫን አልተቻለም", "Mallattoo fe'uu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -511,11 +511,11 @@ export default function AdminSettingsPage() {
     mutationFn: () => adminApi.deleteLogo(),
     onSuccess: () => {
       invalidate();
-      toast({ title: t("Logo removed"), type: "success" });
+      toast({ title: t("Logo removed", "አርማ ተወግዷል", "Mallattoon haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not remove logo"),
+        title: t("Could not remove logo", "አርማውን ማስወገድ አልተቻለም", "Mallattoo haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -526,11 +526,11 @@ export default function AdminSettingsPage() {
     mutationFn: (file: File) => adminApi.uploadBanner(file),
     onSuccess: () => {
       invalidate();
-      toast({ title: t("Banner updated"), type: "success" });
+      toast({ title: t("Banner updated", "ባነር ተሻሽሏል", "Baaneeriin haaromfameera"), type: "success" });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not upload banner"),
+        title: t("Could not upload banner", "ባነር መጫን አልተቻለም", "Baaneerii fe'uu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -541,11 +541,11 @@ export default function AdminSettingsPage() {
     mutationFn: () => adminApi.deleteBanner(),
     onSuccess: () => {
       invalidate();
-      toast({ title: t("Banner removed"), type: "success" });
+      toast({ title: t("Banner removed", "ባነር ተወግዷል", "Baaneeriin haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not remove banner"),
+        title: t("Could not remove banner", "ባነሩን ማስወገድ አልተቻለም", "Baaneerii haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -654,20 +654,18 @@ export default function AdminSettingsPage() {
       <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Settings")}
+            {t("Settings", "ቅንብሮች", "Qindaa'ina")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Branch profile, branding, payment accounts and delivery.")}
+            {t("Branch profile, branding, payment accounts and delivery.", "የቅርንጫፍ መገለጫ፣ ብራንዲንግ፣ የክፍያ መለያዎች እና ማድረስ።", "Profaayilii damee, brandii, herrega kaffaltii fi geessuu.")}
           </p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
           <EmptyState
             icon={<SettingsIcon className="w-7 h-7" />}
-            title={t("Select a branch to edit its settings")}
-            description={t(
-              "Settings are stored per branch. Pick one below or use the branch switcher.",
-            )}
+            title={t("Select a branch to edit its settings", "ቅንብሮቹን ለማርትዕ ቅርንጫፍ ይምረጡ", "Qindaa'ina isaa gulaaluuf damee filadhu")}
+            description={t("Settings are stored per branch. Pick one below or use the branch switcher.", "ቅንብሮች በቅርንጫፍ ይከማቻሉ። ከታች አንዱን ይምረጡ ወይም የቅርንጫፍ መቀየሪያውን ይጠቀሙ።", "Qindaa'inni dameedhaan kuufama. Jalaa tokko filadhu ykn jijjiirraa damee fayyadami.")}
             className="pb-4"
           />
           {branches.length > 0 && (
@@ -693,7 +691,7 @@ export default function AdminSettingsPage() {
   if (isLoading || (!form && !isError)) {
     return (
       <div className="flex items-center justify-center py-24">
-        <LoadingSpinner size="lg" label={t("Loading settings…")} />
+        <LoadingSpinner size="lg" label={t("Loading settings…", "ቅንብሮችን በመጫን ላይ…", "Qindaa'ina fe'aa jira…")} />
       </div>
     );
   }
@@ -701,7 +699,7 @@ export default function AdminSettingsPage() {
   if (isError || !form) {
     return (
       <ErrorState
-        title={t("Failed to load settings")}
+        title={t("Failed to load settings", "ቅንብሮችን መጫን አልተሳካም", "Qindaa'ina fe'uu hin milkoofne")}
         onRetry={() => refetch()}
       />
     );
@@ -712,7 +710,7 @@ export default function AdminSettingsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Settings")}
+            {t("Settings", "ቅንብሮች", "Qindaa'ina")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
             {selectedBranch
@@ -723,7 +721,7 @@ export default function AdminSettingsPage() {
                 )
               : ""}{" "}
             ·{" "}
-            {t("Branch profile, branding, payment accounts and delivery.")}
+            {t("Branch profile, branding, payment accounts and delivery.", "የቅርንጫፍ መገለጫ፣ ብራንዲንግ፣ የክፍያ መለያዎች እና ማድረስ።", "Profaayilii damee, brandii, herrega kaffaltii fi geessuu.")}
           </p>
         </div>
         <Button
@@ -732,7 +730,7 @@ export default function AdminSettingsPage() {
           disabled={saveMutation.isPending || !form.name.trim()}
           icon={<Save className="w-4 h-4" />}
         >
-          {t("Save Settings")}
+          {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
         </Button>
       </div>
 
@@ -753,13 +751,13 @@ export default function AdminSettingsPage() {
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Store className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
-            {t("Basic Information")}
+            {t("Basic Information", "መሠረታዊ መረጃ", "Odeeffannoo Bu'uuraa")}
           </h2>
         </div>
         <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="set-name" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Branch name")} *
+              {t("Branch name", "የቅርንጫፍ ስም", "Maqaa Damee")} *
             </label>
             <input
               id="set-name"
@@ -770,7 +768,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-name-am" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Amharic name")}
+              {t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa")}
             </label>
             <input
               id="set-name-am"
@@ -781,7 +779,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-name-om" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Afaan Oromoo name")}
+              {t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo")}
             </label>
             <input
               id="set-name-om"
@@ -803,7 +801,7 @@ export default function AdminSettingsPage() {
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="set-desc" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Description")}
+              {t("Description", "መግለጫ", "Ibsa")}
             </label>
             <textarea
               id="set-desc"
@@ -815,7 +813,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-address" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Address")}
+              {t("Address", "አድራሻ", "Teessoo")}
             </label>
             <input
               id="set-address"
@@ -826,7 +824,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-phone" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Phone")}
+              {t("Phone", "ስልክ", "Bilbila")}
             </label>
             <input
               id="set-phone"
@@ -837,7 +835,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-email" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Email")}
+              {t("Email", "ኢሜይል", "Imeelii")}
             </label>
             <input
               id="set-email"
@@ -849,7 +847,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-website" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Website URL")}
+              {t("Website URL", "የድር ጣቢያ አድራሻ", "URL Marsariitii")}
             </label>
             <input
               id="set-website"
@@ -861,19 +859,19 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label htmlFor="set-hours" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("Operating hours (display text)")}
+              {t("Operating hours (display text)", "የሥራ ሰዓቶች (ለማሳያ ጽሑፍ)", "Sa'aatii hojii (barruu agarsiisaa)")}
             </label>
             <input
               id="set-hours"
               value={form.operatingHours}
               onChange={(e) => update("operatingHours", e.target.value)}
-              placeholder={t("e.g. Mon–Sun · 7:00 – 22:00")}
+              placeholder={t("e.g. Mon–Sun · 7:00 – 22:00", "ለምሳሌ ሰኞ–እሁድ · 7:00 – 22:00", "fkn Wiixata–Dilbata · 7:00 – 22:00")}
               className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
             <label htmlFor="set-tax" className="block text-xs font-semibold text-on-surface mb-1">
-              {t("VAT rate (%)")}
+              {t("VAT rate (%)", "የቫት መጠን (%)", "Reetii VAT (%)")}
             </label>
             <input
               id="set-tax"
@@ -893,7 +891,7 @@ export default function AdminSettingsPage() {
                 onChange={(e) => update("isOpen", e.target.checked)}
                 className="rounded border-outline-variant"
               />
-              {t("Branch is open")}
+              {t("Branch is open", "ቅርንጫፉ ክፍት ነው", "Dameen banaa jira")}
             </label>
             <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
               <input
@@ -902,7 +900,7 @@ export default function AdminSettingsPage() {
                 onChange={(e) => update("isAcceptingOrders", e.target.checked)}
                 className="rounded border-outline-variant"
               />
-              {t("Accepting new orders")}
+              {t("Accepting new orders", "አዲስ ትዕዛዞችን በመቀበል ላይ", "Ajajawwan haaraa fudhachaa jira")}
             </label>
           </div>
         </div>
@@ -913,14 +911,14 @@ export default function AdminSettingsPage() {
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <ImageIcon className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
-            {t("Branding")}
+            {t("Branding", "ብራንዲንግ", "Brandii")}
           </h2>
         </div>
         <div className="p-5 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="set-primary" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Primary color")}
+                {t("Primary color", "ዋና ቀለም", "Halluu Ijoo")}
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -939,7 +937,7 @@ export default function AdminSettingsPage() {
             </div>
             <div>
               <label htmlFor="set-secondary" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Secondary color")}
+                {t("Secondary color", "ሁለተኛ ቀለም", "Halluu Lammaffaa")}
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -962,7 +960,7 @@ export default function AdminSettingsPage() {
             {/* Logo */}
             <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-on-surface">{t("Logo")}</p>
+                <p className="text-xs font-bold text-on-surface">{t("Logo", "አርማ", "Mallattoo")}</p>
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
@@ -972,7 +970,7 @@ export default function AdminSettingsPage() {
                     disabled={imageBusy}
                     onClick={() => logoInputRef.current?.click()}
                   >
-                    {logoUrl ? t("Replace") : t("Upload")}
+                    {logoUrl ? t("Replace", "ተካ", "Bakka Buusi") : t("Upload", "ጫን", "Fe'i")}
                   </Button>
                   {logoUrl && (
                     <Button
@@ -984,7 +982,7 @@ export default function AdminSettingsPage() {
                       onClick={() => deleteLogoMutation.mutate()}
                       className="text-rose-600"
                     >
-                      {t("Remove")}
+                      {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
                   )}
                 </div>
@@ -1003,7 +1001,7 @@ export default function AdminSettingsPage() {
               <div className="w-24 h-24 rounded-xl bg-surface-container border border-outline-variant/40 flex items-center justify-center overflow-hidden">
                 {logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logoUrl} alt={t("Logo")} className="w-full h-full object-contain" />
+                  <img src={logoUrl} alt={t("Logo", "አርማ", "Mallattoo")} className="w-full h-full object-contain" />
                 ) : (
                   <ImageIcon className="w-6 h-6 text-on-surface-faint" />
                 )}
@@ -1013,7 +1011,7 @@ export default function AdminSettingsPage() {
             {/* Banner */}
             <div className="rounded-xl border border-outline-variant/50 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-on-surface">{t("Banner")}</p>
+                <p className="text-xs font-bold text-on-surface">{t("Banner", "ባነር", "Baaneerii")}</p>
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
@@ -1023,7 +1021,7 @@ export default function AdminSettingsPage() {
                     disabled={imageBusy}
                     onClick={() => bannerInputRef.current?.click()}
                   >
-                    {bannerUrl ? t("Replace") : t("Upload")}
+                    {bannerUrl ? t("Replace", "ተካ", "Bakka Buusi") : t("Upload", "ጫን", "Fe'i")}
                   </Button>
                   {bannerUrl && (
                     <Button
@@ -1035,7 +1033,7 @@ export default function AdminSettingsPage() {
                       onClick={() => deleteBannerMutation.mutate()}
                       className="text-rose-600"
                     >
-                      {t("Remove")}
+                      {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
                   )}
                 </div>
@@ -1054,7 +1052,7 @@ export default function AdminSettingsPage() {
               <div className="w-full aspect-[16/6] rounded-xl bg-surface-container border border-outline-variant/40 flex items-center justify-center overflow-hidden">
                 {bannerUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={bannerUrl} alt={t("Banner")} className="w-full h-full object-cover" />
+                  <img src={bannerUrl} alt={t("Banner", "ባነር", "Baaneerii")} className="w-full h-full object-cover" />
                 ) : (
                   <ImageIcon className="w-6 h-6 text-on-surface-faint" />
                 )}
@@ -1065,7 +1063,7 @@ export default function AdminSettingsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="set-facebook" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Facebook URL")}
+                {t("Facebook URL", "የFacebook አድራሻ", "URL Facebook")}
               </label>
               <input
                 id="set-facebook"
@@ -1077,7 +1075,7 @@ export default function AdminSettingsPage() {
             </div>
             <div>
               <label htmlFor="set-instagram" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Instagram URL")}
+                {t("Instagram URL", "የInstagram አድራሻ", "URL Instagram")}
               </label>
               <input
                 id="set-instagram"
@@ -1182,7 +1180,7 @@ export default function AdminSettingsPage() {
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Clock className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
-            {t("Weekly Opening Hours")}
+            {t("Weekly Opening Hours", "ሳምንታዊ የመክፈቻ ሰዓቶች", "Sa'aatii Banuu Torbanii")}
           </h2>
         </div>
         <div className="p-5 space-y-2">
@@ -1241,7 +1239,7 @@ export default function AdminSettingsPage() {
                   }
                   className="rounded border-outline-variant"
                 />
-                {t("Closed")}
+                {t("Closed", "ተዘግቷል", "Cufameera")}
               </label>
             </div>
           ))}
@@ -1255,10 +1253,10 @@ export default function AdminSettingsPage() {
             <Banknote className="w-4 h-4 text-on-surface-faint" />
             <div>
               <h2 className="text-sm font-bold text-on-surface">
-                {t("Receiving Accounts")}
+                {t("Receiving Accounts", "ተቀባይ መለያዎች", "Herrega Fudhattootaa")}
               </h2>
               <p className="text-[11px] text-on-surface-muted mt-0.5">
-                {t("Shown to customers on the payment step for direct transfers.")}
+                {t("Shown to customers on the payment step for direct transfers.", "ለቀጥታ ዝውውሮች በክፍያ ደረጃ ለደንበኞች ይታያል።", "Dabarsa kallattiif sadarkaa kaffaltii irratti maamiltootaaf mul'ata.")}
               </p>
             </div>
           </div>
@@ -1269,16 +1267,14 @@ export default function AdminSettingsPage() {
             icon={<Plus className="w-3.5 h-3.5" />}
             onClick={addAccount}
           >
-            {t("Add account")}
+            {t("Add account", "መለያ ጨምር", "Herrega dabali")}
           </Button>
         </div>
 
         <div className="p-5 space-y-3">
           {form.paymentAccounts.length === 0 ? (
             <p className="text-xs text-on-surface-faint">
-              {t(
-                "No receiving accounts configured yet. Add Telebirr, CBE or another wallet so customers know where to send payment.",
-              )}
+              {t("No receiving accounts configured yet. Add Telebirr, CBE or another wallet so customers know where to send payment.", "እስካሁን ተቀባይ መለያዎች አልተዋቀሩም። ደንበኞች ክፍያ የሚልኩበትን እንዲያውቁ ቴሌብር፣ CBE ወይም ሌላ ዋሌት ይጨምሩ።", "Ammaaf herrega fudhattootaa hin qindaa'in. Maamiltoonni kaffaltii eessatti akka ergatan beekuuf Telebirr, CBE ykn wallet biraa dabali.")}
             </p>
           ) : (
             form.paymentAccounts.map((account, index) => (
@@ -1288,10 +1284,10 @@ export default function AdminSettingsPage() {
               >
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-on-surface">
-                    {t("Account")} {index + 1}
+                    {t("Account", "መለያ", "Herrega")} {index + 1}
                     {account.isDefault && (
                       <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary-container text-primary">
-                        {t("Default")}
+                        {t("Default", "ነባሪ", "Durtii")}
                       </span>
                     )}
                   </p>
@@ -1299,7 +1295,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     onClick={() => removeAccount(index)}
                     className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
-                    aria-label={t("Remove account")}
+                    aria-label={t("Remove account", "መለያ አስወግድ", "Herrega haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1308,7 +1304,7 @@ export default function AdminSettingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
-                      {t("Provider")}
+                      {t("Provider", "አቅራቢ", "Dhiyeessaa")}
                     </label>
                     <select
                       value={account.provider}
@@ -1328,7 +1324,7 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
-                      {t("Account name")}
+                      {t("Account name", "የመለያ ስም", "Maqaa Herregaa")}
                     </label>
                     <input
                       value={account.accountName}
@@ -1340,7 +1336,7 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
-                      {t("Account number")}
+                      {t("Account number", "የመለያ ቁጥር", "Lakkoofsa Herregaa")}
                     </label>
                     <input
                       value={account.accountNumber}
@@ -1354,16 +1350,14 @@ export default function AdminSettingsPage() {
 
                 <div>
                   <label className="block text-[11px] font-semibold text-on-surface-muted mb-1">
-                    {t("Instructions for customers")}
+                    {t("Instructions for customers", "ለደንበኞች መመሪያዎች", "Qajeelfama maamiltootaaf")}
                   </label>
                   <input
                     value={account.instructions ?? ""}
                     onChange={(e) =>
                       updateAccount(index, { instructions: e.target.value })
                     }
-                    placeholder={t(
-                      "e.g. Send the exact total and enter the transaction reference",
-                    )}
+                    placeholder={t("e.g. Send the exact total and enter the transaction reference", "ለምሳሌ ትክክለኛውን ድምር ላኩ እና የግብይት ማጣቀሻውን ያስገቡ", "fkn waliigala sirrii ergiitii wabii daldalaa galchi")}
                     className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -1376,7 +1370,7 @@ export default function AdminSettingsPage() {
                     onChange={() => setDefaultAccount(index)}
                     className="border-outline-variant"
                   />
-                  {t("Use as default account")}
+                  {t("Use as default account", "እንደ ነባሪ መለያ ተጠቀም", "Akka herrega durtiitti fayyadami")}
                 </label>
               </div>
             ))
@@ -1389,7 +1383,7 @@ export default function AdminSettingsPage() {
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Truck className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
-            {t("Delivery & Notifications")}
+            {t("Delivery & Notifications", "ማድረስ እና ማሳወቂያዎች", "Geessuu fi Beeksisawwan")}
           </h2>
         </div>
         <div className="p-5 space-y-4">
@@ -1400,35 +1394,35 @@ export default function AdminSettingsPage() {
               onChange={(e) => update("deliveryEnabled", e.target.checked)}
               className="rounded border-outline-variant"
             />
-            {t("Enable delivery for this branch")}
+            {t("Enable delivery for this branch", "ለዚህ ቅርንጫፍ ማድረስን አንቃ", "Damee kanaaf geessuu banii")}
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="set-delivery-hours" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Delivery hours")}
+                {t("Delivery hours", "የማድረሻ ሰዓቶች", "Sa'aatii geessuu")}
               </label>
               <input
                 id="set-delivery-hours"
                 value={form.deliveryHours}
                 onChange={(e) => update("deliveryHours", e.target.value)}
-                placeholder={t("e.g. 11:00 – 21:30")}
+                placeholder={t("e.g. 11:00 – 21:30", "ለምሳሌ 11:00 – 21:30", "fkn 11:00 – 21:30")}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
               <label htmlFor="set-telegram" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Telegram group ID")}
+                {t("Telegram group ID", "የቴሌግራም ቡድን መለያ", "ID Garee Telegram")}
               </label>
               <input
                 id="set-telegram"
                 value={form.telegramGroupId}
                 onChange={(e) => update("telegramGroupId", e.target.value)}
-                placeholder={t("e.g. -1001234567890")}
+                placeholder={t("e.g. -1001234567890", "ለምሳሌ -1001234567890", "fkn -1001234567890")}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
               <p className="text-[10px] text-on-surface-faint mt-1">
-                {t("New paid orders are announced in this branch's Telegram group.")}
+                {t("New paid orders are announced in this branch's Telegram group.", "አዲስ የተከፈሉ ትዕዛዞች በዚህ ቅርንጫፍ የቴሌግራም ቡድን ይገለጻሉ።", "Ajajawwan kaffalaman haaraan garee Telegram damee kanaa keessatti beeksifamu.")}
               </p>
             </div>
           </div>
@@ -1436,7 +1430,7 @@ export default function AdminSettingsPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-on-surface">
-                {t("Delivery zones")}
+                {t("Delivery zones", "የማድረሻ ዞኖች", "Zoonota geessuu")}
               </p>
               <Button
                 type="button"
@@ -1445,13 +1439,13 @@ export default function AdminSettingsPage() {
                 icon={<Plus className="w-3.5 h-3.5" />}
                 onClick={addZone}
               >
-                {t("Add zone")}
+                {t("Add zone", "ዞን ጨምር", "Zoonii dabali")}
               </Button>
             </div>
 
             {form.deliveryZones.length === 0 ? (
               <p className="text-xs text-on-surface-faint">
-                {t("No delivery zones yet. Add a zone with its fee and minimum order.")}
+                {t("No delivery zones yet. Add a zone with its fee and minimum order.", "እስካሁን የማድረሻ ዞን የለም። ክፍያውንና ዝቅተኛ ትዕዛዙን ያካተተ ዞን ይጨምሩ።", "Ammaaf zooniin geessuu hin jiru. Zoonii kaffaltii fi ajaja gadi aanaa qabu dabali.")}
               </p>
             ) : (
               form.deliveryZones.map((zone, index) => (
@@ -1464,8 +1458,8 @@ export default function AdminSettingsPage() {
                     onChange={(e) =>
                       updateZone(index, { name: e.target.value })
                     }
-                    placeholder={t("Zone name")}
-                    aria-label={t("Zone name")}
+                    placeholder={t("Zone name", "የዞን ስም", "Maqaa Zoonii")}
+                    aria-label={t("Zone name", "የዞን ስም", "Maqaa Zoonii")}
                     className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <input
@@ -1476,8 +1470,8 @@ export default function AdminSettingsPage() {
                     onChange={(e) =>
                       updateZone(index, { fee: Number(e.target.value) })
                     }
-                    placeholder={t("Fee")}
-                    aria-label={t("Delivery fee")}
+                    placeholder={t("Fee", "ክፍያ", "Kaffaltii")}
+                    aria-label={t("Delivery fee", "የማድረሻ ክፍያ", "Kaffaltii Geessuu")}
                     className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <input
@@ -1488,8 +1482,8 @@ export default function AdminSettingsPage() {
                     onChange={(e) =>
                       updateZone(index, { minOrder: Number(e.target.value) })
                     }
-                    placeholder={t("Min order")}
-                    aria-label={t("Minimum order")}
+                    placeholder={t("Min order", "ዝቅተኛ ትዕዛዝ", "Ajaja gadi aanaa")}
+                    aria-label={t("Minimum order", "ዝቅተኛ ትዕዛዝ", "Ajaja gadi aanaa")}
                     className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted whitespace-nowrap">
@@ -1501,13 +1495,13 @@ export default function AdminSettingsPage() {
                       }
                       className="rounded border-outline-variant"
                     />
-                    {t("Active")}
+                    {t("Active", "ንቁ", "Socho'aa")}
                   </label>
                   <button
                     type="button"
                     onClick={() => removeZone(index)}
                     className="p-1.5 justify-self-end rounded-lg text-rose-600 hover:bg-rose-50"
-                    aria-label={t("Remove zone")}
+                    aria-label={t("Remove zone", "ዞን አስወግድ", "Zoonii haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1527,7 +1521,7 @@ export default function AdminSettingsPage() {
           disabled={saveMutation.isPending || !form.name.trim()}
           icon={<Save className="w-4 h-4" />}
         >
-          {t("Save Settings")}
+          {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
         </Button>
       </div>
     </div>

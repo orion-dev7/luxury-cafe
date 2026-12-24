@@ -45,7 +45,7 @@ the manual accounts are needed for Phases 4 (Verify.ET) and 5 (Telegram, SMS, pu
 - [ ] Request sender-ID registration (alphanumeric sender ID, approved by Ethio Telecom —
       this takes days, so start early); put it in `AFROMESSAGE_SENDER_ID`.
 
-### 4. Launch-time data (entered in the admin in Phase 9, not in `.env`)
+### 4. Launch-time data (entered in the admin in Phase 10, not in `.env`)
 
 - Branch receiving accounts: Telebirr numbers / CBE accounts / M-Pesa and account names.
 - Delivery zones: names, fees, minimum order per branch.

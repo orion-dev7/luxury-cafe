@@ -57,7 +57,7 @@ export function AdminNotificationToast({
                 onClick={onDismiss}
                 className="inline-flex rounded-md bg-surface-container-lowest text-on-surface-faint hover:text-on-surface-muted focus:outline-hidden"
               >
-                <span className="sr-only">{t("Close")}</span>
+                <span className="sr-only">{t("Close", "ዝጋ", "Cufi")}</span>
                 <X className="h-5 w-5" />
               </button>
             </div>

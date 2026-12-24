@@ -236,8 +236,8 @@ export default function NotificationsPage() {
   const sendTest = async (channel: NotificationChannel) => {
     if (!selectedBranch) {
       toast({
-        title: t("Select a branch first"),
-        description: t("Choose a branch in the header before sending a test notification."),
+        title: t("Select a branch first", "መጀመሪያ ቅርንጫፍ ይምረጡ", "Duraan damee filadhu"),
+        description: t("Choose a branch in the header before sending a test notification.", "የሙከራ ማሳወቂያ ከመላክ በፊት በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Beeksisa qormaataa osoo hin ergin dura mata duree keessatti damee filadhu."),
         type: "warning",
       });
       return;
@@ -245,8 +245,8 @@ export default function NotificationsPage() {
     const phone = smsPhone.trim();
     if (channel === "SMS" && !phone) {
       toast({
-        title: t("Enter a phone number"),
-        description: t("SMS tests need a destination phone number."),
+        title: t("Enter a phone number", "የስልክ ቁጥር ያስገቡ", "Lakkoofsa bilbilaa galchi"),
+        description: t("SMS tests need a destination phone number.", "የSMS ሙከራዎች የመድረሻ የስልክ ቁጥር ይፈልጋሉ።", "Qormaan SMS lakkoofsa bilbilaa addresii barbaada."),
         type: "warning",
       });
       return;
@@ -265,33 +265,33 @@ export default function NotificationsPage() {
       const label = t(...labelOf(NOTIFICATION_CHANNEL_LABELS, channel));
       if (delivery?.status === "SENT") {
         toast({
-          title: t("Test sent"),
-          description: `${label} · ${t("delivered")}`,
+          title: t("Test sent", "ሙከራ ተልኳል", "Qormaanni ergameera"),
+          description: `${label} · ${t("delivered", "ተደርሷል", "ga'eera")}`,
           type: "success",
         });
       } else if (delivery?.status === "SKIPPED") {
         toast({
-          title: `${label} ${t("skipped")}`,
-          description: delivery.lastError || t("Channel is not configured."),
+          title: `${label} ${t("skipped", "ተዘሏል", "darbameera")}`,
+          description: delivery.lastError || t("Channel is not configured.", "ቻናሉ አልተዋቀረም።", "Chaanaalli hin qindaa'in."),
           type: "warning",
         });
       } else if (delivery?.status === "FAILED" || delivery?.status === "DEAD") {
         toast({
-          title: `${label} ${t("failed")}`,
-          description: delivery.lastError || t("Check the delivery log below."),
+          title: `${label} ${t("failed", "አልተሳካም", "hin milkoofne")}`,
+          description: delivery.lastError || t("Check the delivery log below.", "ከታች ያለውን የማድረሻ መዝገብ ይመልከቱ።", "Galmee ergaa jalaa ilaali."),
           type: "error",
         });
       } else {
         toast({
-          title: t("Test queued"),
-          description: t("The outbox worker will retry shortly."),
+          title: t("Test queued", "ሙከራ ተሰልፏል", "Qormaanni tarreeffameera"),
+          description: t("The outbox worker will retry shortly.", "የመልእክት ላኪው ሰራተኛ በቅርቡ እንደገና ይሞክራል።", "Hojjetaan ergaa alaatti irra deebi'ee yaaluuf dhiyeenya kana."),
           type: "info",
         });
       }
     } catch (error) {
       toast({
-        title: t("Could not send test"),
-        description: error instanceof Error ? error.message : t("Please try again."),
+        title: t("Could not send test", "ሙከራ መላክ አልተቻለም", "Qormaata erguu hin dandeenye"),
+        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -307,23 +307,23 @@ export default function NotificationsPage() {
       const updated = result.event?.deliveries?.find((d) => d.id === delivery.id);
       if (result.outcome?.sent || updated?.status === "SENT") {
         toast({
-          title: t("Delivery resent"),
+          title: t("Delivery resent", "ማድረስ እንደገና ተልኳል", "Geessuun irra deebi'amee ergameera"),
           description: t(...labelOf(NOTIFICATION_CHANNEL_LABELS, delivery.channel)),
           type: "success",
         });
       } else {
         toast({
-          title: t("Retry did not succeed"),
+          title: t("Retry did not succeed", "እንደገና መሞከር አልተሳካም", "Irra deebi'ii yaaluun hin milkoofne"),
           description:
             updated?.lastError ||
-            t("The delivery was queued again with backoff."),
+            t("The delivery was queued again with backoff.", "ማድረሱ በኋላ መዘግየት እንደገና ተሰልፏል።", "Ergaan yeroo addaan kufuun irra deebi'amee tarreeffameera."),
           type: "warning",
         });
       }
     } catch (error) {
       toast({
-        title: t("Retry failed"),
-        description: error instanceof Error ? error.message : t("Please try again."),
+        title: t("Retry failed", "እንደገና መሞከር አልተሳካም", "Irra deebiin hin milkoofne"),
+        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -336,16 +336,16 @@ export default function NotificationsPage() {
     const publicKey = status?.push.publicKey;
     if (!publicKey) {
       toast({
-        title: t("Web Push is not configured"),
-        description: t("Add VAPID keys to the server environment first."),
+        title: t("Web Push is not configured", "የድር ማሳወቂያ አልተዋቀረም", "Web Push hin qindaa'in"),
+        description: t("Add VAPID keys to the server environment first.", "መጀመሪያ የVAPID ቁልፎችን በአገልጋይ አካባቢ ላይ ጨምር።", "Duraan furtuu VAPID naannoo sarvaraa irratti dabali."),
         type: "warning",
       });
       return;
     }
     if (!isPushSupported()) {
       toast({
-        title: t("Push is not supported here"),
-        description: t("Use a modern browser over HTTPS, or install the app on iOS first."),
+        title: t("Push is not supported here", "push እዚህ አይደገፍም", "Push asitti hin deggeramu"),
+        description: t("Use a modern browser over HTTPS, or install the app on iOS first.", "በHTTPS ላይ ዘመናዊ አሳሽ ይጠቀሙ፣ ወይም መጀመሪያ መተግበሪያውን በiOS ላይ ይጫኑ።", "Browser ammayyaa HTTPS irratti fayyadami, ykn dura appii iOS irratti fe'i."),
         type: "warning",
       });
       return;
@@ -356,15 +356,15 @@ export default function NotificationsPage() {
       await adminApi.subscribePush(subscription);
       await refreshPushState();
       toast({
-        title: t("Push enabled on this device"),
-        description: t("You will receive order alerts even when the dashboard is closed."),
+        title: t("Push enabled on this device", "በዚህ መሣሪያ ላይ push ተካፍቷል", "Meeshaa kana irratti push banameera"),
+        description: t("You will receive order alerts even when the dashboard is closed.", "ዳሽቦርዱ ተዘግቶ ሳለም የትዕዛዝ ማሳወቂያዎችን ይቀበላሉ።", "Daashboordiin cufaa jiraannoo illee beeksisawwan ajajaa ni argatta."),
         type: "success",
       });
     } catch (error) {
       await refreshPushState();
       toast({
-        title: t("Could not enable push"),
-        description: error instanceof Error ? error.message : t("Please try again."),
+        title: t("Could not enable push", "ማሳወቂያን ማንቃት አልተቻለም", "Push banuu hin dandeenye"),
+        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -382,13 +382,13 @@ export default function NotificationsPage() {
       }
       await refreshPushState();
       toast({
-        title: t("Push disabled on this device"),
+        title: t("Push disabled on this device", "በዚህ መሣሪያ ላይ push ተሰናክሏል", "Meeshaa kana irratti push dhaameera"),
         type: "success",
       });
     } catch (error) {
       toast({
-        title: t("Could not disable push"),
-        description: error instanceof Error ? error.message : t("Please try again."),
+        title: t("Could not disable push", "ማሳወቂያን ማጥፋት አልተቻለም", "Push dhaamsuu hin dandeenye"),
+        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -418,16 +418,16 @@ export default function NotificationsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-          {t("Notifications")}
+          {t("Notifications", "ማሳወቂያዎች", "Beeksisawwan")}
         </h1>
         <p className="text-xs text-on-surface-muted font-medium mt-1">
           {unreadCount > 0
-            ? `${unreadCount} ${t("unread")} ${t(
+            ? `${unreadCount} ${t("unread", "ያልተነበበ", "hin dubbatamne")} ${t(
                 unreadCount !== 1 ? "notifications" : "notification",
                 unreadCount !== 1 ? "ማሳወቂያዎች" : "ማሳወቂያ",
                 unreadCount !== 1 ? "beeksisawwan" : "beeksisa",
               )}`
-            : t("You're all caught up")}
+            : t("You're all caught up", "ሁሉንም ተከታትለዋል", "Hundi isin bira ga'eera")}
         </p>
       </div>
 
@@ -436,16 +436,16 @@ export default function NotificationsPage() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-on-surface">
-              {t("Delivery channels")}
+              {t("Delivery channels", "የማድረሻ ቻናሎች", "Chaanaalota geessuu")}
             </h2>
             <p className="text-[11px] text-on-surface-faint">
               {selectedBranch
-                ? `${t("Branch")}: ${t(
+                ? `${t("Branch", "ቅርንጫፍ", "Damee")}: ${t(
                     selectedBranch.name,
                     selectedBranch.nameAm,
                     selectedBranch.nameOm,
                   )}`
-                : t("Select a branch to send test notifications.")}
+                : t("Select a branch to send test notifications.", "የሙከራ ማሳወቂያዎችን ለመላክ ቅርንጫፍ ይምረጡ።", "Beeksisawwan qormaataa erguuf damee filadhu.")}
             </p>
             <div className="mt-2 flex items-center gap-1.5">
               <label
@@ -469,14 +469,14 @@ export default function NotificationsPage() {
             </div>
           </div>
           {statusQuery.isFetching && (
-            <LoadingSpinner size="sm" label={t("Refreshing status")} />
+            <LoadingSpinner size="sm" label={t("Refreshing status", "ሁኔታን በማደስ ላይ", "Haala haaromsaa jira")} />
           )}
         </div>
 
         {statusQuery.isError && !status && (
           <ErrorState
-            title={t("Failed to load channel status")}
-            description={t("Please try again in a moment.")}
+            title={t("Failed to load channel status", "የቻናል ሁኔታ መጫን አልተሳካም", "Haala chaanaalii fe'uu hin milkoofne")}
+            description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
             onRetry={() => statusQuery.refetch()}
             className="py-6"
           />
@@ -491,10 +491,10 @@ export default function NotificationsPage() {
                   <Radio className="w-4 h-4 text-on-surface-faint" />
                   <div>
                     <p className="text-xs font-bold text-on-surface">
-                      {t("Dashboard (live)")}
+                      {t("Dashboard (live)", "ዳሽቦርድ (ቀጥታ)", "Daashboordii ( kallattiin )")}
                     </p>
                     <p className="text-[11px] text-on-surface-faint">
-                      {t("SSE with replay")}
+                      {t("SSE with replay", "SSE ከድጋሚ ማጫወት ጋር", "SSE deebi'ee taphachiisuun waliin")}
                     </p>
                   </div>
                 </div>
@@ -505,14 +505,14 @@ export default function NotificationsPage() {
                       : "bg-slate-50 text-slate-600 border-slate-200"
                   }`}
                 >
-                  {status.sse.connectedClients} {t("clients")}
+                  {status.sse.connectedClients} {t("clients", "ደንበኞች", "maamiltoota")}
                 </span>
               </div>
               <p className="text-[11px] text-on-surface-muted leading-relaxed">
-                {t("Staff who are logged in see alerts instantly. Missed events replay on reconnect.")}
+                {t("Staff who are logged in see alerts instantly. Missed events replay on reconnect.", "የገቡ ሰራተኞች ማሳወቂያዎችን ወዲያውኑ ያያሉ። ያመለጡ ክስተቶች እንደገና ሲገናኙ ይታደሳሉ።", "Hojjettoonni seenan beeksisawwan battaluma ni ilaalu. Ta'oonni darban yeroo irra deebi'anii wal qunnaman ni irra deebi'amu.")}
               </p>
               <div className="flex items-center gap-2 mt-auto">
-                {renderTestButton("SSE", t("Send test"))}
+                {renderTestButton("SSE", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
               </div>
             </div>
 
@@ -523,12 +523,12 @@ export default function NotificationsPage() {
                   <MessageCircle className="w-4 h-4 text-on-surface-faint" />
                   <div>
                     <p className="text-xs font-bold text-on-surface">
-                      {t("Telegram owner DM")}
+                      {t("Telegram owner DM", "የቴሌግራም የባለቤት መልእክት", "Ergaa Telegram Abbaa Qabeenyaa")}
                     </p>
                     <p className="text-[11px] text-on-surface-faint">
                       {status.telegram.botUsername
                         ? `@${status.telegram.botUsername}`
-                        : t("Owner alerts")}
+                        : t("Owner alerts", "የባለቤት ማሳወቂያዎች", "Beeksisawwan Abbaa Qabeenyaa")}
                     </p>
                   </div>
                 </div>
@@ -542,32 +542,32 @@ export default function NotificationsPage() {
                   }`}
                 >
                   {!status.telegram.configured
-                    ? t("Not configured")
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
                     : status.telegram.ownerPaired
-                      ? t("Paired")
-                      : t("Not paired")}
+                      ? t("Paired", "ተጣምሯል", "Cimtameera")
+                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
                 </span>
               </div>
               <div className="text-[11px] text-on-surface-muted space-y-1">
                 {!status.telegram.configured && (
-                  <p>{t("Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET on the server.")}</p>
+                  <p>{t("Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET on the server.", "በአገልጋዩ TELEGRAM_BOT_TOKEN እና TELEGRAM_WEBHOOK_SECRET ያዘጋጁ።", "Sarvara irratti TELEGRAM_BOT_TOKEN fi TELEGRAM_WEBHOOK_SECRET qindi.")}</p>
                 )}
                 {status.telegram.configured && !status.telegram.ownerPaired && (
-                  <p>{t("Generate an owner pairing code in Settings → Telegram pairing.")}</p>
+                  <p>{t("Generate an owner pairing code in Settings → Telegram pairing.", "በቅንብሮች → ቴሌግራም ጥምረት ውስጥ የባለቤት ጥንድ ኮድ ፍጠር።", "Qindaa'ina → Telegram cimtuu keessatti koodii cimtuu abbaa qabeenyaa uumi.")}</p>
                 )}
                 {status.telegram.ownerPaired && (
                   <p>
-                    {status.telegram.ownerChatCount} {t("owner chat(s) linked")}
+                    {status.telegram.ownerChatCount} {t("owner chat(s) linked", "የባለቤት ውይይት(ዎች) ተገናኝተዋል", "chat abbaa qabeenyaa(qni) walqunnamaniiru")}
                   </p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-auto">
-                {renderTestButton("TELEGRAM_OWNER", t("Send test"))}
+                {renderTestButton("TELEGRAM_OWNER", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
                 <Link
                   href="/admin/settings#telegram-pairing"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                 >
-                  {t("Pairing")}
+                  {t("Pairing", "ጥምረት", "Cimtuu")}
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
@@ -580,7 +580,7 @@ export default function NotificationsPage() {
                   <BellRing className="w-4 h-4 text-on-surface-faint" />
                   <div>
                     <p className="text-xs font-bold text-on-surface">
-                      {t("Telegram branch group")}
+                      {t("Telegram branch group", "የቴሌግራም ቅርንጫፍ ቡድን", "Garee Telegram Damee")}
                     </p>
                     <p className="text-[11px] text-on-surface-faint">
                       {selectedBranch
@@ -589,7 +589,7 @@ export default function NotificationsPage() {
                             selectedBranch.nameAm,
                             selectedBranch.nameOm,
                           )
-                        : t("Select a branch")}
+                        : t("Select a branch", "ቅርንጫፍ ይምረጡ", "Damee filadhu")}
                     </p>
                   </div>
                 </div>
@@ -603,32 +603,32 @@ export default function NotificationsPage() {
                   }`}
                 >
                   {!status.telegram.configured
-                    ? t("Not configured")
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
                     : status.telegram.branchGroupPaired
-                      ? t("Paired")
-                      : t("Not paired")}
+                      ? t("Paired", "ተጣምሯል", "Cimtameera")
+                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
                 </span>
               </div>
               <div className="text-[11px] text-on-surface-muted space-y-1">
                 {status.telegram.branchGroupPaired && status.telegram.branchGroupId ? (
                   <p className="font-mono text-[10px] break-all">
-                    {t("Group")}: {status.telegram.branchGroupId}
+                    {t("Group", "ቡድን", "Garee")}: {status.telegram.branchGroupId}
                   </p>
                 ) : (
                   <p>
                     {!selectedBranch
-                      ? t("Pick a branch in the header to see or pair its group.")
-                      : t("Add the bot to the branch group, then send /start <code> inside the group.")}
+                      ? t("Pick a branch in the header to see or pair its group.", "ቡድኑን ለማየት ወይም ለማጣመር በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Garee isaa ilaaluu ykn cimtuuf mata duree keessatti damee filadhu.")
+                      : t("Add the bot to the branch group, then send /start <code> inside the group.", "ቦቱን ወደ ቅርንጫፉ ቡድን ጨምር፣ ከዚያ /start <code> በቡድኑ ውስጥ ላክ።", "Boochii gara garee dameetti dabali, sana booda /start <code> garee keessatti ergi.")}
                   </p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-auto">
-                {renderTestButton("TELEGRAM_BRANCH", t("Send test"))}
+                {renderTestButton("TELEGRAM_BRANCH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
                 <Link
                   href="/admin/settings#telegram-pairing"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                 >
-                  {t("Pairing")}
+                  {t("Pairing", "ጥምረት", "Cimtuu")}
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
@@ -641,12 +641,12 @@ export default function NotificationsPage() {
                   <Smartphone className="w-4 h-4 text-on-surface-faint" />
                   <div>
                     <p className="text-xs font-bold text-on-surface">
-                      {t("Web Push")}
+                      {t("Web Push", "የድር ማሳወቂያ", "Web Push")}
                     </p>
                     <p className="text-[11px] text-on-surface-faint">
-                      {status.push.activeSubscriptions} {t("device(s)")}
+                      {status.push.activeSubscriptions} {t("device(s)", "መሣሪያ(ዎች)", "meeshaa(wwan)")}
                       {status.push.mySubscriptions > 0
-                        ? ` · ${status.push.mySubscriptions} ${t("yours")}`
+                        ? ` · ${status.push.mySubscriptions} ${t("yours", "የእርስዎ", "keessan")}`
                         : ""}
                     </p>
                   </div>
@@ -663,25 +663,25 @@ export default function NotificationsPage() {
                   }`}
                 >
                   {!status.push.configured
-                    ? t("Not configured")
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
                     : pushState === "subscribed"
-                      ? t("This device on")
+                      ? t("This device on", "ይህ መሣሪያ በርቷል", "Meeshaan kun banaa jira")
                       : pushState === "denied"
-                        ? t("Blocked")
-                        : t("This device off")}
+                        ? t("Blocked", "ታግዷል", "Dhorkameera")
+                        : t("This device off", "ይህ መሣሪያ ጠፍቷል", "Meeshaan kun cufameera")}
                 </span>
               </div>
               <div className="text-[11px] text-on-surface-muted space-y-1">
                 {!status.push.configured ? (
-                  <p>{t("Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server.")}</p>
+                  <p>{t("Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server.", "በአገልጋዩ ላይ VAPID_PUBLIC_KEY እና VAPID_PRIVATE_KEY ጨምር።", "Sarvara irratti VAPID_PUBLIC_KEY fi VAPID_PRIVATE_KEY dabali.")}</p>
                 ) : iosNeedsInstall ? (
                   <p className="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-2">
-                    {t("On iPhone/iPad, tap Share → Add to Home Screen, then open the installed app to enable push.")}
+                    {t("On iPhone/iPad, tap Share → Add to Home Screen, then open the installed app to enable push.", "በiPhone/iPad ላይ Share → Add to Home Screen ን ይንኩ፣ ከዚያ ማሳወቂያን ለማንቃት የተጫነውን መተግበሪያ ይክፈቱ።", "iPhone/iPad irratti Share → Add to Home Screen tuqi, sana booda push banuuf appii fe'ame bani.")}
                   </p>
                 ) : pushState === "denied" ? (
-                  <p>{t("Notifications are blocked in your browser settings for this site.")}</p>
+                  <p>{t("Notifications are blocked in your browser settings for this site.", "ለዚህ ጣቢያ በአሳሽዎ ቅንብሮች ውስጥ ማሳወቂያዎች ታግደዋል።", "Saitii kanaaf qindaa'ina browser kee keessatti beeksisawwan dhorkamaniiru.")}</p>
                 ) : (
-                  <p>{t("Enable browser push to get paid-order alerts with the dashboard closed.")}</p>
+                  <p>{t("Enable browser push to get paid-order alerts with the dashboard closed.", "ዳሽቦርዱ ተዘግቶ ሳለ የክፍያ ማሳወቂያዎችን ለማግኘት የአሳሽ ማሳወቂያ ያንቁ።", "Daashboordiin cufaa jiraannoo beeksisa ajaja kaffalamee argachuuf push browserii banii.")}</p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-auto">
@@ -694,7 +694,7 @@ export default function NotificationsPage() {
                     disabled={Boolean(busyAction)}
                     onClick={() => void disconnectPush()}
                   >
-                    {t("Disable on this device")}
+                    {t("Disable on this device", "በዚህ መሣሪያ ላይ አሰናክል", "Meeshaa kana irratti dhaamsi")}
                   </Button>
                 ) : (
                   <Button
@@ -711,10 +711,10 @@ export default function NotificationsPage() {
                     }
                     onClick={() => void connectPush()}
                   >
-                    {t("Enable on this device")}
+                    {t("Enable on this device", "በዚህ መሣሪያ ላይ አንቃ", "Meeshaa kana irratti bani")}
                   </Button>
                 )}
-                {renderTestButton("PUSH", t("Send test"))}
+                {renderTestButton("PUSH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
               </div>
             </div>
 
@@ -738,12 +738,12 @@ export default function NotificationsPage() {
                       : "bg-slate-50 text-slate-600 border-slate-200"
                   }`}
                 >
-                  {status.sms.configured ? t("Configured") : t("Not configured")}
+                  {status.sms.configured ? t("Configured", "ተዋቅሯል", "Qindaa'eera") : t("Not configured", "አልተዋቀረም", "Hin qindaa'in")}
                 </span>
               </div>
               {!status.sms.configured ? (
                 <p className="text-[11px] text-on-surface-muted">
-                  {t("Set SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY and AFROMESSAGE_SENDER_ID on the server.")}
+                  {t("Set SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY and AFROMESSAGE_SENDER_ID on the server.", "በአገልጋዩ SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY እና AFROMESSAGE_SENDER_ID ያዘጋጁ።", "Sarvara irratti SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY fi AFROMESSAGE_SENDER_ID qindi.")}
                 </p>
               ) : (
                 <p className="text-[11px] text-on-surface-muted">
@@ -759,10 +759,10 @@ export default function NotificationsPage() {
                   value={smsPhone}
                   onChange={(e) => setSmsPhone(e.target.value)}
                   placeholder="+2519…"
-                  aria-label={t("Test phone number")}
+                  aria-label={t("Test phone number", "የሙከራ ስልክ ቁጥር", "Lakkoofsa Bilbilaa Qormaataa")}
                   className="w-36 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
-                {renderTestButton("SMS", t("Send test"))}
+                {renderTestButton("SMS", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
               </div>
             </div>
           </div>
@@ -774,7 +774,7 @@ export default function NotificationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <Send className="w-4 h-4 text-on-surface-faint" />
-            {t("Recent deliveries")}
+            {t("Recent deliveries", "የቅርብ ማድረሻዎች", "Ergaawwan dhiyoo")}
             <span className="text-[11px] font-medium text-on-surface-faint">
               {eventsQuery.data?.totalCount ?? 0}
             </span>
@@ -786,10 +786,10 @@ export default function NotificationsPage() {
               onChange={(e) =>
                 setChannelFilter(e.target.value as NotificationChannel | "ALL")
               }
-              aria-label={t("Filter by channel")}
+              aria-label={t("Filter by channel", "በቻናል አጥር", "Chaanaaliin filtari")}
               className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
             >
-              <option value="ALL">{t("All channels")}</option>
+              <option value="ALL">{t("All channels", "ሁሉም ቻናሎች", "Chaanaalota Hunda")}</option>
               {CHANNEL_ORDER.map((channel) => (
                 <option key={channel} value={channel}>
                   {t(...labelOf(NOTIFICATION_CHANNEL_LABELS, channel))}
@@ -801,10 +801,10 @@ export default function NotificationsPage() {
               onChange={(e) =>
                 setStatusFilter(e.target.value as DeliveryStatus | "ALL")
               }
-              aria-label={t("Filter by delivery status")}
+              aria-label={t("Filter by delivery status", "በማድረሻ ሁኔታ አጥር", "Haala ergaatiin filtari")}
               className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
             >
-              <option value="ALL">{t("All statuses")}</option>
+              <option value="ALL">{t("All statuses", "ሁሉም ሁኔታዎች", "Haalota Hunda")}</option>
               {DELIVERY_STATUSES.map((deliveryStatus) => (
                 <option key={deliveryStatus} value={deliveryStatus}>
                   {t(...deliveryStatusLabel(deliveryStatus))}
@@ -819,7 +819,7 @@ export default function NotificationsPage() {
                 void eventsQuery.refetch();
               }}
               className="p-2 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:text-on-surface hover:bg-surface-container transition-colors"
-              aria-label={t("Refresh")}
+              aria-label={t("Refresh", "አድስ", "Haaromsi")}
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${eventsQuery.isFetching ? "animate-spin" : ""}`}
@@ -830,15 +830,15 @@ export default function NotificationsPage() {
 
         {eventsQuery.isLoading && (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading deliveries…")} />
-            {t("Loading deliveries…")}
+            <LoadingSpinner size="sm" label={t("Loading deliveries…", "ማድረሻዎችን በመጫን ላይ…", "Ergaawwan fe'aa jira…")} />
+            {t("Loading deliveries…", "ማድረሻዎችን በመጫን ላይ…", "Ergaawwan fe'aa jira…")}
           </div>
         )}
 
         {eventsQuery.isError && !eventsQuery.isLoading && (
           <ErrorState
-            title={t("Failed to load deliveries")}
-            description={t("Please try again in a moment.")}
+            title={t("Failed to load deliveries", "ማድረሻዎችን መጫን አልተሳካም", "Ergaawwan fe'uu hin milkoofne")}
+            description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
             onRetry={() => eventsQuery.refetch()}
             className="py-6"
           />
@@ -847,8 +847,8 @@ export default function NotificationsPage() {
         {!eventsQuery.isLoading && !eventsQuery.isError && events.length === 0 && (
           <EmptyState
             icon={<Send className="w-7 h-7" />}
-            title={t("No notifications sent yet")}
-            description={t("Paid orders, review alerts and tests will show their Telegram, SMS and push delivery status here.")}
+            title={t("No notifications sent yet", "እስካሁን ማሳወቂያ አልተላከም", "Ammaaf beeksisni hin ergamne")}
+            description={t("Paid orders, review alerts and tests will show their Telegram, SMS and push delivery status here.", "የተከፈሉ ትዕዛዞች፣ የግምገማ ማሳወቂያዎች እና ሙከራዎች የቴሌግራም፣ SMS እና push ማድረሻ ሁኔታቸውን እዚህ ያሳያሉ።", "Ajajawwan kaffalaman, beeksisawwan gamaggamaa fi qormaanni haala ergaa Telegram, SMS fi push isaanii asitti agarsiisu.")}
             className="py-8"
           />
         )}
@@ -907,7 +907,7 @@ export default function NotificationsPage() {
                               {t(...deliveryStatusLabel(delivery.status))}
                             </span>
                             <span className="text-on-surface-faint">
-                              {t("attempts")}: {delivery.attempts}
+                              {t("attempts", "ሙከራዎች", "yaaliiwwan")}: {delivery.attempts}
                             </span>
                             {delivery.target && (
                               <span className="font-mono text-[10px] text-on-surface-faint break-all">
@@ -916,17 +916,17 @@ export default function NotificationsPage() {
                             )}
                             {delivery.status === "PENDING" && delivery.nextAttemptAt && (
                               <span className="text-on-surface-faint">
-                                {t("next try")}: {formatDateTime(delivery.nextAttemptAt)}
+                                {t("next try", "ቀጣይ ሙከራ", "yaalii itti aanu")}: {formatDateTime(delivery.nextAttemptAt)}
                               </span>
                             )}
                             {delivery.sentAt && (
                               <span className="text-on-surface-faint">
-                                {t("sent")}: {formatDateTime(delivery.sentAt)}
+                                {t("sent", "ተልኳል", "ergameera")}: {formatDateTime(delivery.sentAt)}
                               </span>
                             )}
                             {delivery.deliveredAt && (
                               <span className="text-emerald-600">
-                                {t("delivered")}: {formatDateTime(delivery.deliveredAt)}
+                                {t("delivered", "ተደርሷል", "ga'eera")}: {formatDateTime(delivery.deliveredAt)}
                               </span>
                             )}
                             {delivery.dlrStatus && (
@@ -949,7 +949,7 @@ export default function NotificationsPage() {
                                 <RefreshCw
                                   className={`w-3 h-3 ${busyAction === `retry:${delivery.id}` ? "animate-spin" : ""}`}
                                 />
-                                {t("Retry")}
+                                {t("Retry", "እንደገና ሞክር", "Irra Deebi'i Yaali")}
                               </button>
                             )}
                           </div>
@@ -985,7 +985,7 @@ export default function NotificationsPage() {
               : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
           }`}
         >
-          {t("Unread only")}
+          {t("Unread only", "ያልተነበቡ ብቻ", "Kan hin dubbatamne qofa")}
         </button>
 
         <span className="w-px h-5 bg-outline-variant/40 mx-1 hidden sm:block" />
@@ -999,7 +999,7 @@ export default function NotificationsPage() {
               : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
           }`}
         >
-          {t("All")}
+          {t("All", "ሁሉም", "Hunda")}
         </button>
 
         {FILTER_TYPES.map((type) => (
@@ -1022,7 +1022,7 @@ export default function NotificationsPage() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <Bell className="w-4 h-4 text-on-surface-faint" />
-            {t("In-app notifications")}
+            {t("In-app notifications", "በመተግበሪያ ውስጥ ማሳወቂያዎች", "Beeksisawwan appii keessatti")}
           </div>
 
           {unreadCount > 0 && (
@@ -1032,22 +1032,22 @@ export default function NotificationsPage() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition-colors"
             >
               <CheckCheck className="w-3.5 h-3.5" />
-              {t("Mark all as read")}
+              {t("Mark all as read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
             </button>
           )}
         </div>
 
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading notifications…")} />
-            {t("Loading notifications…")}
+            <LoadingSpinner size="sm" label={t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")} />
+            {t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")}
           </div>
         )}
 
         {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load notifications")}
-            description={t("Please try again in a moment.")}
+            title={t("Failed to load notifications", "ማሳወቂያዎችን መጫን አልተሳካም", "Beeksisawwan fe'uu hin milkoofne")}
+            description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
             onRetry={() => refetch()}
             className="py-6"
           />
@@ -1056,10 +1056,8 @@ export default function NotificationsPage() {
         {!isLoading && !isError && notifications.length === 0 && (
           <EmptyState
             icon={<Bell className="w-7 h-7" />}
-            title={t("No notifications yet")}
-            description={t(
-              "Paid orders, payment reviews and order updates will appear here.",
-            )}
+            title={t("No notifications yet", "እስካሁን ማሳወቂያ የለም", "Ammaaf beeksisni hin jiru")}
+            description={t("Paid orders, payment reviews and order updates will appear here.", "የተከፈሉ ትዕዛዞች፣ የክፍያ ግምገማዎች እና የትዕዛዝ ዝማኔዎች እዚህ ይታያሉ።", "Ajajawwan kaffalaman, gamaggamawwan kaffaltii fi haaromsawwan ajajaa asitti mul'atu.")}
             className="py-10"
           />
         )}
@@ -1121,7 +1119,7 @@ export default function NotificationsPage() {
                       className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high border border-outline-variant/50 transition-colors"
                     >
                       <Mail className="w-3.5 h-3.5" />
-                      {t("Mark read")}
+                      {t("Mark read", "እንደተነበበ ምልክት አድርግ", "Akka dubbatame mallattoo godhi")}
                     </button>
                   )}
                 </div>

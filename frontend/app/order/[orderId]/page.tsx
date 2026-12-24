@@ -156,7 +156,7 @@ export default function OrderTrackingPage({
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <LoadingSpinner
           size="md"
-          label={t("Loading order details...", "የትዕዛዝ መረጃ በመጫን ላይ...")}
+          label={t("Loading order details...", "የትዕዛዝ መረጃ በመጫን ላይ...", "Bal'ina ajajaa fe'aa jira...")}
         />
       </div>
     );
@@ -170,20 +170,17 @@ export default function OrderTrackingPage({
             <XCircle className="w-6 h-6" />
           </div>
           <h1 className="text-base font-bold text-on-surface">
-            {t("Order not found", "ትዕዛዝ አልተገኘም")}
+            {t("Order not found", "ትዕዛዝ አልተገኘም", "Ajajni hin argamne")}
           </h1>
           <p className="text-xs text-on-surface-muted leading-relaxed">
-            {t(
-              "This tracking link is invalid or the order no longer exists. Check that you opened the full link.",
-              "ይህ የመከታተያ አገናኝ ልክ አይደለም ወይም ትዕዛዙ አሁን የለም። ሙሉውን አገናኝ ከከፈቱ ያረጋግጡ።",
-            )}
+            {t("This tracking link is invalid or the order no longer exists. Check that you opened the full link.", "ይህ የመከታተያ አገናኝ ልክ አይደለም ወይም ትዕዛዙ አሁን የለም። ሙሉውን አገናኝ ከከፈቱ ያረጋግጡ።", "Liinkiin hordoffii kun sirrii miti ykn ajajni kun hin jiru. Liinkii guutuu akka bante mirkaneessi.")}
           </p>
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
+            {t("Back to Menu", "ወደ ምናሌ ተመለስ", "Gara Menyuu Deebi'i")}
           </Link>
         </div>
       </div>
@@ -198,14 +195,11 @@ export default function OrderTrackingPage({
             <XCircle className="w-6 h-6" />
           </div>
           <h1 className="text-base font-bold text-on-surface">
-            {t("Could not load your order", "ትዕዛዝዎን መጫን አልተቻለም")}
+            {t("Could not load your order", "ትዕዛዝዎን መጫን አልተቻለም", "Ajaja kee fe'uu hin dandeenye")}
           </h1>
           <p className="text-xs text-on-surface-muted leading-relaxed">
             {error ||
-              t(
-                "Please check your connection and try again.",
-                "እባክዎ ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
-              )}
+              t("Please check your connection and try again.", "እባክዎ ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።", "Maaloo wal qunnamtii kee ilaaliitii irra deebi'ii yaali.")}
           </p>
           <div className="flex justify-center gap-2 pt-1">
             <button
@@ -218,13 +212,13 @@ export default function OrderTrackingPage({
               className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-on-primary"
             >
               <RefreshCw className="w-4 h-4" />
-              {t("Try again", "እንደገና ሞክር")}
+              {t("Try again", "እንደገና ሞክር", "Irra Deebi'i Yaali")}
             </button>
             <Link
               href="/"
               className="inline-flex items-center gap-2 rounded-full border border-outline-variant/60 px-5 py-2.5 text-xs font-bold text-on-surface"
             >
-              {t("Menu", "ምናሌ")}
+              {t("Menu", "ምናሌ", "Menyuu")}
             </Link>
           </div>
         </div>
@@ -266,7 +260,7 @@ export default function OrderTrackingPage({
           className="inline-flex items-center gap-2 text-xs font-semibold text-outline hover:text-on-surface"
         >
           <ArrowLeft className="w-4 h-4" />
-          {t("Back to Menu", "ወደ ምናሌ ተመለስ")}
+          {t("Back to Menu", "ወደ ምናሌ ተመለስ", "Gara Menyuu Deebi'i")}
         </Link>
         <div className="flex items-center gap-2">
           <button
@@ -293,7 +287,7 @@ export default function OrderTrackingPage({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant/60 pb-4">
           <div>
             <span className="text-[10px] text-outline uppercase tracking-wider font-bold">
-              {t("Order", "ትዕዛዝ")}
+              {t("Order", "ትዕዛዝ", "Ajaja")}
             </span>
             <h1 className="text-2xl font-black text-primary">
               #{order.orderNumber}
@@ -305,7 +299,7 @@ export default function OrderTrackingPage({
 
           <div className="text-right space-y-1">
             <span className="block text-[10px] text-outline uppercase tracking-wider font-bold">
-              {t("Payment", "ክፍያ")}
+              {t("Payment", "ክፍያ", "Kaffaltii")}
             </span>
             <span
               className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
@@ -355,22 +349,19 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-outline-variant/50 bg-surface-container/40 p-3.5 space-y-1.5">
             <p className="font-bold text-on-surface">
               {order.orderType === "DINE_IN"
-                ? t("Dine-in", "በቦታው")
+                ? t("Dine-in", "በቦታው", "Asitti Nyaachuu")
                 : order.orderType === "PICKUP"
-                  ? t("Pickup", "መውሰድ")
-                  : t("Delivery", "ማድረስ")}
+                  ? t("Pickup", "መውሰድ", "Fudhachuu")
+                  : t("Delivery", "ማድረስ", "Geessuu")}
             </p>
             {order.orderType === "DINE_IN" && order.tableNumber && (
               <p className="text-on-surface-muted">
-                {t("Table", "ጠረጴዛ")} #{order.tableNumber}
+                {t("Table", "ጠረጴዛ", "Minii")} #{order.tableNumber}
               </p>
             )}
             {order.orderType === "PICKUP" && (
               <p className="text-on-surface-muted">
-                {t(
-                  "Collect your order at the counter when it is ready.",
-                  "ትዕዛዝዎ ዝግጁ ሲሆን ከቆጣሪው ይውሰዱ።",
-                )}
+                {t("Collect your order at the counter when it is ready.", "ትዕዛዝዎ ዝግጁ ሲሆን ከቆጣሪው ይውሰዱ።", "Ajajni kee yeroo qophaa'u kawaa irraa fudhadhu.")}
               </p>
             )}
             {order.orderType === "DELIVERY" && (
@@ -398,17 +389,14 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
             <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              {t("Awaiting payment", "ክፍያ በመጠበቅ ላይ")}
+              {t("Awaiting payment", "ክፍያ በመጠበቅ ላይ", "Kaffaltii eegaa jira")}
             </p>
             <p className="text-xs text-amber-800/80 leading-relaxed">
-              {t(
-                "Your order is reserved but has not been sent to the kitchen yet. Complete the payment and submit the transaction reference to confirm it — the kitchen only starts after payment is verified.",
-                "ትዕዛዝዎ ተይዟል ግን ወደ ኩሽና አልተላከም። ክፍያውን ፈጽመው የግብይት ማጣቀሻውን ያስገቡ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
-              )}
+              {t("Your order is reserved but has not been sent to the kitchen yet. Complete the payment and submit the transaction reference to confirm it — the kitchen only starts after payment is verified.", "ትዕዛዝዎ ተይዟል ግን ወደ ኩሽና አልተላከም። ክፍያውን ፈጽመው የግብይት ማጣቀሻውን ያስገቡ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።", "Ajajni kee qabameera garuu amma hin kushinaatti ergamne. Kaffaltii xumuriitii wabii daldalaa galchuun mirkaneessi — kushinaan mirkaneessa kaffaltii booda qofa jalqaba.")}
             </p>
             {order.expiresAt && (
               <p className="text-[11px] font-semibold text-amber-700">
-                {t("Expires", "የሚያበቃው")}: {formatDateTime(order.expiresAt)}
+                {t("Expires", "የሚያበቃው", "Yeroon xumurama")}: {formatDateTime(order.expiresAt)}
               </p>
             )}
           </div>
@@ -418,13 +406,10 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 space-y-1.5">
             <p className="text-sm font-bold text-sky-800 flex items-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" />
-              {t("Verifying your payment", "ክፍያዎን በማረጋገጥ ላይ")}
+              {t("Verifying your payment", "ክፍያዎን በማረጋገጥ ላይ", "Kaffaltii kee mirkaneessaa jira")}
             </p>
             <p className="text-xs text-sky-800/80 leading-relaxed">
-              {t(
-                "We received your transaction reference and are checking it automatically. This page updates on its own — no need to resubmit.",
-                "የግብይት ማጣቀሻዎን ተቀብለናል፣ በራስ-ሰር በመመርመር ላይ ነን። ይህ ገጽ በራሱ ይታደሳል — እንደገና ማስገባት አያስፈልግም።",
-              )}
+              {t("We received your transaction reference and are checking it automatically. This page updates on its own — no need to resubmit.", "የግብይት ማጣቀሻዎን ተቀብለናል፣ በራስ-ሰር በመመርመር ላይ ነን። ይህ ገጽ በራሱ ይታደሳል — እንደገና ማስገባት አያስፈልግም።", "Wabii daldalaa kee fudhannee ofumaan mirkaneessaa jirra. Fuulli kun ofumaan haaroma — irra deebi'ii galchuu hin barbaachisu.")}
             </p>
             {latestAttempt?.reference && (
               <p className="text-[11px] font-semibold text-sky-700 font-mono">
@@ -438,13 +423,10 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
             <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              {t("Payment under review", "ክፍያ በመመርመር ላይ")}
+              {t("Payment under review", "ክፍያ በመመርመር ላይ", "Kaffaltiin gamaggama keessa jira")}
             </p>
             <p className="text-xs text-amber-800/80 leading-relaxed">
-              {t(
-                "The branch is checking your payment manually. You will see the update here as soon as it is reviewed — the kitchen starts after approval.",
-                "ቅርንጫፉ ክፍያዎን በእጅ በመመርመር ላይ ነው። ሲጠናቀቅ ወዲያውኑ እዚህ ያያሉ — ከተፈቀደ በኋላ ብቻ ኩሽና ይጀምራል።",
-              )}
+              {t("The branch is checking your payment manually. You will see the update here as soon as it is reviewed — the kitchen starts after approval.", "ቅርንጫፉ ክፍያዎን በእጅ በመመርመር ላይ ነው። ሲጠናቀቅ ወዲያውኑ እዚህ ያያሉ — ከተፈቀደ በኋላ ብቻ ኩሽና ይጀምራል።", "Dameen kaffaltii kee harkaan mirkaneessaa jira. Yeroo gamaggame battaluma haaromsa asitti ni argita — kushinaan mirkaneessa booda jalqaba.")}
             </p>
             {latestAttempt?.reason && (
               <p className="text-[11px] text-amber-800/80">
@@ -463,14 +445,11 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-1.5">
             <p className="text-sm font-bold text-rose-800 flex items-center gap-2">
               <XCircle className="w-4 h-4" />
-              {t("Payment could not be verified", "ክፍያው ሊረጋገጥ አልቻለም")}
+              {t("Payment could not be verified", "ክፍያው ሊረጋገጥ አልቻለም", "Kaffaltiin hin mirkaneeffamne")}
             </p>
             <p className="text-xs text-rose-800/80 leading-relaxed">
               {latestAttempt?.reason ||
-                t(
-                  "Check the transaction reference on your receipt and try again.",
-                  "በደረሰኝዎ ላይ ያለውን የግብይት ማጣቀሻ ያረጋግጡና እንደገና ይሞክሩ።",
-                )}
+                t("Check the transaction reference on your receipt and try again.", "በደረሰኝዎ ላይ ያለውን የግብይት ማጣቀሻ ያረጋግጡና እንደገና ይሞክሩ።", "Wabii daldalaa nagahee kee irra jiru ilaaliitii irra deebi'ii yaali.")}
             </p>
             {latestAttempt?.reference && (
               <p className="text-[11px] font-semibold text-rose-700 font-mono">
@@ -484,13 +463,10 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1">
             <p className="text-sm font-bold text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              {t("Payment confirmed", "ክፍያ ተረጋግጧል")}
+              {t("Payment confirmed", "ክፍያ ተረጋግጧል", "Kaffaltiin mirkaneeffameera")}
             </p>
             <p className="text-xs text-emerald-800/80 leading-relaxed">
-              {t(
-                "Your payment was verified and your order is with the kitchen.",
-                "ክፍያዎ ተረጋግጧል እና ትዕዛዝዎ ወደ ኩሽና ተልኳል።",
-              )}
+              {t("Your payment was verified and your order is with the kitchen.", "ክፍያዎ ተረጋግጧል እና ትዕዛዝዎ ወደ ኩሽና ተልኳል።", "Kaffaltiin kee mirkaneeffameera fi ajajni kee kushinaa waliin jira.")}
             </p>
             {latestAttempt?.reference && (
               <p className="text-[11px] font-semibold text-emerald-700 font-mono">
@@ -504,18 +480,12 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-1">
             <p className="text-sm font-bold text-rose-800 flex items-center gap-2">
               <XCircle className="w-4 h-4" />
-              {t("This order was cancelled", "ይህ ትዕዛዝ ተሰርዟል")}
+              {t("This order was cancelled", "ይህ ትዕዛዝ ተሰርዟል", "Ajajni kun haqameera")}
             </p>
             <p className="text-xs text-rose-800/80 leading-relaxed">
               {order.paymentStatus === "REFUNDED"
-                ? t(
-                    "Your payment was marked as refunded. Contact the branch if you have questions.",
-                    "ክፍያዎ ተመላሽ ሆኖ ተመዝግቧል። ጥያቄ ካለዎት ቅርንጫፉን ያገናኙ።",
-                  )
-                : t(
-                    "No payment was collected for this order.",
-                    "ለዚህ ትዕዛዝ ክፍያ አልተቀበልንም።",
-                  )}
+                ? t("Your payment was marked as refunded. Contact the branch if you have questions.", "ክፍያዎ ተመላሽ ሆኖ ተመዝግቧል። ጥያቄ ካለዎት ቅርንጫፉን ያገናኙ።", "Kaffaltiin kee deebi'eera jedhamee mallattoo godhameera. Gaaffii yoo qabaatte damee qunnami.")
+                : t("No payment was collected for this order.", "ለዚህ ትዕዛዝ ክፍያ አልተቀበልንም።", "Ajaja kanaaf kaffaltiin hin sassaabamne.")}
             </p>
           </div>
         )}
@@ -524,13 +494,10 @@ export default function OrderTrackingPage({
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
             <p className="text-sm font-bold text-amber-800 flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              {t("This order expired", "ይህ ትዕዛዝ ጊዜው አልፏል")}
+              {t("This order expired", "ይህ ትዕዛዝ ጊዜው አልፏል", "Ajajni kun yeroon darbeera")}
             </p>
             <p className="text-xs text-amber-800/80 leading-relaxed">
-              {t(
-                "The payment window closed before a transfer was confirmed. Please place a new order from the menu.",
-                "ዝውውሩ ከመረጋገጡ በፊት የክፍያ ጊዜው አልፏል። እባክዎ ከምናሌው አዲስ ትዕዛዝ ያስቀምጡ።",
-              )}
+              {t("The payment window closed before a transfer was confirmed. Please place a new order from the menu.", "ዝውውሩ ከመረጋገጡ በፊት የክፍያ ጊዜው አልፏል። እባክዎ ከምናሌው አዲስ ትዕዛዝ ያስቀምጡ።", "Dabarsi osoo hin mirkaneeffamin yeroon kaffaltii cufameera. Maaloo menyuu irraa ajaja haaraa kenni.")}
             </p>
           </div>
         )}
@@ -620,23 +587,17 @@ export default function OrderTrackingPage({
         ) : (
           <section className="rounded-3xl border border-outline-variant bg-surface-container-low p-5 font-sans shadow-sm sm:p-6 space-y-2">
             <p className="text-xs font-bold text-on-surface">
-              {t(
-                "Already sent a payment before the order expired?",
-                "ትዕዛዙ ከማለፉ በፊት ክፍያ ልከዋል?",
-              )}
+              {t("Already sent a payment before the order expired?", "ትዕዛዙ ከማለፉ በፊት ክፍያ ልከዋል?", "Ajajni osoo hin xumuramin kaffaltii ergitaniittuu?")}
             </p>
             <p className="text-[11px] leading-relaxed text-on-surface-muted">
-              {t(
-                "Submit the transaction reference and the branch will review it manually. Do not send a new payment for an expired order.",
-                "የግብይት ማጣቀሻውን ያስገቡ፤ ቅርንጫፉ በእጅ ይመረምረዋል። ጊዜው ላለፈው ትዕዛዝ አዲስ ክፍያ አይላኩ።",
-              )}
+              {t("Submit the transaction reference and the branch will review it manually. Do not send a new payment for an expired order.", "የግብይት ማጣቀሻውን ያስገቡ፤ ቅርንጫፉ በእጅ ይመረምረዋል። ጊዜው ላለፈው ትዕዛዝ አዲስ ክፍያ አይላኩ።", "Wabii daldalaa galchiitii dameen harkaan ni gamaggama. Ajaja yeroon darbeef kaffaltii haaraa hin ergin.")}
             </p>
             <button
               type="button"
               onClick={() => setShowVerification(true)}
               className="mt-2 inline-flex items-center justify-center rounded-xl border border-outline-variant/60 px-4 py-2 text-xs font-bold text-on-surface hover:bg-surface-container"
             >
-              {t("Submit transaction reference", "የግብይት ማጣቀሻ አስገባ")}
+              {t("Submit transaction reference", "የግብይት ማጣቀሻ አስገባ", "Wabii Daldalaa Galchi")}
             </button>
           </section>
         ))}
@@ -665,7 +626,7 @@ export default function OrderTrackingPage({
         {order.notes && (
           <div className="rounded-xl border border-outline-variant/50 bg-surface-container/40 p-3 text-on-surface-muted">
             <p className="text-[10px] uppercase tracking-wider font-bold text-outline mb-1">
-              {t("Order notes", "የትዕዛዝ ማስታወሻ")}
+              {t("Order notes", "የትዕዛዝ ማስታወሻ", "Yaada Ajajaa")}
             </p>
             {order.notes}
           </div>
@@ -673,23 +634,23 @@ export default function OrderTrackingPage({
 
         <div className="pt-3 border-t border-outline-variant/60 space-y-1.5">
           <div className="flex justify-between text-outline">
-            <span>{t("Subtotal", "ድምር")}</span>
+            <span>{t("Subtotal", "ድምር", "Ida'ama")}</span>
             <span className="font-semibold tabular-nums">{formatCurrency(order.subtotal)}</span>
           </div>
           <div className="flex justify-between text-outline">
-            <span>{t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)")}</span>
+            <span>{t("VAT (included)", "ተጨማሪ እሴት ታክስ (ተካቷል)", "VAT (dabalameera)")}</span>
             <span className="font-semibold tabular-nums">{formatCurrency(order.vat)}</span>
           </div>
           {order.deliveryFee > 0 && (
             <div className="flex justify-between text-outline">
-              <span>{t("Delivery fee", "የማድረሻ ክፍያ")}</span>
+              <span>{t("Delivery fee", "የማድረሻ ክፍያ", "Kaffaltii Geessuu")}</span>
               <span className="font-semibold">
                 <span className="tabular-nums">{formatCurrency(order.deliveryFee)}</span>
               </span>
             </div>
           )}
           <div className="flex justify-between text-sm font-black text-on-surface pt-2 border-t border-outline-variant/40">
-            <span>{t("Total", "ጠቅላላ")}</span>
+            <span>{t("Total", "ጠቅላላ", "Waliigala")}</span>
             <span className="text-primary tabular-nums">{formatCurrency(order.total)}</span>
           </div>
         </div>
@@ -698,7 +659,7 @@ export default function OrderTrackingPage({
       <p className="text-center text-[11px] text-on-surface-faint flex items-center justify-center gap-1.5">
         <RefreshCw className="w-3 h-3" />
         {lastUpdated
-          ? `${t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል")} · ${t("Last updated", "መጨረሻ የታደሰው")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          ? `${t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል", "Sekondii 4 hunda ofumaan haaromsa")} · ${t("Last updated", "መጨረሻ የታደሰው", "Dhumarratti haaromfame")} ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
           : t("Auto-updates every 4s", "በየ4 ሰከንዱ በራስ-ሰር ይታደሳል", "Sekondii 4 hunda ofumaan haaromsa")}
       </p>
 

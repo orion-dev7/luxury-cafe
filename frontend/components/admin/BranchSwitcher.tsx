@@ -56,7 +56,7 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                 selectedBranch.nameAm,
                 selectedBranch.nameOm,
               )
-            : t("Branch")}
+            : t("Branch", "ቅርንጫፍ", "Damee")}
         </span>
       </div>
     );
@@ -64,7 +64,7 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
 
   const currentLabel = selectedBranch
     ? t(selectedBranch.name, selectedBranch.nameAm, selectedBranch.nameOm)
-    : t("All Branches");
+    : t("All Branches", "ሁሉም ቅርንጫፎች", "Dameewwan Hunda");
 
   return (
     <div ref={containerRef} className="relative">
@@ -101,7 +101,7 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
         >
           <div className="px-4 py-3 border-b border-outline-variant/40">
             <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
-              {showAllBranchesOption ? t("Branches") : t("Active Branch")}
+              {showAllBranchesOption ? t("Branches", "ቅርንጫፎች", "Dameewwan") : t("Active Branch", "ንቁ ቅርንጫፍ", "Damee Socho'aa")}
             </span>
           </div>
 
@@ -124,10 +124,10 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-on-surface truncate">
-                    {t("All Branches")}
+                    {t("All Branches", "ሁሉም ቅርንጫፎች", "Dameewwan Hunda")}
                   </span>
                   <span className="block text-[11px] text-on-surface-faint">
-                    {t("Consolidated view")}
+                    {t("Consolidated view", "የተዋሃደ እይታ", "Ilaalcha walitti qabame")}
                   </span>
                 </span>
                 {!selectedBranch && (
@@ -146,10 +146,10 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
                       ? "bg-success"
                       : "bg-warning";
                 const statusLabel = !branch.isActive
-                  ? t("Inactive")
+                  ? t("Inactive", "የቦረቀ", "Dhaabate")
                   : branch.isOpen
-                    ? t("Open")
-                    : t("Closed");
+                    ? t("Open", "ክፍት", "Banameera")
+                    : t("Closed", "ተዘግቷል", "Cufameera");
                 return (
                   <button
                     key={branch.id}

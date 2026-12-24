@@ -68,13 +68,13 @@ export default function AdminDashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
       toast({
         title: updated.isAcceptingOrders
-          ? t("Orders are open")
-          : t("Orders paused"),
+          ? t("Orders are open", "ትዕዛዞች ክፍት ናቸው", "Ajajawwan banaa jiru")
+          : t("Orders paused", "ትዕዛዞች ቆመዋል", "Ajajawwan dhaabatanii jiru"),
         description: updated.name
           ? `${t(updated.name, updated.nameAm, updated.nameOm)} — ${
               updated.isAcceptingOrders
-                ? t("Customers can place new orders.")
-                : t("Customers cannot place new orders.")
+                ? t("Customers can place new orders.", "ደንበኞች አዲስ ትዕዛዝ ማዘዝ ይችላሉ።", "Maamiltoonni ajaja haaraa kennuu danda'u.")
+                : t("Customers cannot place new orders.", "ደንበኞች አዲስ ትዕዛዝ ማዘዝ አይችሉም።", "Maamiltoonni ajaja haaraa kennuu hin danda'an.")
             }`
           : undefined,
         type: "success",
@@ -82,7 +82,7 @@ export default function AdminDashboardPage() {
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not update branch"),
+        title: t("Could not update branch", "ቅርንጫፉን ማዘመን አልተቻለም", "Damee haaromsuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -92,7 +92,7 @@ export default function AdminDashboardPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <LoadingSpinner size="lg" label={t("Loading dashboard…")} />
+        <LoadingSpinner size="lg" label={t("Loading dashboard…", "ዳሽቦርድን በመጫን ላይ…", "Daashboordii fe'aa jira…")} />
       </div>
     );
   }
@@ -100,8 +100,8 @@ export default function AdminDashboardPage() {
   if (isError || !data) {
     return (
       <ErrorState
-        title={t("Failed to load dashboard")}
-        description={t("Could not fetch today's overview.")}
+        title={t("Failed to load dashboard", "ዳሽቦርድ መጫን አልተሳካም", "Daashboordii fe'uu hin milkoofne")}
+        description={t("Could not fetch today's overview.", "የዛሬውን አጠቃላይ እይታ ማውጣት አልተቻለም።", "Ilaalcha waliigalaa har'aa fiduu hin dandeenye.")}
         onRetry={() => refetch()}
       />
     );
@@ -135,36 +135,36 @@ export default function AdminDashboardPage() {
 
   const stats = [
     {
-      label: t("Today's Revenue"),
+      label: t("Today's Revenue", "የዛሬ ገቢ", "Galii Har'aa"),
       value: formatCurrency(data.todayRevenue),
       icon: <Banknote className="w-5 h-5" />,
-      hint: t("Paid orders only"),
+      hint: t("Paid orders only", "የተከፈሉ ትዕዛዞች ብቻ", "Ajajawwan kaffalaman qofa"),
     },
     {
-      label: t("Today's Orders"),
+      label: t("Today's Orders", "የዛሬ ትዕዛዞች", "Ajajawwan Har'aa"),
       value: String(data.todayOrders),
       icon: <ShoppingBag className="w-5 h-5" />,
-      hint: t("Paid & in-progress"),
+      hint: t("Paid & in-progress", "የተከፈሉ እና በሂደት ላይ", "Kaffalamanii fi adeemsa keessa jiru"),
     },
     {
-      label: t("Average Order"),
+      label: t("Average Order", "አማካይ ትዕዛዝ", "Ajaja Giddugaleessaa"),
       value: formatCurrency(data.avgOrder),
       icon: <TrendingUp className="w-5 h-5" />,
-      hint: t("Today"),
+      hint: t("Today", "ዛሬ", "Har'a"),
     },
     {
-      label: t("Active Orders"),
+      label: t("Active Orders", "ንቁ ትዕዛዞች", "Ajajawwan Socho'oo"),
       value: String(data.activeOrders),
       icon: <ClipboardList className="w-5 h-5" />,
-      hint: t("In the kitchen or on the way"),
+      hint: t("In the kitchen or on the way", "በኩሽና ውስጥ ወይም በመንገድ ላይ", "Kushina keessatti ykn karaa irratti"),
     },
   ];
 
   const quickLinks = [
-    { href: "/admin/orders", label: t("Orders"), icon: ClipboardList },
-    { href: "/admin/payments", label: t("Payments"), icon: Banknote },
-    { href: "/admin/reports", label: t("Reports"), icon: FileText },
-    { href: "/admin/settings", label: t("Settings"), icon: Settings },
+    { href: "/admin/orders", label: t("Orders", "ትዕዛዞች", "Ajajawwan"), icon: ClipboardList },
+    { href: "/admin/payments", label: t("Payments", "ክፍያዎች", "Kaffaltiiwwan"), icon: Banknote },
+    { href: "/admin/reports", label: t("Reports", "ሪፖርቶች", "Gabaasawwan"), icon: FileText },
+    { href: "/admin/settings", label: t("Settings", "ቅንብሮች", "Qindaa'ina"), icon: Settings },
   ];
 
   return (
@@ -173,12 +173,12 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Dashboard")}
+            {t("Dashboard", "ዳሽቦርድ", "Daashboordii")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
             {branch
-              ? `${t(branch.name, branch.nameAm)} · ${t("Today's overview")}`
-              : `${t("All Branches")} · ${data.branchCount} ${t(
+              ? `${t(branch.name, branch.nameAm, branch.nameOm)} · ${t("Today's overview", "የዛሬ አጠቃላይ እይታ", "Ilaalcha Waliigalaa Har'aa")}`
+              : `${t("All Branches", "ሁሉም ቅርንጫፎች", "Dameewwan Hunda")} · ${data.branchCount} ${t(
                   "branches",
                   "ቅርንጫፎች",
                   "dameewwan",
@@ -187,7 +187,7 @@ export default function AdminDashboardPage() {
         </div>
         <span className="text-[11px] font-semibold text-on-surface-faint inline-flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5" />
-          {t("Auto-refreshes every 30s")}
+          {t("Auto-refreshes every 30s", "በየ30 ሰከንዱ በራስ-ሰር ይታደሳል", "Sekondii 30 hunda ofumaan haaromsa")}
         </span>
       </div>
 
@@ -198,22 +198,20 @@ export default function AdminDashboardPage() {
           <div className="min-w-0 flex-1 text-xs leading-relaxed">
             <p className="font-bold text-on-surface">
               {!branch.isOpen
-                ? t("This branch is marked closed.")
-                : t("This branch is not accepting orders.")}
+                ? t("This branch is marked closed.", "ይህ ቅርንጫፍ ዝግ ተብሎ ተምልክቷል።", "Dameen kun cufaa jira jedhamee mallattoo godhameera.")
+                : t("This branch is not accepting orders.", "ይህ ቅርንጫፍ ትዕዛዞችን አይቀበልም።", "Dameen kun ajajawwan hin fudhatu.")}
             </p>
             <p className="text-on-surface-muted mt-0.5">
               {!branch.isOpen
-                ? t("Open the branch in Settings before customers can order.")
-                : t(
-                    "Toggle accepting orders below to reopen ordering for this branch.",
-                  )}
+                ? t("Open the branch in Settings before customers can order.", "ደንበኞች ከማዘዛቸው በፊት ቅርንጫፉን በቅንብሮች ውስጥ ይክፈቱ።", "Maamiltoonni osoo hin ajajan dura damee qindaa'ina keessatti bani.")
+                : t("Toggle accepting orders below to reopen ordering for this branch.", "ለዚህ ቅርንጫፍ ትዕዛዝ እንደገና ለመክፈት ከታች ትዕዛዞችን መቀበል ይቀያይሩ።", "Damee kanaaf ajaja irra deebi'ii banuuf jalaa ajaja fudhachuu jijjiiri.")}
             </p>
           </div>
           <Link
             href="/admin/settings"
             className="shrink-0 text-xs font-semibold text-warning hover:underline"
           >
-            {t("Open Settings")}
+            {t("Open Settings", "ቅንብሮችን ክፈት", "Qindaa'ina Bani")}
           </Link>
         </div>
       )}
@@ -224,7 +222,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <Power className="w-4 h-4 text-on-surface-faint" />
             <h2 className="text-sm font-bold text-on-surface">
-              {t("Accepting orders")}
+              {t("Accepting orders", "ትዕዛዞችን መቀበል", "Ajaja fudhachuu")}
             </h2>
           </div>
           <div className="divide-y divide-outline-variant/40">
@@ -244,16 +242,16 @@ export default function AdminDashboardPage() {
                     </p>
                     <p className="text-[11px] text-on-surface-muted mt-0.5">
                       {b.isAcceptingOrders
-                        ? t("Customers can place new orders.")
-                        : t("New orders are paused.")}
-                      {!b.isOpen ? ` · ${t("Branch marked closed")}` : ""}
+                        ? t("Customers can place new orders.", "ደንበኞች አዲስ ትዕዛዝ ማዘዝ ይችላሉ።", "Maamiltoonni ajaja haaraa kennuu danda'u.")
+                        : t("New orders are paused.", "አዲስ ትዕዛዞች �ቆመዋል።", "Ajajawwan haaraan dhaabatanii jiru.")}
+                      {!b.isOpen ? ` · ${t("Branch marked closed", "ቅርንጫፍ ዝግ ተብሎ ተምልክቷል", "Dameen cufaa jira jedhamee mallattoo godhameera")}` : ""}
                     </p>
                   </div>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={b.isAcceptingOrders}
-                    aria-label={`${t("Accepting orders")} — ${t(b.name, b.nameAm, b.nameOm)}`}
+                    aria-label={`${t("Accepting orders", "ትዕዛዞችን መቀበል", "Ajaja fudhachuu")} — ${t(b.name, b.nameAm, b.nameOm)}`}
                     disabled={isPending}
                     onClick={() =>
                       acceptingMutation.mutate({
@@ -304,7 +302,7 @@ export default function AdminDashboardPage() {
                 )}
               </span>
               <span className="block text-[11px] text-on-surface-muted">
-                {t("Customers still need to transfer and submit a reference")}
+                {t("Customers still need to transfer and submit a reference", "ደንበኞች አሁንም ማስተላለፍ እና ማጣቀሻ ማስገባት ይኖርባቸዋል", "Maamiltoonni ammallee dabarsuu fi wabii galchuu qabu")}
               </span>
             </span>
             <ArrowRight className="w-4 h-4 text-on-surface-faint group-hover:text-primary transition-colors shrink-0" />
@@ -333,7 +331,7 @@ export default function AdminDashboardPage() {
                 )}
               </span>
               <span className="block text-[11px] text-on-surface-muted">
-                {t("Approve or reject before they reach the kitchen")}
+                {t("Approve or reject before they reach the kitchen", "ኩሽና ከመድረሳቸው በፊት አጽድቅ ወይም አትቀበል", "Osoon gara kushinaa hin geenye mirkaneessi ykn kufi")}
               </span>
             </span>
             <ArrowRight className="w-4 h-4 text-on-surface-faint group-hover:text-primary transition-colors shrink-0" />
@@ -372,21 +370,21 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between px-5 py-4 border-b border-outline-variant/40">
             <div>
               <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                {t("Live Order Feed")}
+                {t("Live Order Feed", "የቀጥታ ትዕዛዝ ፍሰት", "Maddi Ajaja Kallattii")}
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-success">
                   <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                  {t("Live")}
+                  {t("Live", "ቀጥታ", "Kallattii")}
                 </span>
               </h2>
               <p className="text-[11px] text-on-surface-muted mt-0.5">
-                {t("Paid orders only — unpaid drafts never reach the kitchen")}
+                {t("Paid orders only — unpaid drafts never reach the kitchen", "የተከፈሉ ትዕዛዞች ብቻ — ያልተከፈሉ ረቂቆች ወደ ኩሽና አይደርሱም", "Ajajawwan kaffalaman qofa — qorqorroonni hin kaffalamne gonkumaa kushina hin geenyan")}
               </p>
             </div>
             <Link
               href="/admin/orders"
               className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
             >
-              {t("View all")}
+              {t("View all", "ሁሉንም ተመልከት", "Hunda Ilaali")}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -394,8 +392,8 @@ export default function AdminDashboardPage() {
           {data.recentOrders.length === 0 ? (
             <EmptyState
               icon={<ShoppingBag className="w-7 h-7" />}
-              title={t("No paid orders yet")}
-              description={t("New verified orders will show up here.")}
+              title={t("No paid orders yet", "እስካሁን የተከፈለ ትዕዛዝ የለም", "Ammaaf ajajni kaffalame hin jiru")}
+              description={t("New verified orders will show up here.", "አዲስ የተረጋገጡ ትዕዛዞች እዚህ ይታያሉ።", "Ajajawwan mirkaneeffaman haaraan asitti mul'atu.")}
               className="py-10"
             />
           ) : (
@@ -450,16 +448,16 @@ export default function AdminDashboardPage() {
           <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-outline-variant/40">
               <h2 className="text-sm font-bold text-on-surface">
-                {t("Top Items Today")}
+                {t("Top Items Today", "የዛሬ ከፍተኛ እቃዎች", "Meeshaalee Olii Har'aa")}
               </h2>
               <p className="text-[11px] text-on-surface-muted mt-0.5">
-                {t("By quantity sold")}
+                {t("By quantity sold", "በተሸጠ ብዛት", "Baay'ina gurgurameen")}
               </p>
             </div>
 
             {data.topItems.length === 0 ? (
               <p className="px-5 py-8 text-center text-xs text-on-surface-faint">
-                {t("No items sold yet today.")}
+                {t("No items sold yet today.", "ዛሬ እስካሁን የተሸጠ እቃ የለም።", "Har'a ammaaf meeshaan gurgurame hin jiru.")}
               </p>
             ) : (
               <ol className="divide-y divide-outline-variant/40">

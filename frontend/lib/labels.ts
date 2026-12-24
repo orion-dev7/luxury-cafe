@@ -8,6 +8,11 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, LocalizedLabel> = {
   SUBMITTED: ["Submitted", "ተቀብሏል", "Dhiyaateera"],
   VERIFYING: ["Verifying", "በማረጋገጥ ላይ", "Mirkanaa'aa Jira"],
   NEEDS_REVIEW: ["Needs review", "መመርመር ይፈልጋል", "Gamaggama Barbaada"],
+  NEEDS_PROOF: [
+    "New proof needed",
+    "አዲስ ማስረጃ ያስፈልጋል",
+    "Ragaa haaraa barbaachisa",
+  ],
   PAID: ["Paid", "ተከፍሏል", "Kaffalameera"],
   FAILED: ["Failed", "አልተሳካም", "Mirkanaa'uu Hin Dandeenye"],
   REFUNDED: ["Refunded", "ተመላሽ ሆኗል", "Deebi'eera"],
@@ -134,3 +139,51 @@ export const SUBMITTED_BY_LABELS: Record<string, LocalizedLabel> = {
   CUSTOMER: ["Customer", "ደንበኛ", "Maamila"],
   ADMIN: ["Admin", "አስተዳዳሪ", "Bulchaa"],
 };
+
+
+/* ─── Unified status tones (Phase 9) ─────────────────────────────────────── */
+
+export type StatusTone = "neutral" | "info" | "warning" | "success" | "danger";
+
+export interface StatusMeta {
+  label: LocalizedLabel;
+  tone: StatusTone;
+}
+
+export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
+  AWAITING_PAYMENT: { label: ORDER_STATUS_LABELS.AWAITING_PAYMENT, tone: "neutral" },
+  PAID: { label: ORDER_STATUS_LABELS.PAID, tone: "info" },
+  PREPARING: { label: ORDER_STATUS_LABELS.PREPARING, tone: "warning" },
+  READY: { label: ORDER_STATUS_LABELS.READY, tone: "success" },
+  OUT_FOR_DELIVERY: { label: ORDER_STATUS_LABELS.OUT_FOR_DELIVERY, tone: "info" },
+  COMPLETED: { label: ORDER_STATUS_LABELS.COMPLETED, tone: "neutral" },
+  CANCELLED: { label: ORDER_STATUS_LABELS.CANCELLED, tone: "danger" },
+  EXPIRED: { label: ORDER_STATUS_LABELS.EXPIRED, tone: "neutral" },
+};
+
+export const PAYMENT_STATUS_META: Record<PaymentStatus, StatusMeta> = {
+  UNPAID: { label: PAYMENT_STATUS_LABELS.UNPAID, tone: "neutral" },
+  SUBMITTED: { label: PAYMENT_STATUS_LABELS.SUBMITTED, tone: "info" },
+  VERIFYING: { label: PAYMENT_STATUS_LABELS.VERIFYING, tone: "info" },
+  NEEDS_REVIEW: { label: PAYMENT_STATUS_LABELS.NEEDS_REVIEW, tone: "warning" },
+  NEEDS_PROOF: { label: PAYMENT_STATUS_LABELS.NEEDS_PROOF, tone: "warning" },
+  PAID: { label: PAYMENT_STATUS_LABELS.PAID, tone: "success" },
+  FAILED: { label: PAYMENT_STATUS_LABELS.FAILED, tone: "danger" },
+  REFUNDED: { label: PAYMENT_STATUS_LABELS.REFUNDED, tone: "neutral" },
+};
+
+export const VERIFY_STATUS_META: Record<string, StatusMeta> = {
+  VERIFIED: { label: VERIFY_STATUS_LABELS.VERIFIED, tone: "success" },
+  PENDING: { label: VERIFY_STATUS_LABELS.PENDING, tone: "info" },
+  NOT_FOUND: { label: VERIFY_STATUS_LABELS.NOT_FOUND, tone: "danger" },
+  MISMATCH: { label: VERIFY_STATUS_LABELS.MISMATCH, tone: "danger" },
+  ERROR: { label: VERIFY_STATUS_LABELS.ERROR, tone: "danger" },
+};
+
+export function statusMetaOf<T extends string>(
+  map: Record<T, StatusMeta>,
+  key: T | string,
+): StatusMeta {
+  const found = (map as Record<string, StatusMeta | undefined>)[key];
+  return found ?? { label: [String(key), String(key), String(key)], tone: "neutral" };
+}

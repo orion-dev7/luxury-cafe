@@ -208,7 +208,7 @@ export default function AdminFoodsPage() {
     mutationFn: async () => {
       const price = Number(form.price);
       if (!form.name.trim() || !form.categoryId || !Number.isFinite(price) || price < 0) {
-        throw new Error(t("Name, category and a valid price are required."));
+        throw new Error(t("Name, category and a valid price are required.", "ስም፣ ምድብ እና ትክክለኛ ዋጋ ያስፈልጋሉ።", "Maqaa, ramaddii fi gatii sirrii barbaachisa."));
       }
 
       const payload: FoodInput = {
@@ -269,13 +269,13 @@ export default function AdminFoodsPage() {
       invalidate();
       closeModal();
       toast({
-        title: editing ? t("Food updated") : t("Food created"),
+        title: editing ? t("Food updated", "ምግብ ተሻሽሏል", "Nyaanni haaromfameera") : t("Food created", "ምግብ ተፈጥሯል", "Nyaanni uumameera"),
         type: "success",
       });
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not save food"),
+        title: t("Could not save food", "ምግቡን ማስቀመጥ አልተቻለም", "Nyaata olkaawuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -297,7 +297,7 @@ export default function AdminFoodsPage() {
     },
     onError: (err: Error) => {
       toast({
-        title: t("Could not update availability"),
+        title: t("Could not update availability", "ተገኝነቱን ማዘመን አልተቻለም", "Argama haaromsuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -310,7 +310,7 @@ export default function AdminFoodsPage() {
     onSuccess: () => invalidate(),
     onError: (err: Error) => {
       toast({
-        title: t("Could not reorder items"),
+        title: t("Could not reorder items", "እቃዎችን እንደገና ማደራጀት አልተቻለም", "Meeshaalee irra deebi'ii tartiibessuu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -351,12 +351,12 @@ export default function AdminFoodsPage() {
     onSuccess: () => {
       invalidate();
       setDeleteTarget(null);
-      toast({ title: t("Food deleted"), type: "success" });
+      toast({ title: t("Food deleted", "ምግብ ተሰርዟል", "Nyaanni haqameera"), type: "success" });
     },
     onError: (err: Error) => {
       setDeleteTarget(null);
       toast({
-        title: t("Could not delete food"),
+        title: t("Could not delete food", "ምግቡን መሰረዝ አልተቻለም", "Nyaata haquu hin dandeenye"),
         description: err.message,
         type: "error",
       });
@@ -368,7 +368,7 @@ export default function AdminFoodsPage() {
     const remaining = MAX_IMAGES - keptUrls.length - newFiles.length;
     if (remaining <= 0) {
       toast({
-        title: t("Image limit reached"),
+        title: t("Image limit reached", "የፎቶ ገደብ ደርሷል", "Daangaan suuraa ga'eera"),
         description: `${t("A food item can have up to", "አንድ የምግብ እቃ ቢበዛ", "Meeshaan nyaataa hanga")} ${MAX_IMAGES} ${t("images.", "ፎቶዎች ሊኖሩት ይችላል።", "suuraa qabaachuu danda'a.")}`,
         type: "warning",
       });
@@ -392,10 +392,10 @@ export default function AdminFoodsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Foods")}
+            {t("Foods", "ምግቦች", "Nyaatota")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Manage dishes, prices, availability and photos.")}
+            {t("Manage dishes, prices, availability and photos.", "ምግቦችን፣ ዋጋዎችን፣ ተገኝነትን እና ፎቶዎችን ያስተዳድሩ።", "Nyaatota, gatiiwwan, argama fi suuraawwan bulchi.")}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -404,15 +404,15 @@ export default function AdminFoodsPage() {
             disabled={!canCreate}
             icon={<Plus className="w-4 h-4" />}
           >
-            {t("New Food")}
+            {t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")}
           </Button>
           {!selectedBranch ? (
             <p className="text-[11px] text-amber-600 font-medium">
-              {t("Select a specific branch first.")}
+              {t("Select a specific branch first.", "መጀመሪያ የተወሰነ ቅርንጫፍ ይምረጡ።", "Duraan damee murtaa'e filadhu.")}
             </p>
           ) : categories.length === 0 && !categoriesQuery.isLoading ? (
             <p className="text-[11px] text-amber-600 font-medium">
-              {t("Create a category first.")}
+              {t("Create a category first.", "መጀመሪያ ምድብ ፍጠር።", "Duraan ramaddii uumi.")}
             </p>
           ) : null}
         </div>
@@ -429,7 +429,7 @@ export default function AdminFoodsPage() {
               : "bg-surface-container text-on-surface-muted hover:text-on-surface"
           }`}
         >
-          {t("All Categories")}
+          {t("All Categories", "ሁሉም ምድቦች", "Ramaddiiwwan Hunda")}
         </button>
         {categories.map((category) => (
           <button
@@ -460,21 +460,21 @@ export default function AdminFoodsPage() {
           </div>
           {selectedBranch && !categoryFilter && foods.length > 1 && (
             <span className="text-[11px] text-on-surface-faint font-medium">
-              {t("Select a category to drag-reorder items.")}
+              {t("Select a category to drag-reorder items.", "እቃዎችን በመጎተት ለማደራጀት ምድብ ይምረጡ።", "Meeshaalee harkisanii tartiibessuuf ramaddii filadhu.")}
             </span>
           )}
         </div>
 
         {(foodsQuery.isLoading || categoriesQuery.isLoading) && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading foods…")} />
-            {t("Loading foods…")}
+            <LoadingSpinner size="sm" label={t("Loading foods…", "ምግቦችን በመጫን ላይ…", "Nyaatota fe'aa jira…")} />
+            {t("Loading foods…", "ምግቦችን በመጫን ላይ…", "Nyaatota fe'aa jira…")}
           </div>
         )}
 
         {foodsQuery.isError && !foodsQuery.isLoading && (
           <ErrorState
-            title={t("Failed to load foods")}
+            title={t("Failed to load foods", "ምግቦችን መጫን አልተሳካም", "Nyaatota fe'uu hin milkoofne")}
             onRetry={() => foodsQuery.refetch()}
             className="py-8"
           />
@@ -485,8 +485,8 @@ export default function AdminFoodsPage() {
           foods.length === 0 && (
             <EmptyState
               icon={<UtensilsCrossed className="w-7 h-7" />}
-              title={t("No food items yet")}
-              description={t("Add dishes to your menu so customers can order them.")}
+              title={t("No food items yet", "እስካሁን የምግብ እቃ የለም", "Ammaaf meeshaan nyaataa hin jiru")}
+              description={t("Add dishes to your menu so customers can order them.", "ደንበኞች እንዲያዙ ምግቦችን ወደ ምናሌዎ ጨምሩ።", "Maamiltoonni akka ajajan nyaatota menyuu keessatti dabali.")}
               className="py-10"
             />
           )}
@@ -536,7 +536,7 @@ export default function AdminFoodsPage() {
                     {canReorder && (
                       <span
                         className="cursor-grab active:cursor-grabbing text-on-surface-faint hover:text-on-surface shrink-0"
-                        title={t("Drag to reorder")}
+                        title={t("Drag to reorder", "ለማደራጀት ጎትት", "Tartiibessuuf harkisi")}
                       >
                         <GripVertical className="w-4 h-4" />
                       </span>
@@ -559,12 +559,12 @@ export default function AdminFoodsPage() {
                         {t(food.name, food.nameAm, food.nameOm)}
                         {food.isSoldOut && (
                           <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700">
-                            {t("Sold out")}
+                            {t("Sold out", "አልቀረም", "Lallaafameera")}
                           </span>
                         )}
                         {!food.isAvailable && (
                           <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/50 bg-surface-container text-on-surface-muted">
-                            {t("Hidden")}
+                            {t("Hidden", "የተደበቀ", "Dhokate")}
                           </span>
                         )}
                       </p>
@@ -572,7 +572,7 @@ export default function AdminFoodsPage() {
                         <span>
                           {category
                             ? t(category.name, category.nameAm, category.nameOm)
-                            : t("Uncategorised")}
+                            : t("Uncategorised", "ያልተመደበ", "Hin Ramaddamne")}
                         </span>
                         <span className="font-bold text-on-surface tabular-nums">
                           {formatCurrency(food.price)}
@@ -608,8 +608,8 @@ export default function AdminFoodsPage() {
                         }`}
                         title={
                           orderable
-                            ? t("Mark as sold out")
-                            : t("Mark as available")
+                            ? t("Mark as sold out", "አልቀረም ብለህ ምልክት አድርግ", "Akka lallaafame mallattoo godhi")
+                            : t("Mark as available", "ይገኛል ብለህ ምልክት አድርግ", "Akka argamu mallattoo godhi")
                         }
                       >
                         {orderable ? (
@@ -617,7 +617,7 @@ export default function AdminFoodsPage() {
                         ) : (
                           <EyeOff className="w-3.5 h-3.5" />
                         )}
-                        {orderable ? t("Available") : t("Sold out")}
+                        {orderable ? t("Available", "ይገኛል", "Argama") : t("Sold out", "አልቀረም", "Lallaafameera")}
                       </button>
                       <Button
                         variant="ghost"
@@ -625,13 +625,13 @@ export default function AdminFoodsPage() {
                         onClick={() => openEdit(food)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
                       >
-                        {t("Edit")}
+                        {t("Edit", "አርትዕ", "Gulaali")}
                       </Button>
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(food)}
                         className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                        aria-label={t("Delete")}
+                        aria-label={t("Delete", "ሰርዝ", "Haqi")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -647,7 +647,7 @@ export default function AdminFoodsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={closeModal}
-        title={editing ? t("Edit Food") : t("New Food")}
+        title={editing ? t("Edit Food", "ምግብ አርትዕ", "Nyaata Gulaali") : t("New Food", "አዲስ ምግብ", "Nyaata Haaraa")}
         size="lg"
       >
         <form
@@ -660,7 +660,7 @@ export default function AdminFoodsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="food-name" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Name")} *
+                {t("Name", "ስም", "Maqaa")} *
               </label>
               <input
                 id="food-name"
@@ -672,7 +672,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-name-am" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Amharic name")}
+                {t("Amharic name", "የአማርኛ ስም", "Maqaa Amaariffaa")}
               </label>
               <input
                 id="food-name-am"
@@ -683,7 +683,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-name-om" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Afaan Oromoo name")}
+                {t("Afaan Oromoo name", "የኦሮምኛ ስም", "Maqaa Afaan Oromoo")}
               </label>
               <input
                 id="food-name-om"
@@ -694,7 +694,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-category" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Category")} *
+                {t("Category", "ምድብ", "Ramaddii")} *
               </label>
               <select
                 id="food-category"
@@ -703,7 +703,7 @@ export default function AdminFoodsPage() {
                 onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               >
-                <option value="">{t("Select a category")}</option>
+                <option value="">{t("Select a category", "ምድብ ይምረጡ", "Ramaddii filadhu")}</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {t(category.name, category.nameAm, category.nameOm)}
@@ -713,7 +713,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-price" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Price (ETB)")} *
+                {t("Price (ETB)", "ዋጋ (ብር)", "Gatii (ETB)")} *
               </label>
               <input
                 id="food-price"
@@ -731,7 +731,7 @@ export default function AdminFoodsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="food-desc" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Description")}
+                {t("Description", "መግለጫ", "Ibsa")}
               </label>
               <textarea
                 id="food-desc"
@@ -743,7 +743,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-desc-am" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Amharic description")}
+                {t("Amharic description", "የአማርኛ መግለጫ", "Ibsa Amaariffaa")}
               </label>
               <textarea
                 id="food-desc-am"
@@ -757,7 +757,7 @@ export default function AdminFoodsPage() {
             </div>
             <div>
               <label htmlFor="food-desc-om" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Afaan Oromoo description")}
+                {t("Afaan Oromoo description", "የኦሮምኛ መግለጫ", "Ibsa Afaan Oromoo")}
               </label>
               <textarea
                 id="food-desc-om"
@@ -795,7 +795,7 @@ export default function AdminFoodsPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-on-surface">
-                {t("Photos")}{" "}
+                {t("Photos", "ፎቶዎች", "Suuraawwan")}{" "}
                 <span className="font-normal text-on-surface-faint">
                   ({totalImages}/{MAX_IMAGES})
                 </span>
@@ -808,7 +808,7 @@ export default function AdminFoodsPage() {
                 disabled={totalImages >= MAX_IMAGES}
                 onClick={() => fileInputRef.current?.click()}
               >
-                {t("Add photos")}
+                {t("Add photos", "ፎቶዎች ጨምር", "Suuraawwan dabali")}
               </Button>
               <input
                 ref={fileInputRef}
@@ -825,7 +825,7 @@ export default function AdminFoodsPage() {
 
             {totalImages === 0 ? (
               <p className="text-[11px] text-on-surface-faint">
-                {t("No photos yet. The first photo is used on the menu card.")}
+                {t("No photos yet. The first photo is used on the menu card.", "እስካሁን ፎቶ የለም። የመጀመሪያው ፎቶ በምናሌ ካርድ ላይ ይጠቀማል።", "Ammaaf suuraan hin jiru. Suuraan jalqabaa kaardii menyuu irratti fayyadama.")}
               </p>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -846,7 +846,7 @@ export default function AdminFoodsPage() {
                         setKeptUrls((prev) => prev.filter((u) => u !== url))
                       }
                       className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
-                      aria-label={t("Remove photo")}
+                      aria-label={t("Remove photo", "ፎቶ አስወግድ", "Suuraa haqi")}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -866,7 +866,7 @@ export default function AdminFoodsPage() {
                         setNewFiles((prev) => prev.filter((_, i) => i !== index))
                       }
                       className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
-                      aria-label={t("Remove photo")}
+                      aria-label={t("Remove photo", "ፎቶ አስወግድ", "Suuraa haqi")}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -884,7 +884,7 @@ export default function AdminFoodsPage() {
               onClick={closeModal}
               disabled={saveMutation.isPending}
             >
-              {t("Cancel")}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </Button>
             <Button
               type="submit"
@@ -892,7 +892,7 @@ export default function AdminFoodsPage() {
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >
-              {editing ? t("Save changes") : t("Create")}
+              {editing ? t("Save changes", "ለውጦችን አስቀምጥ", "Jijjiirama olkaa'i") : t("Create", "ፍጠር", "Uumi")}
             </Button>
           </div>
         </form>
@@ -904,13 +904,13 @@ export default function AdminFoodsPage() {
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
-        title={t("Delete food item?")}
+        title={t("Delete food item?", "የምግብ እቃውን መሰረዝ?", "Meeshaa nyaataa haquu?")}
         description={
           deleteTarget
-            ? `${t("Delete")} "${deleteTarget.name}"? ${t("This cannot be undone.")}`
+            ? `${t("Delete", "ሰርዝ", "Haqi")} "${deleteTarget.name}"? ${t("This cannot be undone.", "ይህ መመለስ አይቻልም።", "Kun hin deebi'u.")}`
             : undefined
         }
-        confirmLabel={t("Delete")}
+        confirmLabel={t("Delete", "ሰርዝ", "Haqi")}
         variant="danger"
         loading={deleteMutation.isPending}
       />
