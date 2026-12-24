@@ -89,6 +89,20 @@ const CATEGORY_TEMPLATES: { name: string; nameAm: string; nameOm: string; foods:
   },
 ];
 
+const seedHours = (openTime: string, closeTime: string) =>
+  Array.from({ length: 7 }, (_, dayOfWeek) => ({
+    dayOfWeek,
+    openTime,
+    closeTime,
+    isClosed: false,
+  }));
+
+const seedSocialLinks = () => [
+  { platform: 'facebook', url: 'https://facebook.com/luxurycafe', isActive: true },
+  { platform: 'instagram', url: 'https://instagram.com/luxurycafe', isActive: true },
+  { platform: 'tiktok', url: 'https://tiktok.com/@luxurycafe', isActive: true },
+];
+
 const BRANCH_SEEDS = [
   {
     name: 'Luxury Café — Bole',
@@ -102,6 +116,8 @@ const BRANCH_SEEDS = [
     email: 'bole@luxurycafe.et',
     description: 'Flagship branch on Bole Road with garden seating.',
     bannerUrl: IMG('photo-1554118811-1e0d58224f24'),
+    openingHours: seedHours('07:00', '23:00'),
+    socialLinks: seedSocialLinks(),
     deliveryEnabled: true,
     deliveryHours: '9:00 AM – 9:00 PM',
     paymentAccounts: [
@@ -125,6 +141,8 @@ const BRANCH_SEEDS = [
     email: 'kazanchis@luxurycafe.et',
     description: 'Quiet business-district branch with a coffee bar.',
     bannerUrl: IMG('photo-1559925393-8be0ec4767c8'),
+    openingHours: seedHours('08:00', '22:00'),
+    socialLinks: seedSocialLinks(),
     deliveryEnabled: true,
     deliveryHours: '8:00 AM – 8:00 PM',
     paymentAccounts: [

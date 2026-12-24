@@ -68,6 +68,33 @@ describe("Phase 9G accessibility audit", () => {
     expect(palette).toContain('role="listbox"');
   });
 
+  it("builds an accessible slide-in customer menu drawer", () => {
+    const drawer = read("components/customer/MenuDrawer.tsx");
+    const header = read("components/customer/Header.tsx");
+
+    expect(drawer).toContain('role="dialog"');
+    expect(drawer).toContain('aria-modal="true"');
+    expect(drawer).toContain('aria-labelledby={titleId}');
+    expect(drawer).toContain("FOCUSABLE_SELECTOR");
+    expect(drawer).toContain('event.key === "Escape"');
+    expect(drawer).toContain('document.body.style.overflow = "hidden"');
+    expect(drawer).toContain("trigger ?? restoreFocusRef.current");
+    expect(drawer).toContain("deltaX <= -60");
+    expect(drawer).toContain("w-[82vw] max-w-[340px]");
+    expect(drawer).toContain("pb-[max(1rem,env(safe-area-inset-bottom))]");
+    expect(drawer).toContain('t("Powered by waliastudio"');
+    expect(drawer).toContain("isWithinOpeningHours(settings.openingHours)");
+    expect(drawer).toContain("<svg");
+
+    expect(header).toContain(
+      'dynamic(() => import("@/components/customer/MenuDrawer")',
+    );
+    expect(header).not.toContain("LanguageSwitcher");
+    expect(header).toContain('aria-controls="menu-drawer"');
+    expect(header).toContain("aria-expanded={drawerOpen}");
+    expect(header).toContain("{drawerMounted && (");
+  });
+
   it("announces cart and toast updates", () => {
     const toast = read("components/shared/Toast.tsx");
     const cartBar = read("components/customer/CartBar.tsx");
@@ -96,6 +123,7 @@ describe("Phase 9G accessibility audit", () => {
       toast: read("components/shared/Toast.tsx"),
       language: read("components/shared/LanguageSwitcher.tsx"),
       palette: read("components/admin/CommandPalette.tsx"),
+      drawer: read("components/customer/MenuDrawer.tsx"),
     };
     expect(files.categoryPills).toContain("inline-flex h-11");
     expect(files.header).toContain("inline-flex h-11");
@@ -107,6 +135,7 @@ describe("Phase 9G accessibility audit", () => {
     expect(files.toast).toContain("h-11 w-11");
     expect(files.language).toContain("h-11 min-w-11");
     expect(files.palette).toContain("h-11 w-11");
+    expect(files.drawer).toContain("h-11 w-11");
   });
 
   it("wires checkout field errors to inputs", () => {
@@ -167,6 +196,11 @@ describe("Phase 9G trilingual audit", () => {
 describe("Phase 9G performance audit", () => {
   it("code-splits item sheets, cart, palette and admin drawers", () => {
     const customerMenu = read("components/customer/CustomerMenu.tsx");
+    const header = read("components/customer/Header.tsx");
+    expect(header).toContain(
+      'dynamic(() => import("@/components/customer/MenuDrawer")',
+    );
+    expect(header).not.toMatch(/^import MenuDrawer/m);
     expect(customerMenu).toContain(
       'dynamic(() => import("@/components/customer/CartSheet")',
     );

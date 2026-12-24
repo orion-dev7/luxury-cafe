@@ -22,6 +22,7 @@ export const toRestaurantSettings = (branch: IBranch | any) => {
     websiteUrl: branch.websiteUrl || socialLink('website'),
     facebookUrl: socialLink('facebook'),
     instagramUrl: socialLink('instagram'),
+    tiktokUrl: socialLink('tiktok'),
     operatingHours: branch.operatingHours,
     isOpen: branch.isOpen,
     isAcceptingOrders: branch.isAcceptingOrders,

@@ -95,6 +95,7 @@ interface SettingsFormState {
   printItemLanguage: "en" | "am" | "om";
   facebookUrl: string;
   instagramUrl: string;
+  tiktokUrl: string;
   openingHours: OpeningHour[];
   paymentAccounts: PaymentAccount[];
   deliveryEnabled: boolean;
@@ -512,6 +513,7 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
     printItemLanguage: data.settings?.printProfile?.itemNameLanguage ?? "en",
     facebookUrl: data.facebookUrl ?? socialLink("facebook"),
     instagramUrl: data.instagramUrl ?? socialLink("instagram"),
+    tiktokUrl: data.tiktokUrl ?? socialLink("tiktok"),
     openingHours: buildDays(data.openingHours),
     paymentAccounts: (data.paymentAccounts ?? []).map((account) => ({
       ...account,
@@ -592,6 +594,13 @@ export default function AdminSettingsPage() {
         socialLinks.push({
           platform: "instagram",
           url: form.instagramUrl.trim(),
+          isActive: true,
+        });
+      }
+      if (form.tiktokUrl.trim()) {
+        socialLinks.push({
+          platform: "tiktok",
+          url: form.tiktokUrl.trim(),
           isActive: true,
         });
       }
@@ -1298,7 +1307,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label htmlFor="set-facebook" className="block text-xs font-semibold text-on-surface mb-1">
                 {t("Facebook URL", "የFacebook አድራሻ", "URL Facebook")}
@@ -1320,6 +1329,18 @@ export default function AdminSettingsPage() {
                 type="url"
                 value={form.instagramUrl}
                 onChange={(e) => update("instagramUrl", e.target.value)}
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-tiktok" className="block text-xs font-semibold text-on-surface mb-1">
+                {t("TikTok URL", "የTikTok አድራሻ", "URL TikTok")}
+              </label>
+              <input
+                id="set-tiktok"
+                type="url"
+                value={form.tiktokUrl}
+                onChange={(e) => update("tiktokUrl", e.target.value)}
                 className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>

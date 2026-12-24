@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -15,10 +16,13 @@ import {
 import type { PublicBranch, RestaurantSettings } from "@/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCart } from "@/contexts/CartContext";
-import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import Modal from "@/components/shared/Modal";
 import Button from "@/components/shared/Button";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
+
+const MenuDrawer = dynamic(() => import("@/components/customer/MenuDrawer"), {
+  ssr: false,
+});
 
 interface CustomerHeaderProps {
   settings: RestaurantSettings;
@@ -44,6 +48,24 @@ export default function CustomerHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [pendingBranch, setPendingBranch] = useState<PublicBranch | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const toggleDrawer = useCallback(() => {
+    setMenuOpen(false);
+    setDrawerMounted(true);
+    setDrawerOpen((open) => !open);
+  }, []);
+
+  useEffect(() => {
+    if (!drawerMounted || drawerOpen) return;
+    const id = window.setTimeout(() => {
+      menuTriggerRef.current?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [drawerMounted, drawerOpen]);
 
   const currentBranchId = branchId || settings.id || "";
   const currentName = t(
@@ -112,10 +134,21 @@ export default function CustomerHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-outline-variant/60 bg-surface/92 backdrop-blur-xl">
+      <header
+        className={`sticky top-0 transition-colors duration-200 ${
+          drawerOpen
+            ? "pointer-events-none z-[70] border-b border-transparent bg-transparent"
+            : "z-30 border-b border-outline-variant/60 bg-surface/92 backdrop-blur-xl"
+        }`}
+      >
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:px-8">
           {/* Brand mark + localized branch name */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-150 ${
+              drawerOpen ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+            aria-hidden={drawerOpen || undefined}
+          >
             <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-primary text-on-primary">
               {logoUrl ? (
                 <Image
@@ -167,128 +200,177 @@ export default function CustomerHeader({
 
           {/* Right-side controls */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {tableNumber && (
-              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 text-[11px] font-bold text-on-surface">
-                <QrCode className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>
-                  {t("Table", "ጠረጴዛ", "Minii")} #{tableNumber}
-                </span>
-              </span>
-            )}
-
-            <LanguageSwitcher variant="admin" />
-
-            {hasBranches && (
-              <div className="relative" ref={menuRef}>
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen((open) => !open)}
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  aria-label={t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
-                  className="inline-flex h-11 items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span className="hidden md:inline">
-                    {t("Branches", "ቅርንጫፎች", "Damee")}
+            <div
+              className={`flex items-center gap-1.5 transition-opacity duration-150 sm:gap-2 ${
+                drawerOpen ? "pointer-events-none opacity-0" : "opacity-100"
+              }`}
+              aria-hidden={drawerOpen || undefined}
+            >
+              {tableNumber && (
+                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 text-[11px] font-bold text-on-surface">
+                  <QrCode className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <span>
+                    {t("Table", "ጠረጴዛ", "Minii")} #{tableNumber}
                   </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 text-on-surface-muted transition-transform ${
-                      menuOpen ? "rotate-180" : ""
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
+                </span>
+              )}
 
-                {menuOpen && (
-                  <div
-                    role="menu"
-                    aria-label={t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
-                    className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xl"
+              {hasBranches && (
+                <div className="relative" ref={menuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen((open) => !open)}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    aria-label={t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
+                    className="inline-flex h-11 items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
                   >
-                    <div className="border-b border-outline-variant/60 px-4 py-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-                        {t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
-                      </p>
-                      <p className="mt-0.5 text-xs text-on-surface-muted">
-                        {t(
-                          "Each branch has its own menu and kitchen.",
-                          "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ እና ኩሽና አለው።",
-                          "Dameen tokkoon tokkoon isaa menyuu fi kushinaa mataa isaa qaba.",
-                        )}
-                      </p>
-                    </div>
-                    <div className="max-h-80 overflow-y-auto p-1.5">
-                      {branches.map((branch) => {
-                        const isCurrent = branch.id === currentBranchId;
-                        const branchClosed = branch.isOpen === false;
-                        const branchNotAccepting =
-                          !branchClosed && branch.isAcceptingOrders === false;
-                        return (
-                          <button
-                            key={branch.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={isCurrent}
-                            onClick={() => handleSelectBranch(branch)}
-                            className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                              isCurrent
-                                ? "bg-primary-container/60"
-                                : "hover:bg-surface-container-low"
-                            }`}
-                          >
-                            <span
-                              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
-                                branchClosed
-                                  ? "bg-danger"
-                                  : branchNotAccepting
-                                    ? "bg-warning"
-                                    : "bg-success"
+                    <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <span className="hidden md:inline">
+                      {t("Branches", "ቅርንጫፎች", "Damee")}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-on-surface-muted transition-transform ${
+                        menuOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {menuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
+                      className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xl"
+                    >
+                      <div className="border-b border-outline-variant/60 px-4 py-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                          {t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
+                        </p>
+                        <p className="mt-0.5 text-xs text-on-surface-muted">
+                          {t(
+                            "Each branch has its own menu and kitchen.",
+                            "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ እና ኩሽና አለው።",
+                            "Dameen tokkoon tokkoon isaa menyuu fi kushinaa mataa isaa qaba.",
+                          )}
+                        </p>
+                      </div>
+                      <div className="max-h-80 overflow-y-auto p-1.5">
+                        {branches.map((branch) => {
+                          const isCurrent = branch.id === currentBranchId;
+                          const branchClosed = branch.isOpen === false;
+                          const branchNotAccepting =
+                            !branchClosed && branch.isAcceptingOrders === false;
+                          return (
+                            <button
+                              key={branch.id}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={isCurrent}
+                              onClick={() => handleSelectBranch(branch)}
+                              className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                                isCurrent
+                                  ? "bg-primary-container/60"
+                                  : "hover:bg-surface-container-low"
                               }`}
-                              aria-hidden="true"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-on-surface">
-                                {t(branch.name, branch.nameAm, branch.nameOm)}
-                              </span>
-                              {branch.address && (
-                                <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-on-surface-muted">
-                                  <MapPin
-                                    className="h-3 w-3 shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                  {branch.address}
-                                </span>
-                              )}
-                              <span className="mt-0.5 block text-[11px] text-on-surface-muted">
-                                {branchClosed
-                                  ? t("Closed", "ተዘግቷል", "Cufameera")
-                                  : branchNotAccepting
-                                    ? t(
-                                        "Not accepting orders",
-                                        "ትዕዛዝ አይቀበልም",
-                                        "Ajaja Hin Fudhatu",
-                                      )
-                                    : t("Open now", "አሁን ክፍት", "Amma Banameera")}
-                              </span>
-                            </span>
-                            {isCurrent && (
-                              <Check
-                                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                            >
+                              <span
+                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                                  branchClosed
+                                    ? "bg-danger"
+                                    : branchNotAccepting
+                                      ? "bg-warning"
+                                      : "bg-success"
+                                }`}
                                 aria-hidden="true"
                               />
-                            )}
-                          </button>
-                        );
-                      })}
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold text-on-surface">
+                                  {t(branch.name, branch.nameAm, branch.nameOm)}
+                                </span>
+                                {branch.address && (
+                                  <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-on-surface-muted">
+                                    <MapPin
+                                      className="h-3 w-3 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    {branch.address}
+                                  </span>
+                                )}
+                                <span className="mt-0.5 block text-[11px] text-on-surface-muted">
+                                  {branchClosed
+                                    ? t("Closed", "ተዘግቷል", "Cufameera")
+                                    : branchNotAccepting
+                                      ? t(
+                                          "Not accepting orders",
+                                          "ትዕዛዝ አይቀበልም",
+                                          "Ajaja Hin Fudhatu",
+                                        )
+                                      : t("Open now", "አሁን ክፍት", "Amma Banameera")}
+                                </span>
+                              </span>
+                              {isCurrent && (
+                                <Check
+                                  className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              ref={menuTriggerRef}
+              type="button"
+              onClick={toggleDrawer}
+              aria-label={
+                drawerOpen
+                  ? t("Close menu", "ምናሌ ዝጋ", "Menyuu Cufi")
+                  : t("Open menu", "ምናሌ ክፈት", "Menyuu Bani")
+              }
+              aria-expanded={drawerOpen}
+              aria-controls="menu-drawer"
+              className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-outline-variant/70 bg-surface-container-lowest text-on-surface shadow-md transition-all duration-200 hover:border-primary/40 hover:bg-surface-container-low active:scale-95"
+            >
+              <span
+                className="relative flex h-[14px] w-[18px] flex-col justify-between"
+                aria-hidden="true"
+              >
+                <span
+                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    drawerOpen ? "translate-y-[6px] rotate-45" : ""
+                  }`}
+                />
+                <span
+                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    drawerOpen ? "scale-x-0 opacity-0" : "opacity-100"
+                  }`}
+                />
+                <span
+                  className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    drawerOpen ? "-translate-y-[6px] -rotate-45" : ""
+                  }`}
+                />
+              </span>
+            </button>
           </div>
         </div>
       </header>
+
+      {drawerMounted && (
+        <MenuDrawer
+          isOpen={drawerOpen}
+          onClose={closeDrawer}
+          settings={settings}
+          triggerRef={menuTriggerRef}
+        />
+      )}
 
       <Modal
         isOpen={Boolean(pendingBranch)}

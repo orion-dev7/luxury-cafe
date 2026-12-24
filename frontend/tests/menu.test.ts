@@ -12,6 +12,7 @@ import {
   groupMinSelections,
   hasVariablePrice,
   isFoodSoldOut,
+  isWithinOpeningHours,
   parseTimeToMinutes,
   validateOptionSelection,
 } from "@/lib/menu";
@@ -198,5 +199,34 @@ describe("opening hours helpers", () => {
   it("formats times for a given locale", () => {
     expect(formatOpenTime("09:00", "en-US")).toMatch(/9:00/);
     expect(formatOpenTime("bad", "en-US")).toBe("bad");
+  });
+
+  it("checks whether the schedule is open at a given instant", () => {
+    const hours: OpeningHour[] = [
+      { dayOfWeek: 1, openTime: "08:00", closeTime: "20:00", isClosed: false },
+      { dayOfWeek: 2, openTime: "18:00", closeTime: "02:00", isClosed: false },
+      { dayOfWeek: 3, openTime: "09:00", closeTime: "22:00", isClosed: true },
+    ];
+    // Monday 10:00 Addis (EAT, UTC+3)
+    const mondayTen = new Date("2026-01-05T07:00:00.000Z");
+    expect(isWithinOpeningHours(hours, mondayTen)).toBe(true);
+    // Monday 07:00 Addis — before opening
+    expect(
+      isWithinOpeningHours(hours, new Date("2026-01-05T04:00:00.000Z")),
+    ).toBe(false);
+    // Tuesday 19:00 Addis — evening start of an overnight shift
+    expect(
+      isWithinOpeningHours(hours, new Date("2026-01-06T16:00:00.000Z")),
+    ).toBe(true);
+    // Wednesday 01:00 Addis — still inside Tuesday's overnight shift
+    expect(
+      isWithinOpeningHours(hours, new Date("2026-01-06T22:00:00.000Z")),
+    ).toBe(true);
+    // Wednesday 03:00 Addis — overnight shift has ended and Wednesday is closed
+    expect(
+      isWithinOpeningHours(hours, new Date("2026-01-07T00:00:00.000Z")),
+    ).toBe(false);
+    expect(isWithinOpeningHours(undefined, mondayTen)).toBeNull();
+    expect(isWithinOpeningHours([], mondayTen)).toBeNull();
   });
 });

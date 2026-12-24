@@ -256,6 +256,58 @@ export function parseTimeToMinutes(value: string | undefined): number | null {
   return hours * 60 + minutes;
 }
 
+/**
+ * Whether the weekly schedule is open at the given instant (Addis time by
+ * default). Returns null when no usable schedule exists so callers can fall
+ * back to the branch's manual open/closed toggle.
+ */
+export function isWithinOpeningHours(
+  hours: OpeningHour[] | undefined,
+  now: Date = new Date(),
+  timeZone = "Africa/Addis_Ababa",
+): boolean | null {
+  if (!Array.isArray(hours) || hours.length === 0) return null;
+  const entries = hours.filter(
+    (entry) =>
+      entry && (entry.isClosed || parseTimeToMinutes(entry.openTime) !== null),
+  );
+  if (entries.length === 0) return null;
+
+  const { dayOfWeek, minutes } = zonedClock(now, timeZone);
+  const today = entries.find((entry) => entry.dayOfWeek === dayOfWeek);
+  if (today && !today.isClosed) {
+    const open = parseTimeToMinutes(today.openTime);
+    if (open !== null) {
+      const close = parseTimeToMinutes(today.closeTime);
+      if (close === null) {
+        if (minutes >= open) return true;
+      } else if (close > open) {
+        if (minutes >= open && minutes < close) return true;
+      } else if (close < open) {
+        // Overnight window, e.g. 18:00–02:00: today's evening portion only.
+        // The post-midnight portion belongs to yesterday's entry below.
+        if (minutes >= open) return true;
+      } else if (minutes >= open) {
+        // openTime === closeTime is treated as a 24-hour schedule.
+        return true;
+      }
+    }
+  }
+
+  // An overnight window from yesterday may still be open after midnight.
+  const previousDay = (dayOfWeek + 6) % 7;
+  const previous = entries.find((entry) => entry.dayOfWeek === previousDay);
+  if (previous && !previous.isClosed) {
+    const open = parseTimeToMinutes(previous.openTime);
+    const close = parseTimeToMinutes(previous.closeTime);
+    if (open !== null && close !== null && close < open && minutes < close) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /** Next scheduled opening (today if later today, else next open day). */
 export function getNextOpening(
   hours: OpeningHour[] | undefined,
