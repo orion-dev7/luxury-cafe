@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+
 type SpinnerSize = "sm" | "md" | "lg";
 
 interface LoadingSpinnerProps {
@@ -19,7 +21,8 @@ export function LoadingSpinner({
   label,
   className = "",
 }: LoadingSpinnerProps) {
-  const ariaLabel = label ?? "Loading";
+  const { t } = useLanguage();
+  const ariaLabel = label ?? t("Loading", "በመጫን ላይ", "Fe'aa jira");
 
   return (
     <div className={`inline-flex items-center justify-center ${className}`}>
@@ -57,12 +60,15 @@ interface PageLoaderProps {
   className?: string;
 }
 
-export function PageLoader({ label = "Loading…", className = "" }: PageLoaderProps) {
+export function PageLoader({ label, className = "" }: PageLoaderProps) {
+  const { t } = useLanguage();
+  const resolvedLabel = label ?? t("Loading…", "በመጫን ላይ…", "Fe'aa jira…");
+
   return (
     <div
       className={`flex min-h-screen items-center justify-center ${className}`}
     >
-      <LoadingSpinner size="lg" label={label} />
+      <LoadingSpinner size="lg" label={resolvedLabel} />
     </div>
   );
 }

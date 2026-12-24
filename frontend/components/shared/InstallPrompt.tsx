@@ -81,7 +81,7 @@ export default function InstallPrompt() {
         <button
           type="button"
           onClick={install}
-          className="flex-1 text-left text-xs font-bold text-on-surface hover:text-primary"
+          className="min-h-11 flex-1 text-left text-xs font-bold text-on-surface hover:text-primary"
         >
           {t("Install the menu app", "የምናሌ መተግበሪያን ጫን", "Appii menyuu kana fe'i")}
         </button>
@@ -89,7 +89,7 @@ export default function InstallPrompt() {
           type="button"
           onClick={dismiss}
           aria-label={t("Dismiss", "ዝጋ", "Cufi")}
-          className="rounded-full p-1 text-on-surface-muted hover:bg-surface-container"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-container"
         >
           <X className="h-3.5 w-3.5" />
         </button>

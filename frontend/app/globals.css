@@ -19,11 +19,11 @@
 
   /* Ink — espresso */
   --color-on-surface: #241a15;
-  --color-on-surface-muted: #6e5e53;
-  --color-on-surface-faint: #9a8a7e;
+  --color-on-surface-muted: #5a4c43;
+  --color-on-surface-faint: #66574d;
 
   /* Outline */
-  --color-outline: #8a776a;
+  --color-outline: #7f6d61;
   --color-outline-variant: #ded2c4;
 
   /* Primary — brass ramp (primary CTA + key icons) */

@@ -312,7 +312,7 @@ export default function FoodItemContent({
                   )
                 }
                 aria-label={t("Previous photo", "ቀዳሚ ፎቶ", "Suuraa duraa")}
-                className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-sm transition-transform active:scale-95"
+                className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-sm transition-transform active:scale-95"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -322,7 +322,7 @@ export default function FoodItemContent({
                   setImageIndex((index) => (index + 1) % imagesLength)
                 }
                 aria-label={t("Next photo", "ቀጣይ ፎቶ", "Suuraa itti aanu")}
-                className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-sm transition-transform active:scale-95"
+                className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-sm transition-transform active:scale-95"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -407,7 +407,7 @@ export default function FoodItemContent({
                     ? t("Remove from favorites", "ከተወዳጆች አስወግድ", "Jaallatamoota irraa haqi")
                     : t("Save to favorites", "ወደ ተወዳጆች አስቀምጥ", "Jaallatamoota keessa kaa'i")
                 }
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted transition-colors hover:text-accent"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted transition-colors hover:text-accent"
               >
                 <Heart
                   className={`h-4 w-4 ${favorite ? "fill-accent text-accent" : ""}`}
@@ -418,7 +418,7 @@ export default function FoodItemContent({
                 type="button"
                 onClick={handleShare}
                 aria-label={t("Share dish", "ምግቡን አጋራ", "Nyaata qoodi")}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted transition-colors hover:text-on-surface"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted transition-colors hover:text-on-surface"
               >
                 <Share2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -654,7 +654,7 @@ export default function FoodItemContent({
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container disabled:opacity-40"
+                className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container disabled:opacity-40"
                 disabled={quantity <= 1}
               >
                 <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -669,7 +669,7 @@ export default function FoodItemContent({
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(99, q + 1))}
                 aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -822,7 +822,7 @@ export default function FoodItemContent({
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               disabled={quantity <= 1}
               aria-label={t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container disabled:opacity-40"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -833,7 +833,7 @@ export default function FoodItemContent({
               type="button"
               onClick={() => setQuantity((q) => Math.min(99, q + 1))}
               aria-label={t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+              className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>

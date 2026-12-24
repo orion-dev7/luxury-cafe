@@ -75,6 +75,11 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [restoreTarget] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined"
+      ? (document.activeElement as HTMLElement | null)
+      : null,
+  );
 
   const trimmedQuery = query.trim();
 
@@ -98,8 +103,9 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     inputRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
+      restoreTarget?.focus?.();
     };
-  }, []);
+  }, [restoreTarget]);
 
   const categoriesQuery = useQuery({
     queryKey: ["adminCategories", selectedBranch?.id ?? "all"],
@@ -431,7 +437,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
                 inputRef.current?.focus();
               }}
               aria-label={t("Clear search", "ፍለጋን አጽዳ", "Barbaansa haqi")}
-              className="rounded-full p-1 text-on-surface-faint transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-faint transition-colors hover:bg-surface-container hover:text-on-surface"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -440,7 +446,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label={t("Close", "ዝጋ", "Cufi")}
-            className="rounded-lg border border-outline-variant/60 px-1.5 py-0.5 text-[10px] font-bold text-on-surface-faint hover:bg-surface-container hover:text-on-surface"
+            className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg border border-outline-variant/60 px-2 text-[10px] font-bold text-on-surface-faint hover:bg-surface-container hover:text-on-surface"
           >
             Esc
           </button>
@@ -490,7 +496,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
                         tabIndex={-1}
                         onMouseEnter={() => setActiveIndex(index)}
                         onClick={item.action}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
+                        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
                           active
                             ? "bg-primary-container text-on-primary-container"
                             : "text-on-surface hover:bg-surface-container"
@@ -586,26 +592,11 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Global Ctrl/Cmd+K command palette; the dialog resets each time it opens. */
+/** Admin command palette; mounted only while open (shortcut is owned by AdminShell). */
 export default function CommandPalette({
   open,
   onOpenChange,
 }: CommandPaletteProps) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        event.key.toLowerCase() === "k"
-      ) {
-        event.preventDefault();
-        onOpenChange(!open);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
-
   if (!open) return null;
   return <PaletteDialog onClose={() => onOpenChange(false)} />;
 }

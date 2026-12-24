@@ -41,7 +41,7 @@ import StatusBadge from "@/components/shared/StatusBadge";
 import { Skeleton, SkeletonList } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 import OrderAge from "@/components/admin/OrderAge";
-import OrderDrawer from "@/components/admin/OrderDrawer";
+import dynamic from "next/dynamic";
 import { nextOrderActions } from "@/lib/orderTransitions";
 import { orderUrgency } from "@/lib/orderUrgency";
 import { sortLiveOrders } from "@/lib/adminDashboard";
@@ -54,6 +54,10 @@ import {
   statusMetaOf,
   type LocalizedLabel,
 } from "@/lib/labels";
+
+const OrderDrawer = dynamic(() => import("@/components/admin/OrderDrawer"), {
+  ssr: false,
+});
 
 const PAGE_SIZE = 20;
 
@@ -933,11 +937,13 @@ function AdminOrdersPageInner() {
         </div>
       )}
 
-      <OrderDrawer
-        orderId={orderIdParam}
-        onClose={closeOrder}
-        initialOrder={initialOrder}
-      />
+      {orderIdParam && (
+        <OrderDrawer
+          orderId={orderIdParam}
+          onClose={closeOrder}
+          initialOrder={initialOrder}
+        />
+      )}
     </div>
   );
 }

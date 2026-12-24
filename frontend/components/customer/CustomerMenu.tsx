@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   Clock,
@@ -56,8 +57,13 @@ import FeaturedDish from "@/components/customer/FeaturedDish";
 import CategoryPills from "@/components/customer/CategoryPills";
 import CartBar from "@/components/customer/CartBar";
 import { CartToast } from "@/components/customer/CartToast";
-import CartSheet from "@/components/customer/CartSheet";
-import FoodItemSheet from "@/components/customer/FoodItemSheet";
+const CartSheet = dynamic(() => import("@/components/customer/CartSheet"), {
+  ssr: false,
+});
+const FoodItemSheet = dynamic(
+  () => import("@/components/customer/FoodItemSheet"),
+  { ssr: false },
+);
 
 function FacebookIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -631,6 +637,9 @@ export default function CustomerMenu({
       style={dynamicThemeStyle}
       className="relative min-h-screen bg-surface pb-28 font-sans shadow-2xl"
     >
+      <a href="#main-content" className="skip-link">
+        {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+      </a>
       <OfflineIndicator />
       <CustomerHeader
         settings={effectiveSettings}
@@ -688,7 +697,7 @@ export default function CustomerMenu({
               type="button"
               onClick={() => setCrossBranchNotice(null)}
               aria-label={t("Dismiss", "ዝጋ", "Cufi")}
-              className="rounded-full p-1 text-on-info-container/80 hover:bg-surface-container-lowest/60"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-info-container/80 hover:bg-surface-container-lowest/60"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -761,7 +770,7 @@ export default function CustomerMenu({
               type="button"
               onClick={clearSearch}
               aria-label={t("Clear search", "ፍለጋን አጽዳ", "Barbaacha haqi")}
-              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -786,7 +795,12 @@ export default function CustomerMenu({
       </div>
 
       {/* Main content */}
-      <div onClickCapture={handleAddCapture} className="mx-auto max-w-7xl">
+      <div
+        id="main-content"
+        tabIndex={-1}
+        onClickCapture={handleAddCapture}
+        className="mx-auto max-w-7xl outline-none"
+      >
         {isSearching ? (
           <section className="page-enter px-4 py-5 md:px-8">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -844,7 +858,7 @@ export default function CustomerMenu({
                   <button
                     type="button"
                     onClick={clearSearch}
-                    className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
+                    className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("Clear search", "ፍለጋን አጽዳ", "Barbaacha haqi")}
@@ -869,7 +883,7 @@ export default function CustomerMenu({
                               60,
                             );
                           }}
-                          className="inline-flex h-8 items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface-muted transition-colors hover:border-primary/40 hover:text-on-surface"
+                          className="inline-flex h-11 items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface-muted transition-colors hover:border-primary/40 hover:text-on-surface"
                         >
                           {t(category.name, category.nameAm, category.nameOm)}
                         </button>
@@ -932,7 +946,7 @@ export default function CustomerMenu({
                 <button
                   type="button"
                   onClick={() => setFavoritesOnly(false)}
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
+                  className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
                 >
                   {t("Explore the menu", "ምናሌውን ያስሱ", "Menyuu ilaali")}
                 </button>
@@ -941,6 +955,14 @@ export default function CustomerMenu({
           </section>
         ) : (
           <>
+            <h1 className="sr-only">
+              {t("Menu", "ምናሌ", "Menyuu")} —{" "}
+              {t(
+                effectiveSettings.name || "Luxury Café",
+                effectiveSettings.nameAm,
+                effectiveSettings.nameOm,
+              )}
+            </h1>
             {/* Top sentinel resets scroll-spy to "All" */}
             <div data-category-section="" className="scroll-anchor">
               {featuredFoods.length > 0 && (
@@ -1049,22 +1071,26 @@ export default function CustomerMenu({
         onOpenCart={() => setCartOpen(true)}
         closed={isClosed}
       />
-      <CartSheet
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
-        upsellFoods={upsellFoods}
-        closed={isClosed}
-        onOpenFood={(food) => openItem(food)}
-      />
+      {cartOpen && (
+        <CartSheet
+          isOpen
+          onClose={() => setCartOpen(false)}
+          upsellFoods={upsellFoods}
+          closed={isClosed}
+          onOpenFood={(food) => openItem(food)}
+        />
+      )}
 
-      <FoodItemSheet
-        food={activeFood}
-        allFoods={effectiveFoods}
-        closed={isClosed}
-        highlightQuery={isSearching ? searchQuery : ""}
-        onClose={closeItem}
-        onSelectFood={switchItem}
-      />
+      {activeFood && (
+        <FoodItemSheet
+          food={activeFood}
+          allFoods={effectiveFoods}
+          closed={isClosed}
+          highlightQuery={isSearching ? searchQuery : ""}
+          onClose={closeItem}
+          onSelectFood={switchItem}
+        />
+      )}
 
       {/* Fly-to-cart animation */}
       <AnimatePresence>

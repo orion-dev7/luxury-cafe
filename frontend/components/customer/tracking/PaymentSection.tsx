@@ -424,7 +424,7 @@ export default function PaymentSection({
         {order.branch?.phone && (
           <a
             href={`tel:${order.branch.phone}`}
-            className="mt-4 inline-flex h-9 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
+            className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
           >
             <Phone className="h-3.5 w-3.5" aria-hidden="true" />
             {t("Call branch", "ቅርንጫፉን ይደውሉ", "Damee bilbili")} ·{" "}

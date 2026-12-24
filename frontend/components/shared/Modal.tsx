@@ -42,6 +42,7 @@ export default function Modal({
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -95,11 +96,15 @@ export default function Modal({
 
   useEffect(() => {
     if (!isOpen || !dialogRef.current) return;
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
 
     const focusable = dialogRef.current.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
     (focusable ?? dialogRef.current).focus();
+    return () => {
+      restoreFocusRef.current?.focus?.();
+    };
   }, [isOpen]);
 
   if (typeof window === "undefined") return null;
@@ -149,7 +154,7 @@ export default function Modal({
               </div>
               <button
                 onClick={onClose}
-                className="-mr-1.5 -mt-1 flex h-9 w-9 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                 aria-label={resolvedCloseLabel}
               >
                 <X className="w-5 h-5" aria-hidden="true" />

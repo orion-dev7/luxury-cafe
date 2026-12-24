@@ -202,3 +202,39 @@ devices.
       options. **Order again** restores selections when still valid and shows
       **Choose options again** for dishes whose options changed or are now
       required.
+
+---
+
+## Phase 9G — QA, accessibility and launch verification
+
+Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
+(frontend lint/types/160 tests/build, backend types/16 pure suites/172 tests/build).
+These items need a human/browser or real environment:
+
+- [ ] **Run the manual QA matrix** in `docs/rebuild/phase-9-qa.md` §7:
+      mobile + desktop × `en`/`am`/`om` × dine-in/pickup/delivery × open/closed ×
+      online/offline × payment outcomes (verified, manual approve, needs proof,
+      rejected, cash, refund). Record device/browser/build SHA and attach notes.
+- [ ] **Keyboard + screen-reader spot check** — tab through header, category
+      rail, item sheet, cart sheet, checkout, tracking, admin drawer and command
+      palette; confirm visible focus, focus return on close, skip links and
+      single `<h1>` per page; spot-check VoiceOver/NVDA announcements for cart
+      count, toasts and form errors.
+- [ ] **Accessibility preferences** — test with OS reduce-motion enabled (no
+      sheet/toast/shimmer motion) and verify AA contrast on a real screen,
+      including derived branch colors.
+- [ ] **Ethiopic font rendering** — check Amharic and Afaan Oromoo names on
+      real iOS/Android devices (serif display + sans body), including item sheet,
+      cart, checkout, tracking, admin and printed receipt language.
+- [ ] **Mobile performance** — measure menu LCP under 2.5 s on simulated
+      throttled 3G/Lighthouse and confirm minimal CLS on the featured row.
+- [ ] **Forced 404/error states** — open an unknown customer URL and an unknown
+      admin route; confirm the trilingual 404/not-found pages and retry actions.
+- [ ] **PWA offline pass** — install on phone over HTTPS, open cached menu
+      offline, confirm read-only notice and graceful recovery after reconnect.
+- [ ] **Print/receipt pass** — verify customer receipt and admin auto-print/print
+      preview at 58 mm and 80 mm (header/footer, logo, TIN, item language, VAT
+      breakdown).
+- [ ] **Backend DB-backed suites** — start MongoDB at `127.0.0.1:27017` and run
+      the full `cd backend && npm test` (includes `auth.test.ts` and
+      `validation.test.ts`); record the result.

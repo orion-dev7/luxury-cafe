@@ -102,7 +102,7 @@ export default function CategoryPills({
   );
 
   const basePill =
-    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150";
+    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150";
   const activePill = "border-primary bg-primary text-on-primary shadow-xs";
   const idlePill =
     "border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted hover:border-outline hover:text-on-surface";

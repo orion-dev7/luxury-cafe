@@ -1,0 +1,297 @@
+# Phase 9G — QA, accessibility, performance, trilingual audit & regression
+
+Date: 2026-12-24 · Branch: `rebuild` (on top of Phase 9F `9022b9a`)
+
+This document records the automated Phase 9G audit, the measurements taken from a
+local production build, the regression checklist with library/test evidence, and
+the **operator-executed manual QA matrix** that still needs a real browser/device
+pass before launch.
+
+> Automated checks are green. Manual browser/device rows below are intentionally
+> left unchecked — they require a human pass with a running backend, MongoDB and
+> the real external accounts.
+
+---
+
+## 1. Automated check results
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `cd frontend && npm run lint` | 0 errors, 1 pre-existing warning (`lib/api/client.ts:94` uses `window.location.href`) |
+| Frontend types | `cd frontend && npx tsc --noEmit` | pass |
+| Frontend unit tests | `cd frontend && npm test` | **15 files / 160 tests passed** |
+| Frontend production build | `cd frontend && npm run build` | pass — 18 static/dynamic routes generated |
+| Backend types | `cd backend && npx tsc --noEmit` | pass |
+| Backend pure Jest suites | 16 suites listed in §5 | **16 suites / 172 tests passed** |
+| Backend build | `cd backend && npm run build` | pass (`tsc`) |
+| Diff hygiene | `git diff --check` | pass before commit |
+
+### Backend suites requiring MongoDB
+
+`src/tests/auth.test.ts` and `src/tests/validation.test.ts` are DB-backed and need
+a running MongoDB at `127.0.0.1:27017`. They could not be run in this environment;
+run `npm test` against a local database before release.
+
+---
+
+## 2. Accessibility audit
+
+### 2.1 Colour contrast (AA)
+
+Design tokens in `frontend/app/globals.css` were darkened so every surface pair
+clears WCAG AA, including the darkest surface (`surface-container-highest`):
+
+| Token | Value | Worst surface ratio | Requirement |
+| --- | --- | --- | --- |
+| `--color-on-surface` | `#241a15` | 11.10 | ≥ 7 (AAA body) |
+| `--color-on-surface-muted` | `#5a4c43` | 5.37 | ≥ 4.5 |
+| `--color-on-surface-faint` | `#66574d` | 4.51 | ≥ 4.5 |
+| `--color-outline` | `#7f6d61` | 3.21 | ≥ 3 (UI boundaries) |
+
+Ratios per surface (surfaces: `surface`, `surface-bright`/`container-lowest`,
+`container-low`, `container`, `container-high`, `container-highest`):
+
+| Surface | Ink | Muted | Faint | Outline |
+| --- | --- | --- | --- | --- |
+| `#fbf7f1` | 15.95 | 7.72 | 6.48 | 4.62 |
+| `#fffdf9` | 16.76 | 8.11 | 6.81 | 4.85 |
+| `#f6f0e6` | 15.02 | 7.27 | 6.10 | 4.35 |
+| `#efe7da` | 13.87 | 6.71 | 5.64 | 4.01 |
+| `#e6dbcb` | 12.45 | 6.02 | 5.06 | 3.60 |
+| `#dccfbc` | 11.10 | 5.37 | 4.51 | 3.21 |
+
+`frontend/tests/theme.test.ts` asserts this full matrix, every `on-*` /
+`container` semantic pair, and derived branch colours (`deriveTheme` clamps
+contrast and picks foregrounds from the resulting palette).
+
+### 2.2 Keyboard, focus, landmarks and live regions
+
+- Customer menu has a skip link (`#main-content`), an `sr-only` `<h1>` for the
+  regular menu branch, and `<main>`/section landmarks.
+- Admin shell keeps its skip link and `main#main-content`; the topbar heading was
+  changed from `<h1>` to a `<span>` so each admin page has exactly one `<h1>`
+  (dashboard uses `SectionTitle as="h1"`, tables print sheet demoted its second
+  heading to `<p>`, 404/offline/login/tracking each have one `<h1>`).
+- `Sheet`, `Modal` and `CommandPalette` trap focus, close on Escape/backdrop and
+  restore focus to the trigger on close. `Sheet`/`Modal` close labels are
+  trilingual by default; the command palette keeps combobox/listbox semantics and
+  its shortcut is owned by `AdminShell` so it survives lazy mounting.
+- Visible focus rings are global via `*:focus-visible` plus per-control
+  `focus-visible` rings; interactive controls use semantic `<button>`/`<a>`.
+- `aria-live`: toasts are a labelled region with `role="status"` (errors use
+  `role="alert"`); `CartBar` includes a polite `role="status"` live cart count;
+  `CartToast` announces additions; loading skeletons/spinners expose translated
+  status labels; error summaries use `role="alert"`.
+- Checkout inputs wire `aria-invalid` and `aria-describedby` to field errors;
+  shared `SearchInput`, `DataTable`, `LoadingSpinner`/`PageLoader` defaults and
+  `Skeleton` labels are trilingual instead of hardcoded English.
+- Touch targets: header branch button, search clear, category pills, food and
+  featured cards (add + favorite), cart rows/steppers/notes, item-sheet gallery
+  and quantity controls, sheet/modal/toast close buttons, language switcher,
+  command palette rows/controls, admin shell controls, notification bell/toast,
+  sound toggle, install prompt, tracking panels, payment section, checkout
+  controls, QR actions, verification form and offline actions are 44px minimum
+  (`h-11` / `h-11 w-11` / `min-h-11`), and icons are `aria-hidden`.
+- Motion: `MotionConfig reducedMotion="user"` in `Providers.tsx` plus the CSS
+  `@media (prefers-reduced-motion: reduce)` kill-switch for animations,
+  transitions, smooth scrolling and skeleton shimmer.
+- `lang`: `LanguageProvider` keeps `<html lang>` in sync with `en` / `am` / `om`;
+  fonts are merged globally by `unicode-range` (no `.font-amharic` class).
+
+**Pending manual confirmation:** screen-reader spot check and full keyboard walk
+in a real browser (see §7).
+
+---
+
+## 3. Performance audit
+
+- **Fonts:** Latin display/UI fonts load through `next/font` with
+  `display: "swap"` and automatic preload. Ethiopic faces (`Noto Sans Ethiopic`
+  body, `Noto Serif Ethiopic` display) are declared with `unicode-range` and
+  `font-display: swap` and are intentionally **not** preloaded so English-only
+  visitors do not download Ethiopic files; Amharic pages fetch them on demand.
+- **Images:** featured row marks the first two items `priority` and sets
+  responsive `sizes`; cards use responsive `sizes` and Cloudinary transforms
+  (with low-bandwidth width caps); item-sheet hero uses `priority` only on the
+  full page variant.
+- **Code splitting:** `next/dynamic` with `ssr: false` and conditional mounting:
+  - `CartSheet`, `FoodItemSheet` in `CustomerMenu`
+  - `CommandPalette` in `AdminShell`
+  - `OrderDrawer` in `/admin/orders`
+  - `PaymentReviewDrawer` in `/admin/payments`
+- **Layout stability:** fixed aspect-ratio media frames, skeleton placeholders
+  and reserved sheet/drawer containers avoid hero/row shift.
+- **Build footprint (local production build):** total `.next/static/chunks`
+  ≈ **2.2 MB** (66 chunks); largest JS chunk **224 KB**; CSS chunk **88 KB**.
+  Split chunks measured by content: `CartSheet` ≈ 52 KB, `CommandPalette`
+  ≈ 16 KB, `OrderDrawer` ≈ 28 KB, `PaymentReviewDrawer` ≈ 44 KB, shared
+  tracking/receipt chunk ≈ 112 KB.
+- **Pending manual measurement:** simulated throttled-3G mobile LCP < 2.5 s must
+  be measured in a browser/Lighthouse against a running backend (§7).
+
+---
+
+## 4. Trilingual audit
+
+- **Automated `t()` argument test:** `frontend/tests/trilingual.test.ts` scans
+  `app/`, `components/`, `contexts/`, `hooks/` and `lib/` for every `t(` / `.t(`
+  call and requires exactly three non-empty string arguments (or a three-element
+  tuple/spread). Template literals are parsed.
+- **Hardcoded accessibility text test:** `frontend/tests/phase9g.test.ts` scans
+  JSX `aria-label`, `title`, `placeholder` and `alt` literals; only empty values
+  and the allow-listed phone/email example placeholders remain. Loading spinners,
+  skeletons, search inputs, data table defaults and the 404 page were moved to
+  `t()` triples in this phase.
+- **Customer + admin coverage:** all customer surfaces (menu, featured/regular
+  cards, search/filters, favorites, category rail, item sheet, cart sheet,
+  checkout, tracking, payment/verification, receipt/print, offline, 404) and all
+  admin surfaces (shell, dashboard, orders/drawer, payments/review drawer, menu
+  editor, categories, tables/QR print sheet, branches, staff, notifications,
+  reports, settings, command palette, login) take explicit triples. Shared status
+  labels live in `lib/labels.ts`; dates and numbers use `getIntlLocale()`.
+- **Fonts / rendering:** Ethiopic classes were removed in favour of the merged
+  global stacks; Amharic and Afaan Oromoo names render in the serif display and
+  sans body faces. Print/receipt layout resolves item names in the branch’s
+  configured receipt language (`en` / `am` / `om`).
+- **Pending manual pass:** native-speaker read-through of every page in `am` and
+  `om`, plus Ethiopic glyph check on real devices (§7).
+
+---
+
+## 5. Test suite coverage added in Phase 9
+
+Frontend (Vitest, node environment, `npm test` — 15 files / 160 tests):
+
+| File | Covers |
+| --- | --- |
+| `theme.test.ts` | hex maths, branch palette derivation, token integrity, full AA contrast matrix |
+| `labels.test.ts` | unified order/payment/user status metadata, labels |
+| `favorites.test.ts` | persistent favorites store |
+| `adminOperations.test.ts` | order urgency, attention queue, transitions, alert store, sound preference, SSE invalidation/deep links, payment review helpers, localized order items |
+| `cart.test.ts` | line keys/notes, option snapshots & pricing, persisted cart normalization |
+| `foodOptions.test.ts` | option validation, payload normalization, translation completeness, pairings, allergens/prep |
+| `checkout.test.ts` | phone mask, validation, server error mapping, menu drift analysis |
+| `tracking.test.ts` | adaptive polling policy, tracking timeline, order-again planning |
+| `i18n.test.ts` | locale files, locale-aware formatting, receipt maths, localized labels, low-bandwidth images |
+| `menu.test.ts` | menu option helpers, opening hours |
+| `search.test.ts` | trilingual search normalization, matching, highlighting |
+| `payment.test.ts` | configured providers, payment references |
+| `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare, palette filtering, auto-print, receipt helpers |
+| `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, hardcoded-attribute scan, code-split imports, image priority/sizes |
+
+Backend pure Jest suites (16 suites / 172 tests):
+
+`time`, `notifications`, `paymentSchemas`, `paymentVerification`,
+`verifyEtProvider`, `verifyWebhook`, `paymentService`, `pricing`, `tokens`,
+`orderLifecycle`, `orderSchemas`, `hardening`, `uploadHardening`,
+`apiHardening`, `rateLimit`, `phase9`.
+
+---
+
+## 6. Regression checklist
+
+| Invariant / flow | Automated evidence | Status |
+| --- | --- | --- |
+| **Pay-first** — unpaid orders never reach kitchen/board lists or preparation | `orderLifecycle.test.ts`, `phase9.test.ts`, admin order filtering; UI queries paid/allowed statuses | pass |
+| **Server pricing & VAT** — option deltas validated, 15% VAT-inclusive, no service charge, ETB | `pricing.test.ts`, `paymentService.test.ts`, `phase9.test.ts`, frontend `cart.test.ts`/`i18n.test.ts` | pass |
+| **`publicToken` scoping** — public tracking only by random token; admin routes authenticated | `tokens.test.ts`, `apiHardening.test.ts`, `orderLifecycle.test.ts` | pass |
+| **Role/branch scoping** — `OWNER`/`ADMIN` only, `User.branchIds[]`, branch-scoped admin APIs | `apiHardening.test.ts`, `hardening.test.ts`, route tests; DB-backed `auth.test.ts` pending Mongo | automated pure pass; full auth suite pending Mongo |
+| **SSE replay** — dashboard notifications replay via `Last-Event-ID` | `notifications.test.ts`, `adminOperations.test.ts` SSE helpers | pass |
+| **Webhook verification** — Verify.ET HMAC/signature verification | `verifyWebhook.test.ts`, `verifyEtProvider.test.ts`, `paymentVerification.test.ts` | pass |
+| **Telegram HMAC callback + View deep link** | `notifications.test.ts`, `phase9.test.ts`, `adminOperations.test.ts` deep links | pass |
+| **Outbox** — durable notification outbox, retry/DLR handling | `notifications.test.ts`, `hardening.test.ts` | pass |
+| **PWA offline** — offline page, service worker, cached menu shell | `phase9g.test.ts` static audit; manual install/offline check pending (§7) | code audit pass; manual pending |
+| **404 routes** — trilingual customer 404 + admin not-found | `phase9g.test.ts`; route build | pass |
+| **Print/receipt** — shared receipt layout, profile, TIN, language, 58/80 mm | `i18n.test.ts` receipt maths, `adminTools.test.ts` receipt helpers; visual print check pending (§7) | logic pass; visual pending |
+| **No KDS, no Chapa/SantimPay, no customer accounts** | route/schema/client review; no KDS components or gateway references | pass |
+
+---
+
+## 7. Manual QA matrix (operator-executed)
+
+Run against a seeded local or staging stack (`backend` + `frontend` + MongoDB).
+Check every row; attach screenshots/notes to the release ticket. Record device,
+browser/OS and build SHA at the top of the run.
+
+### 7.1 Core matrix dimensions
+
+- **Devices:** Mobile (iOS Safari + Android Chrome, ~360–390 px) and Desktop
+  (Chrome/Firefox, ≥ 1280 px).
+- **Languages:** `en`, `am`, `om` (switch via header/admin language switcher;
+  verify `<html lang>` and Ethiopic font rendering).
+- **Fulfilment:** dine-in (table QR), pickup, delivery (zone + fee + address).
+- **Branch state:** open and closed (hours or manual closed/not-accepting).
+- **Network:** online and offline (airplane mode / devtools offline).
+- **Payment outcomes:** Verify.ET verified, manual approve, needs proof,
+  rejected, cash, refund.
+
+Cross-product coverage: for each device × language, exercise all fulfilment
+modes and both branch states; then verify payment outcome paths with a mobile
+run per language and a desktop run in `en`. Offline checks are required at
+least once per device and language.
+
+### 7.2 Customer journey checklist
+
+- [ ] **Menu (mobile/desktop × en/am/om):** header, branch switcher, open/closed
+  badge, featured row priority/LCP, categories/filters/favorites, search, cards,
+  sold-out states; no horizontal overflow; Amharic/Oromo names render correctly.
+- [ ] **Keyboard path (desktop):** skip link → header → branch switcher →
+  search → category rail → food card → item sheet (gallery, option groups,
+  quantity, add to cart, close) → cart sheet (steppers, notes, remove, upsell) →
+  checkout → tracking → receipt. Visible focus at every stop; focus returns to
+  trigger on overlay close.
+- [ ] **Item sheet:** options validation, live price, allergens/prep/pairings,
+  trilingual labels, 44 px controls; keyboard-operable and Escape closes.
+- [ ] **Cart/checkout:** line options and notes persist, quantity/price update,
+  cart live region announces count, validation errors associate to fields,
+  delivery zone/fee, closed-branch and menu-drift guards.
+- [ ] **Payment flows:** transfer instructions, reference entry, Verify.ET
+  verified, manual approve, needs-proof request + resubmission, rejection +
+  retry, cash (admin) and refund (admin); status and timeline update on tracking
+  (online polling + SSE).
+- [ ] **Closed branch:** customer sees closed state, ordering blocked, existing
+  tracking still readable; admin toggle updates customer view.
+- [ ] **Offline/PWA:** install prompt on HTTPS/localhost, offline page, cached
+  menu read-only notice, order/payment writes blocked gracefully, reconnect
+  recovers; service worker `/sw.js` active.
+- [ ] **404/error states:** unknown customer route shows trilingual editorial 404;
+  unknown admin route shows admin not-found; API failure states offer retry.
+- [ ] **Reduced motion:** enable OS reduce-motion; sheets/toasts/cards transition
+  without motion; spinner/shimmer respect preference.
+- [ ] **Screen reader spot check (VoiceOver or NVDA):** header/nav, cart count
+  announcement, toast status/alert, item sheet dialog label, checkout field
+  errors, tracking status.
+- [ ] **Throttled 3G / Lighthouse mobile:** menu LCP under 2.5 s, minimal CLS;
+  note score and device settings.
+- [ ] **Print/receipt:** customer receipt view/print and admin auto-print/print
+  preview for 58 mm and 80 mm, header/footer, logo, TIN, item language
+  (`en`/`am`/`om`) and VAT breakdown.
+
+### 7.3 Admin checklist (desktop + one mobile spot check)
+
+- [ ] **Single-admin day:** login → dashboard KPIs/comparisons → orders board
+  (live SSE, urgency, filters, drawer transitions) → payments queue (verify,
+  approve, request proof, reject, cash, refund) → menu editor (options,
+  allergens, prep, pairings, crop/reorder, preview) → tables/QR → branches →
+  staff → reports (presets/compare/CSV) → settings (receipt profile, device
+  preferences) → notifications.
+- [ ] **Command palette:** Ctrl/Cmd+K opens, searches pages/menu/orders, arrow
+  navigation + Enter, Escape closes, focus returns; branch switch works.
+- [ ] **Admin language switch:** every admin page in `en`/`am`/`om`, dates and
+  numbers follow locale; no raw English labels or missing translations.
+- [ ] **Role/branch scoping:** branch admin sees only assigned branches/data;
+  owner sees all; unauthorized admin route shows access denied.
+- [ ] **Notifications:** owner DM pairing, branch Telegram group pairing, test
+  sends, paid-order alert + View deep link, alert sound toggle/test chime,
+  outbox/deliveries view, Web Push subscription on phone.
+- [ ] **SSE reconnect:** disconnect/reconnect dashboard and confirm missed alerts
+  replay.
+- [ ] **Admin accessibility:** keyboard drawer/palette path, focus rings, 44 px
+  mobile controls, skip link, single `<h1>` per page.
+
+### 7.4 Release sign-off
+
+- [ ] DB-backed backend suites run with MongoDB (`npm test` in `backend/`).
+- [ ] `thingsyouhavetodo.md` external accounts/environment items checked off.
+- [ ] Any failed row fixed and re-run; final build SHA recorded.

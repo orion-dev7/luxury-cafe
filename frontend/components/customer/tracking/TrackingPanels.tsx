@@ -76,7 +76,7 @@ export function TrackingTopBar({
                 "ደረሰኝ ይመልከቱ",
                 "Nagahee ilaali",
               )}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 text-[11px] font-semibold text-on-surface-muted transition-colors hover:border-primary/50 hover:text-primary"
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 text-[11px] font-semibold text-on-surface-muted transition-colors hover:border-primary/50 hover:text-primary"
             >
               <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">
@@ -99,7 +99,7 @@ export function TrackingTopBar({
                 "የትዕዛዝ ሁኔታ አድስ",
                 "Haala ajajaa haaromsi",
               )}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -389,7 +389,7 @@ export function FulfilmentSection({ order }: { order: PublicOrder }) {
           {branch?.phone ? (
             <a
               href={`tel:${branch.phone}`}
-              className="mt-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-light"
+              className="mt-auto inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-light"
             >
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
               {t("Call branch", "ቅርንጫፉን ይደውሉ", "Damee bilbili")}

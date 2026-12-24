@@ -542,7 +542,7 @@ export default function VerificationForm({
                   "ስክሪንሾቱን አስወግድ",
                   "Screen shot haqi",
                 )}
-                className="rounded-lg p-1.5 text-on-surface-muted transition-colors hover:bg-surface-container hover:text-danger"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-muted transition-colors hover:bg-surface-container hover:text-danger"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

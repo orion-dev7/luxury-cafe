@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SheetProps {
   isOpen: boolean;
@@ -41,12 +42,14 @@ export default function Sheet({
   side = "right",
   widthClass = "sm:w-[420px] lg:w-[460px]",
   footer,
-  closeLabel = "Close",
+  closeLabel,
   className = "",
   hideHeader = false,
   bodyClassName = "",
   mobileFullScreen = false,
 }: SheetProps) {
+  const { t } = useLanguage();
+  const resolvedCloseLabel = closeLabel ?? t("Close", "ዝጋ", "Cufi");
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -175,8 +178,8 @@ export default function Sheet({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label={closeLabel}
-                  className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-md transition-colors hover:bg-surface-container-lowest"
+                  aria-label={resolvedCloseLabel}
+                  className="absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest/90 text-on-surface shadow-md backdrop-blur-md transition-colors hover:bg-surface-container-lowest"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -202,8 +205,8 @@ export default function Sheet({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label={closeLabel}
-                  className="-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                  aria-label={resolvedCloseLabel}
+                  className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>

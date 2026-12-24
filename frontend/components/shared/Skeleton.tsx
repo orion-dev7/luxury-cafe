@@ -1,4 +1,7 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type SkeletonRadius = "sm" | "md" | "lg" | "xl" | "full";
 
@@ -88,10 +91,11 @@ export function SkeletonMenuGrid({
   count?: number;
   className?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div
       role="status"
-      aria-label="Loading menu"
+      aria-label={t("Loading menu", "ምናሌ በመጫን ላይ", "Menyuu fe'aa jira")}
       className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${className}`}
     >
       {Array.from({ length: count }).map((_, index) => (
@@ -102,10 +106,11 @@ export function SkeletonMenuGrid({
 }
 
 export function SkeletonKpiRow({ count = 4 }: { count?: number }) {
+  const { t } = useLanguage();
   return (
     <div
       role="status"
-      aria-label="Loading metrics"
+      aria-label={t("Loading metrics", "መለኪያዎችን በመጫን ላይ", "Safartuuwwan fe'aa jira")}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       {Array.from({ length: count }).map((_, index) => (
@@ -134,8 +139,13 @@ export function SkeletonList({
   rows?: number;
   className?: string;
 }) {
+  const { t } = useLanguage();
   return (
-    <div role="status" aria-label="Loading" className={`space-y-3 ${className}`}>
+    <div
+      role="status"
+      aria-label={t("Loading", "በመጫን ላይ", "Fe'aa jira")}
+      className={`space-y-3 ${className}`}
+    >
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
@@ -160,10 +170,11 @@ export function SkeletonTable({
   rows?: number;
   columns?: number;
 }) {
+  const { t } = useLanguage();
   return (
     <div
       role="status"
-      aria-label="Loading table"
+      aria-label={t("Loading table", "ሰንጠረዥ በመጫን ላይ", "Gabatee fe'aa jira")}
       className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest"
     >
       <div className="flex gap-4 border-b border-outline-variant/50 bg-surface-container-low px-4 py-3">

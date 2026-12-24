@@ -142,10 +142,27 @@ describe("design tokens in globals.css", () => {
     }
   });
 
-  it("pairs body ink and semantic text with AA contrast", () => {
-    const surface = token("color-surface")!;
-    expect(contrastRatio(token("color-on-surface")!, surface)).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio(token("color-on-surface-muted")!, surface)).toBeGreaterThanOrEqual(4.5);
+  it("pairs body ink and semantic text with AA contrast on every surface", () => {
+    const surfaces = [
+      "surface",
+      "surface-bright",
+      "surface-container-lowest",
+      "surface-container-low",
+      "surface-container",
+      "surface-container-high",
+      "surface-container-highest",
+    ].map((name) => token(`color-${name}`)!);
+    const ink = token("color-on-surface")!;
+    const muted = token("color-on-surface-muted")!;
+    const faint = token("color-on-surface-faint")!;
+    const outline = token("color-outline")!;
+    for (const surface of surfaces) {
+      expect(contrastRatio(ink, surface)).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(muted, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(faint, surface)).toBeGreaterThanOrEqual(4.5);
+      // UI boundaries and icon outlines need 3:1.
+      expect(contrastRatio(outline, surface)).toBeGreaterThanOrEqual(3);
+    }
     for (const tone of ["primary", "accent", "success", "warning", "danger", "info"]) {
       const fg = token(`color-on-${tone}`)!;
       const bg = token(`color-${tone}`)!;

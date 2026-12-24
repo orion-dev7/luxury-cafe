@@ -186,7 +186,7 @@ export default function CustomerHeader({
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   aria-label={t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
+                  className="inline-flex h-11 items-center gap-1 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
                 >
                   <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   <span className="hidden md:inline">

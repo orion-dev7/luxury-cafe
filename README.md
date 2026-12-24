@@ -6,10 +6,12 @@ an order only reaches the kitchen after payment is verified. No payment gateway;
 customers transfer directly to the branch's Telebirr/CBE accounts and payments
 are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
 
-> **Rebuild status:** this repository is being rebuilt on the `rebuild` branch.
-> `REBUILD_PLAN.md` is the source of truth for the target product and phases.
-> `thingsyouhavetodo.md` lists the external accounts and launch data you must
-> provide.
+> **Rebuild status:** Phases 0–9 (including the Phase 9 redesign through 9G QA)
+> are implemented on the `rebuild` branch. `REBUILD_PLAN.md` is the source of
+> truth for the target product and phases. `thingsyouhavetodo.md` lists the
+> external accounts and launch data you must provide, and
+> `docs/rebuild/phase-9-qa.md` records the automated audit plus the manual QA
+> matrix to run before launch.
 
 ## Product rules (short version)
 
@@ -21,9 +23,14 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
   admins can approve or reject manually. Every decision is audited.
 - **Service modes:** dine-in (table QR), pickup, delivery by branch staff.
 - **Pricing:** server-owned, ETB numbers, VAT-inclusive 15%, no service charge.
-  Delivery fees come from per-branch delivery zones.
+  Delivery fees come from per-branch delivery zones. Option deltas are validated
+  and snapshotted server-side.
 - **Notifications:** owner DM + one Telegram group per branch + in-dashboard
-  notifications (SSE).
+  notifications (SSE), with a durable outbox, SMS and Web Push.
+- **No KDS and no customer accounts:** staff use the paid-order board; guests
+  order with a tracking token, not a login.
+- **Trilingual everywhere:** English, Amharic and Afaan Oromoo for the customer
+  menu, checkout/tracking/receipts, admin UI, labels and dates/numbers.
 
 ## Stack
 
@@ -42,16 +49,19 @@ backend/
                      reports, notifications, menu
   src/routes/        public + admin API routers
   src/scripts/       seed.ts, checkEnv.ts, createIndexes.ts
-  src/tests/         auth + validation tests
+  src/tests/         pure + DB-backed Jest suites
 frontend/
-  app/               customer (/, /food/[foodId], /checkout, /order/[orderId])
-                     and admin (/admin, orders, payments, categories, foods,
-                     tables, branches, staff, notifications, reports, settings)
+  app/               customer (/, /b/[slug], /food/[foodId], /checkout,
+                     /order/[orderId], /offline, 404) and admin (/admin,
+                     orders, payments, categories, foods, tables, branches,
+                     staff, notifications, reports, settings, login)
   components/        customer/, admin/, shared/
   contexts/          BranchContext, CartContext, LanguageContext
-  lib/               api client/admin/public, format, menuCache
+  lib/               api client/admin/public, format, menuCache, labels, theme
+  tests/             Vitest suites (theme, labels, favorites, cart, options,
+                     checkout, polling, i18n, trilingual, Phase 9G audits)
   types/             domain types (source of truth for frontend shapes)
-docs/rebuild/        phase notes and manual checklists
+docs/rebuild/        phase-9-ui.md (redesign spec) and phase-9-qa.md (audit + QA matrix)
 REBUILD_PLAN.md      full rebuild plan and phased roadmap
 thingsyouhavetodo.md manual accounts / launch data checklist
 ```
@@ -99,33 +109,46 @@ Environment: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:5001`).
 ## Checks
 
 ```bash
-cd backend  && npm run build && npm test
-cd frontend && npx tsc --noEmit && npm run lint && npm run build
+# Frontend: lint + types + unit tests + production build
+cd frontend && npm run lint && npx tsc --noEmit && npm test && npm run build
+
+# Backend: types + pure Jest suites + build (full `npm test` needs MongoDB)
+cd backend && npx tsc --noEmit && npm run build && npm test
 ```
 
-## Current rebuild phase
+The pure backend suites that run without MongoDB are listed in
+`docs/rebuild/phase-9-qa.md` §5.
 
-Phase 0 (accounts, env, decisions) and **Phase 1 (cut to the skeleton)** are
-implemented on `rebuild`:
+## Phase 9 — warm editorial rebuild
 
-- Backend cut to Branch/User/Category/Food/Table/Order/OrderItem/Notification,
-  auth, branch-scoped admin APIs, paid-order board, manual payment review queue,
-  dashboard, reports + CSV export, SSE notifications, public menu/order APIs.
-- Frontend cut to the customer menu, token-based order tracking, cart/checkout
-  shell, and admin screens (dashboard, orders, payments, menu, tables, branches,
-  staff, notifications, reports, settings).
+The Phase 9 series is complete on `rebuild`:
 
-Placeholders until later phases:
-
-- `/checkout` displays the cart and table editor; placement + direct-payment
-  instructions arrive in Phase 3/4.
-- `/order/[orderId]` tracks by public token (10s polling); payment submission
-  and verification feedback arrive in Phase 4.
-
-Next: **Phase 2 — Branches, menu, tables** (see `REBUILD_PLAN.md` §8).
+- **Design system (9A):** parchment/cream surfaces, espresso ink, brass primary
+  actions and coffee-cherry accent; Fraunces + Plus Jakarta Sans + Noto
+  Ethiopic fonts merged by `unicode-range`; shared primitives and AA contrast
+  tokens (including derived branch palettes).
+- **Customer experience (9B–9C):** editorial menu with featured row, category
+  rail/search/filters, persistent favorites, option/allergen/prep/pairing item
+  sheet, responsive cart sheet, trilingual checkout, payment instructions,
+  verification form, live tracking timeline, receipts and re-order flow.
+- **Admin command center (9D–9E):** redesigned dashboard/order board/payment
+  review drawer, menu editor fast operations (crop/reorder/duplicate/inline
+  sold-out), trilingual settings, reports with period comparison/CSV, receipt
+  print profiles/auto-print, alert sound, and a Ctrl/Cmd+K command palette.
+- **Menu depth & trilingual polish (9F, 8):** option groups with live server
+  pricing, allergens, prep time, pairings, re-order re-choice, full `en`/`am`/`om`
+  UI and receipts, PWA offline shell, durable notification outbox + SSE replay.
+- **9G QA:** AA contrast matrix, skip links/single `h1`/focus restore/live
+  regions/44 px targets/reduced motion, trilingual 404 and loading defaults,
+  code-split sheets/drawers/palette, font/image performance settings, and new
+  audit tests. Manual browser/device QA remains in
+  `docs/rebuild/phase-9-qa.md` §7.
 
 ## Docs
 
 - `REBUILD_PLAN.md` — target product, keep/delete lists, architecture, phases.
 - `thingsyouhavetodo.md` — external accounts and launch-time data checklist.
 - `docs/rebuild/phase-0.md` — Phase 0 tracker and environment details.
+- `docs/rebuild/phase-9-ui.md` — Phase 9 redesign specification.
+- `docs/rebuild/phase-9-qa.md` — 9G accessibility/performance/trilingual audit,
+  regression checklist and manual QA matrix.

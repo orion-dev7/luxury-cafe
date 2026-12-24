@@ -34,9 +34,8 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { SkeletonList } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 import { formatMinutesLabel } from "@/components/admin/OrderAge";
-import PaymentReviewDrawer, {
-  type PaymentActionMode,
-} from "@/components/admin/PaymentReviewDrawer";
+import dynamic from "next/dynamic";
+import type { PaymentActionMode } from "@/components/admin/PaymentReviewDrawer";
 import { paymentUrgency } from "@/lib/orderUrgency";
 import { sortPaymentQueue } from "@/lib/paymentReview";
 import { itemDisplayName, itemOptionSummary } from "@/lib/orderDisplay";
@@ -45,6 +44,11 @@ import {
   PAYMENT_STATUS_META,
   statusMetaOf,
 } from "@/lib/labels";
+
+const PaymentReviewDrawer = dynamic(
+  () => import("@/components/admin/PaymentReviewDrawer"),
+  { ssr: false },
+);
 
 function PaymentsSkeleton() {
   return (
@@ -582,12 +586,14 @@ function PaymentsPageInner() {
         </>
       )}
 
-      <PaymentReviewDrawer
-        orderId={orderIdParam}
-        initialOrder={initialOrder}
-        initialMode={initialMode}
-        onClose={closeOrder}
-      />
+      {orderIdParam && (
+        <PaymentReviewDrawer
+          orderId={orderIdParam}
+          initialOrder={initialOrder}
+          initialMode={initialMode}
+          onClose={closeOrder}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(cashTarget)}

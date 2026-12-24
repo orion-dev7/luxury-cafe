@@ -179,7 +179,7 @@ function SummaryContent({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/25 bg-surface-container-lowest px-3 py-1.5 text-[11px] font-bold text-danger transition-colors hover:bg-surface-container-low"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-danger/25 bg-surface-container-lowest px-3 text-[11px] font-bold text-danger transition-colors hover:bg-surface-container-low"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           {t("Recalculate", "እንደገና አስላ", "Irra Deebi'ii Shallagi")}
@@ -1189,7 +1189,7 @@ export default function CheckoutPage() {
                   {branch.phone && (
                     <a
                       href={`tel:${branch.phone}`}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
                     >
                       <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                       <span className="tabular-nums">{branch.phone}</span>
@@ -1715,7 +1715,7 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={removeAffectedLines}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-warning/35 bg-surface-container-lowest px-3 py-1.5 text-[11px] font-bold text-on-surface transition-colors hover:bg-surface-container-low"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-warning/35 bg-surface-container-lowest px-3 text-[11px] font-bold text-on-surface transition-colors hover:bg-surface-container-low"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       {t(
@@ -1824,7 +1824,7 @@ export default function CheckoutPage() {
                                   "Baay'ina Hir'isi",
                                 )}
                                 onClick={() => updateQuantity(item.id, -1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-container text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
                               >
                                 <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -1839,7 +1839,7 @@ export default function CheckoutPage() {
                                   "Baay'ina Dabali",
                                 )}
                                 onClick={() => updateQuantity(item.id, 1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-container text-primary transition-colors hover:bg-primary/15"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-container text-primary transition-colors hover:bg-primary/15"
                               >
                                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -1861,7 +1861,7 @@ export default function CheckoutPage() {
                                   "Meeshaa Balleessi",
                                 )}
                                 onClick={() => removeFromCart(item.id)}
-                                className="rounded-md p-1 text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
+                                className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -1944,7 +1944,7 @@ export default function CheckoutPage() {
                             "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር",
                             "Meeshaa kanaaf yaadannoo dabali (filannoo) — fakkeenyaaf qullubbii hin qabu",
                           )}
-                          className="w-full rounded-lg border border-outline-variant/70 bg-surface-container-low px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/15"
+                          className="min-h-11 w-full rounded-lg border border-outline-variant/70 bg-surface-container-low px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/15"
                         />
                       </div>
                     );

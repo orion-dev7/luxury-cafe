@@ -190,7 +190,7 @@ export default function FoodCard({
               onClick={handleAdd}
               disabled={disabled}
               aria-label={`${addLabel} ${t(food.name, food.nameAm, food.nameOm)}`}
-              className="pointer-events-auto relative z-10 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-on-primary transition-all hover:bg-primary-light active:scale-95 disabled:pointer-events-none disabled:bg-surface-container-high disabled:text-on-surface-muted"
+              className="pointer-events-auto relative z-10 inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary transition-all hover:bg-primary-light active:scale-95 disabled:pointer-events-none disabled:bg-surface-container-high disabled:text-on-surface-muted"
             >
               {!disabled && <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
               <span>{addLabel}</span>
@@ -209,7 +209,7 @@ export default function FoodCard({
               ? t("Remove from favorites", "ከተወዳጆች አስወግድ", "Jaallatamoota irraa haqi")
               : t("Save to favorites", "ወደ ተወዳጆች አስቀምጥ", "Jaallatamoota keessa kaa'i")
           }
-          className="pointer-events-auto absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant/50 bg-surface-container-lowest/92 text-on-surface-muted shadow-xs backdrop-blur-sm transition-colors hover:text-accent sm:right-2 sm:top-2"
+          className="pointer-events-auto absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/50 bg-surface-container-lowest/92 text-on-surface-muted shadow-xs backdrop-blur-sm transition-colors hover:text-accent"
         >
           <Heart
             className={`h-4 w-4 ${favorite ? "fill-accent text-accent" : ""}`}

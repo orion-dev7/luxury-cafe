@@ -150,7 +150,7 @@ export default function CartSheet({
           <button
             type="button"
             onClick={onClose}
-            className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
+            className="mt-1 inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary"
           >
             {t("Browse menu", "ምናሌ ይመልከቱ", "Menyuu ilaali")}
           </button>
@@ -206,7 +206,7 @@ export default function CartSheet({
                             "እቃውን አስወግድ",
                             "Meeshaa balleessi",
                           )}
-                          className="shrink-0 rounded-md p-1 text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -236,7 +236,7 @@ export default function CartSheet({
                               "ቁጥር ቀንስ",
                               "Baay'ina hir'isi",
                             )}
-                            className="flex h-7 w-7 items-center justify-center rounded-md bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
                           >
                             <Minus className="h-3 w-3" aria-hidden="true" />
                           </button>
@@ -251,7 +251,7 @@ export default function CartSheet({
                               "ቁጥር ጨምር",
                               "Baay'ina dabali",
                             )}
-                            className="flex h-7 w-7 items-center justify-center rounded-md bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
                           >
                             <Plus className="h-3 w-3" aria-hidden="true" />
                           </button>
@@ -283,7 +283,7 @@ export default function CartSheet({
                         "ማስታወሻ ያክሉ — ለምሳሌ ሽንኩርት አይጨመር",
                         "Yaadannoo dabali — fkn qullubbii hin qabu",
                       )}
-                      className="h-8 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+                      className="h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
                     />
                   </label>
                 </li>

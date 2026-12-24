@@ -11,8 +11,12 @@ import { NotificationBell } from "./NotificationBell";
 import { SoundToggle } from "./SoundToggle";
 import { BranchSwitcher } from "./BranchSwitcher";
 import AccessDenied from "./AccessDenied";
-import CommandPalette from "./CommandPalette";
+import dynamic from "next/dynamic";
 import { ADMIN_NAV_ITEMS, type AdminNavItem } from "./adminNav";
+
+const CommandPalette = dynamic(() => import("./CommandPalette"), {
+  ssr: false,
+});
 
 import { LogOut, Menu, Search, X, Store, ShieldAlert } from "lucide-react";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
@@ -85,6 +89,21 @@ function AdminShellInner({
     };
     window.addEventListener("admin:forbidden", onForbidden);
     return () => window.removeEventListener("admin:forbidden", onForbidden);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   const serverDeniedHere =
@@ -160,7 +179,7 @@ function AdminShellInner({
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary font-bold text-sm shadow-sm">
             <Store className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-on-surface text-sm tracking-tight truncate">
+          <span className="hidden xs:inline font-semibold text-on-surface text-sm tracking-tight truncate">
             {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
           </span>
         </div>
@@ -199,7 +218,7 @@ function AdminShellInner({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
             aria-label={t(
               "Open command palette",
               "የትዕዛዝ ፓሌት ክፈት",
@@ -208,7 +227,7 @@ function AdminShellInner({
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
-          <SoundToggle className="h-8 w-8" />
+          <SoundToggle className="h-11 w-11" />
           <LanguageSwitcher variant="admin" />
 
           <button
@@ -356,7 +375,7 @@ function AdminShellInner({
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 text-danger hover:bg-danger-container rounded-lg transition-colors"
+              className="flex h-11 w-11 items-center justify-center text-danger hover:bg-danger-container rounded-lg transition-colors"
               title={t("Log out", "ውጣ", "Ba'i")}
               aria-label={t("Log out", "ውጣ", "Ba'i")}
             >
@@ -374,9 +393,9 @@ function AdminShellInner({
           className="no-print sticky top-0 z-30 hidden md:flex items-center justify-between gap-4 px-8 h-16 bg-surface/85 backdrop-blur-md border-b border-outline-variant/40"
         >
           <div className="min-w-0 flex items-baseline gap-3">
-            <h1 className="text-[15px] font-bold text-on-surface tracking-tight truncate">
+            <span className="text-[15px] font-bold text-on-surface tracking-tight truncate">
               {pageTitle}
-            </h1>
+            </span>
             {currentSection && (
               <span className="hidden lg:inline text-[10px] font-bold uppercase tracking-widest text-on-surface-faint">
                 {t(...currentSection)}
@@ -388,7 +407,7 @@ function AdminShellInner({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex h-9 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="flex h-11 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
               aria-label={t(
                 "Open command palette",
                 "የትዕዛዝ ፓሌት ክፈት",
@@ -580,7 +599,9 @@ function AdminShellInner({
       </nav>
 
       <AdminNotificationToast toast={toast} onDismiss={() => setToast(null)} />
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      {paletteOpen && (
+        <CommandPalette open onOpenChange={setPaletteOpen} />
+      )}
     </div>
   );
 }

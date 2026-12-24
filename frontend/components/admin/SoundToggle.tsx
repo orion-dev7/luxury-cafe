@@ -51,7 +51,7 @@ export function SoundToggle({ className = "" }: SoundToggleProps) {
     <button
       type="button"
       onClick={toggle}
-      className={`flex h-9 w-9 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface ${className}`}
+      className={`flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface ${className}`}
       aria-label={label}
       title={label}
       aria-pressed={!muted}

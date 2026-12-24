@@ -41,7 +41,7 @@ export default function LanguageSwitcher({
               aria-pressed={active}
               aria-label={LOCALE_LABELS[locale]}
               title={LOCALE_LABELS[locale]}
-              className={`rounded-full px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer ${
+              className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer ${
                 active
                   ? "bg-white text-primary shadow-sm"
                   : "text-white/90 hover:bg-white/15"
@@ -62,7 +62,7 @@ export default function LanguageSwitcher({
       className={`inline-flex items-center gap-0.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-0.5 ${className}`}
     >
       <Globe
-        className="mx-1.5 h-3.5 w-3.5 text-on-surface-faint"
+        className="mx-1.5 hidden h-3.5 w-3.5 text-on-surface-faint sm:block"
         aria-hidden="true"
       />
       {LOCALES.map((locale) => {
@@ -75,7 +75,7 @@ export default function LanguageSwitcher({
             aria-pressed={active}
             aria-label={LOCALE_LABELS[locale]}
             title={LOCALE_LABELS[locale]}
-            className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+            className={`flex h-11 min-w-11 items-center justify-center rounded-md px-1.5 text-[10px] font-bold uppercase tracking-wide transition-colors cursor-pointer ${
               active
                 ? "bg-primary text-on-primary"
                 : "text-on-surface-muted hover:bg-surface-container"

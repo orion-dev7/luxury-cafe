@@ -7,7 +7,7 @@ interface SectionTitleProps {
   eyebrow?: string;
   subtitle?: string;
   action?: ReactNode;
-  as?: "h2" | "h3";
+  as?: "h1" | "h2" | "h3";
   align?: "left" | "center";
   className?: string;
   id?: string;
@@ -39,7 +39,7 @@ export default function SectionTitle({
         <Component
           id={id}
           className={`font-display font-semibold leading-tight tracking-[-0.01em] text-on-surface ${
-            Component === "h2" ? "text-2xl sm:text-[28px]" : "text-lg sm:text-xl"
+            Component === "h3" ? "text-lg sm:text-xl" : "text-2xl sm:text-[28px]"
           }`}
         >
           {title}

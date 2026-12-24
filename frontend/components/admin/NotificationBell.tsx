@@ -156,7 +156,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
       <button
         type="button"
         onClick={toggleOpen}
-        className="relative p-2 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container transition-colors"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
         aria-label={
           unreadCount
             ? `${t("Notifications", "ማሳወቂያዎች", "Beeksisawwan")} (${unreadCount} ${t("unread", "ያልተነበበ", "hin dubbatamne")})`
@@ -191,7 +191,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
               <button
                 type="button"
                 onClick={markAllRead}
-                className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-success hover:bg-success-container transition-colors"
+                className="flex h-11 items-center gap-1 rounded-lg px-3 text-[11px] font-semibold text-success transition-colors hover:bg-success-container"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 {t("Mark all read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
@@ -315,7 +315,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
               markAdminAlertsSeen();
               setOpen(false);
             }}
-            className="flex items-center justify-center gap-1 px-4 py-2.5 border-t border-outline-variant/40 text-xs font-semibold text-on-surface-muted hover:bg-surface-container transition-colors"
+            className="flex min-h-11 items-center justify-center gap-1 border-t border-outline-variant/40 px-4 text-xs font-semibold text-on-surface-muted transition-colors hover:bg-surface-container"
           >
             {t("View all notifications", "ሁሉንም ማሳወቂያዎች ተመልከት", "Beeksisawwan Hunda Ilaali")}
             <ChevronRight className="w-3.5 h-3.5" />

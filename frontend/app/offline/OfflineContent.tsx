@@ -8,7 +8,7 @@ export default function OfflineContent() {
   const { t } = useLanguage();
 
   return (
-    <main className="min-h-screen bg-surface font-sans flex items-center justify-center p-6">
+    <main id="main-content" className="min-h-screen bg-surface font-sans flex items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-7 text-center shadow-sm">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning/10 text-warning">
           <WifiOff className="h-7 w-7" aria-hidden="true" />
@@ -33,14 +33,14 @@ export default function OfflineContent() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary transition-colors hover:opacity-90"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:opacity-90"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             {t("Try again", "እንደገና ይሞክሩ", "Irra Deebi'i Yaali")}
           </button>
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
             {t("Back to Menu", "ወደ ምናሌ ተመለስ", "Gara Menyuu Deebi'i")}

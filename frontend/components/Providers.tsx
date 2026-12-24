@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 import { useState } from "react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { CartProvider } from "@/contexts/CartContext";
@@ -24,14 +25,16 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <BrandTheme />
-      <LanguageProvider>
-        <BranchProvider>
-          <CartProvider>{children}</CartProvider>
-        </BranchProvider>
-        <OfflineIndicator />
-      </LanguageProvider>
-      <Toaster />
+      <MotionConfig reducedMotion="user">
+        <BrandTheme />
+        <LanguageProvider>
+          <BranchProvider>
+            <CartProvider>{children}</CartProvider>
+          </BranchProvider>
+          <OfflineIndicator />
+          <Toaster />
+        </LanguageProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

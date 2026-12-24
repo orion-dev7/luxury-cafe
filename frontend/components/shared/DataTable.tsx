@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ColumnDef<T extends Record<string, unknown>> {
   key: string;
@@ -63,12 +64,17 @@ export default function DataTable<T extends Record<string, unknown>>({
   data,
   pageSize = 10,
   searchable = false,
-  searchPlaceholder = "Search...",
-  emptyMessage = "No data found",
+  searchPlaceholder,
+  emptyMessage,
   onRowClick,
   loading = false,
   className,
 }: DataTableProps<T>) {
+  const { t } = useLanguage();
+  const resolvedSearchPlaceholder =
+    searchPlaceholder ?? t("Search...", "ፍለጋ...", "Barbaacha...");
+  const resolvedEmptyMessage =
+    emptyMessage ?? t("No data found", "መረጃ አልተገኘም", "Ragaan hin argamne");
   const [search, setSearch] = React.useState("");
   const [sortKey, setSortKey] = React.useState<string | null>(null);
   const [sortDir, setSortDir] = React.useState<SortDirection>(null);
@@ -227,8 +233,9 @@ export default function DataTable<T extends Record<string, unknown>>({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-outline-variant/30 bg-surface-container-lowest text-on-surface placeholder:text-on-surface-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+            placeholder={resolvedSearchPlaceholder}
+            aria-label={resolvedSearchPlaceholder}
+            className="min-h-11 w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-outline-variant/30 bg-surface-container-lowest text-on-surface placeholder:text-on-surface-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
           />
         </div>
       )}
@@ -257,7 +264,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                   <SkeletonRow key={i} columns={columns.length} />
                 ))
               : pagedData.length === 0
-                ? <EmptyState message={emptyMessage} />
+                ? <EmptyState message={resolvedEmptyMessage} />
                 : pagedData.map((row, rowIdx) => (
                     <tr
                       key={rowIdx}
@@ -284,23 +291,29 @@ export default function DataTable<T extends Record<string, unknown>>({
       {!loading && sortedData.length > 0 && (
         <div className="flex items-center justify-between">
           <p className="text-xs text-on-surface-muted">
-            Showing {startRow}–{endRow} of {sortedData.length}
+            {t(
+              `Showing ${startRow}–${endRow} of ${sortedData.length}`,
+              `${startRow}–${endRow} ከ${sortedData.length} በማሳየት ላይ`,
+              `${startRow}–${endRow} kan ${sortedData.length} agarsiisaa jira`,
+            )}
           </p>
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => setPagination({ resetKey: paginationResetKey, page: Math.max(0, currentPage - 1) })}
               disabled={currentPage === 0}
-              className="px-3 py-1 text-xs rounded-lg text-on-surface-muted hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="min-h-11 px-3 text-xs rounded-lg text-on-surface-muted hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
-              Previous
+              {t("Previous", "ቀዳሚ", "Duraa")}
             </button>
             {renderPageNumbers()}
             <button
+              type="button"
               onClick={() => setPagination({ resetKey: paginationResetKey, page: Math.min(totalPages - 1, currentPage + 1) })}
               disabled={currentPage >= totalPages - 1}
-              className="px-3 py-1 text-xs rounded-lg text-on-surface-muted hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="min-h-11 px-3 text-xs rounded-lg text-on-surface-muted hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
-              Next
+              {t("Next", "ቀጣይ", "Itti aanu")}
             </button>
           </div>
         </div>

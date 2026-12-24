@@ -346,7 +346,7 @@ export default function OrderTrackingPage({
                 </Button>
                 <Link
                   href="/"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   {t("Back to Menu", "ወደ ምናሌ ተመለስ", "Gara Menyuu Deebi'i")}
@@ -549,7 +549,7 @@ export default function OrderTrackingPage({
             <button
               type="button"
               onClick={() => void handleManualRefresh()}
-              className="rounded-lg border border-warning/35 bg-surface-container-lowest px-2.5 py-1 text-[11px] font-bold text-on-surface transition-colors hover:bg-surface-container-low"
+              className="inline-flex h-11 items-center rounded-lg border border-warning/35 bg-surface-container-lowest px-3 text-[11px] font-bold text-on-surface transition-colors hover:bg-surface-container-low"
             >
               {t("Retry", "እንደገና ሞክር", "Irra Deebi'i Yaali")}
             </button>

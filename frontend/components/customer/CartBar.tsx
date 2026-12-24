@@ -22,9 +22,18 @@ export default function CartBar({
   const { totalItems, totalAmount } = useCart();
   const { t } = useLanguage();
 
-  if (totalItems === 0) return null;
-
   return (
+    <>
+      <span className="sr-only" role="status" aria-live="polite">
+        {totalItems > 0
+          ? t(
+              `${totalItems} item${totalItems === 1 ? "" : "s"} in cart, total ${formatCurrency(totalAmount)}`,
+              `${totalItems} እቃዎች በቅርጫት ውስጥ፣ ጠቅላላ ${formatCurrency(totalAmount)}`,
+              `Meeshaalee ${totalItems} gaarii keessa jiru, waliigala ${formatCurrency(totalAmount)}`,
+            )
+          : ""}
+      </span>
+      {totalItems > 0 && (
     <div
       className={`fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl ${className}`}
     >
@@ -83,5 +92,7 @@ export default function CartBar({
 
       {children}
     </div>
+      )}
+    </>
   );
 }

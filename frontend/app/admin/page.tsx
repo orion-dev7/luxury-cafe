@@ -417,6 +417,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
+        as="h1"
         eyebrow={t("Today", "ዛሬ", "Har'a")}
         title={t("Command center", "የትዕዛዝ ማዕከል", "Giddu-gala Ajajaa")}
         subtitle={

@@ -682,7 +682,7 @@ export default function AdminTablesPage() {
               <a
                 href={qrUrl}
                 download={`table-${qrTarget?.tableNumber ?? ""}-qr.png`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant/60 px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-outline-variant/60 px-3 text-xs font-semibold text-on-surface hover:bg-surface-container"
               >
                 <Download className="w-3.5 h-3.5" />
                 {t("Download PNG", "PNG አውርድ", "PNG Buusi")}
@@ -714,7 +714,7 @@ export default function AdminTablesPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-on-primary"
               >
                 <Printer className="w-3.5 h-3.5" />
                 {t("Print", "አትም", "Maxxansi")}
@@ -722,7 +722,7 @@ export default function AdminTablesPage() {
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
-                className="rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700"
+                className="inline-flex h-11 items-center rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
               >
                 {t("Close", "ዝጋ", "Cufi")}
               </button>
@@ -731,9 +731,9 @@ export default function AdminTablesPage() {
 
           <div className="print-isolated qr-sheet-print mx-auto max-w-5xl p-6">
             <div className="mb-6 text-center">
-              <h1 className="text-2xl font-black">
+              <p className="text-2xl font-black">
                 {sheetData.branch.name}
-              </h1>
+              </p>
               {sheetData.branch.nameAm && (
                 <p className="text-sm text-neutral-600">
                   {sheetData.branch.nameAm}
@@ -756,7 +756,7 @@ export default function AdminTablesPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.qrDataUrl}
-                      alt={`Table ${item.tableNumber} QR`}
+                      alt={`${t("Table", "ጠረጴዛ", "Minii")} ${item.tableNumber} ${t("QR code", "QR ኮድ", "QR koodii")}`}
                       className="h-44 w-44"
                     />
                     <p className="mt-3 text-lg font-black">
