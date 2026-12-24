@@ -252,6 +252,14 @@ function isHttpUrl(value: string | undefined | null): value is string {
   return Boolean(value && /^https?:\/\//i.test(value.trim()));
 }
 
+const DEFAULT_SOCIAL_URLS: Record<string, string> = {
+  facebook: "https://www.facebook.com",
+  instagram: "https://www.instagram.com",
+  youtube: "https://www.youtube.com",
+  tiktok: "https://www.tiktok.com",
+  x: "https://x.com",
+};
+
 /**
  * Premium slide-in customer navigation drawer.
  * Portaled above the page, with focus trapping, scroll locking, swipe-to-close
@@ -406,41 +414,55 @@ export default function MenuDrawer({
     },
   ];
 
-  const configuredUrl = (value: string | undefined) =>
-    isHttpUrl(value) ? value.trim() : "";
+  const configuredUrl = (
+    value: string | undefined,
+    fallback: string,
+  ) => (isHttpUrl(value) ? value.trim() : fallback);
 
   const allSocials: SocialItem[] = [
     {
       id: "facebook",
       label: ["Facebook", "Facebook", "Facebook"],
-      href:
-        activeSocialUrl(["facebook"]) || configuredUrl(settings.facebookUrl),
+      href: configuredUrl(
+        activeSocialUrl(["facebook"]) || settings.facebookUrl,
+        DEFAULT_SOCIAL_URLS.facebook,
+      ),
       icon: FacebookGlyph,
     },
     {
       id: "instagram",
       label: ["Instagram", "Instagram", "Instagram"],
-      href:
-        activeSocialUrl(["instagram"]) || configuredUrl(settings.instagramUrl),
+      href: configuredUrl(
+        activeSocialUrl(["instagram"]) || settings.instagramUrl,
+        DEFAULT_SOCIAL_URLS.instagram,
+      ),
       icon: InstagramGlyph,
     },
     {
       id: "youtube",
       label: ["YouTube", "YouTube", "YouTube"],
-      href: activeSocialUrl(["youtube"]) || configuredUrl(settings.youtubeUrl),
+      href: configuredUrl(
+        activeSocialUrl(["youtube"]) || settings.youtubeUrl,
+        DEFAULT_SOCIAL_URLS.youtube,
+      ),
       icon: YouTubeGlyph,
     },
     {
       id: "tiktok",
       label: ["TikTok", "TikTok", "TikTok"],
-      href: activeSocialUrl(["tiktok"]) || configuredUrl(settings.tiktokUrl),
+      href: configuredUrl(
+        activeSocialUrl(["tiktok"]) || settings.tiktokUrl,
+        DEFAULT_SOCIAL_URLS.tiktok,
+      ),
       icon: TikTokGlyph,
     },
     {
       id: "x",
       label: ["X", "X", "X"],
-      href:
-        activeSocialUrl(["x", "twitter"]) || configuredUrl(settings.xUrl),
+      href: configuredUrl(
+        activeSocialUrl(["x", "twitter"]) || settings.xUrl,
+        DEFAULT_SOCIAL_URLS.x,
+      ),
       icon: XGlyph,
     },
   ];
