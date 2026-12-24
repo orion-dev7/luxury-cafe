@@ -59,10 +59,10 @@ export default function LanguageSwitcher({
     <div
       role="group"
       aria-label={groupLabel}
-      className={`inline-flex items-center gap-0.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-0.5 ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-full border border-outline-variant/70 bg-surface-container-lowest p-0.5 shadow-xs ${className}`}
     >
       <Globe
-        className="mx-1.5 hidden h-3.5 w-3.5 text-on-surface-faint sm:block"
+        className="ml-1.5 mr-0.5 hidden h-3.5 w-3.5 text-primary/70 sm:block"
         aria-hidden="true"
       />
       {LOCALES.map((locale) => {
@@ -75,10 +75,10 @@ export default function LanguageSwitcher({
             aria-pressed={active}
             aria-label={LOCALE_LABELS[locale]}
             title={LOCALE_LABELS[locale]}
-            className={`flex h-11 min-w-11 items-center justify-center rounded-md px-1.5 text-[10px] font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+            className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-[10px] font-bold uppercase tracking-wide transition-all cursor-pointer ${
               active
-                ? "bg-primary text-on-primary"
-                : "text-on-surface-muted hover:bg-surface-container"
+                ? "bg-primary text-on-primary shadow-sm"
+                : "text-on-surface-muted hover:bg-surface-container hover:text-on-surface"
             }`}
           >
             {SHORT_LABELS[locale]}
