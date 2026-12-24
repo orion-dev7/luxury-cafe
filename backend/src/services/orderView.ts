@@ -84,6 +84,7 @@ export const serializePublicOrder = (
   },
   items: items.map((item) => ({
     id: item._id,
+    foodId: item.foodId,
     name: item.name,
     nameAm: item.nameAm,
     nameOm: item.nameOm,

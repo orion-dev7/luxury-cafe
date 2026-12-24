@@ -43,6 +43,13 @@ export interface AddToCartOptions {
   notes?: string;
 }
 
+export interface ReplaceCartLine {
+  food: Food;
+  quantity: number;
+  selectedOptionIds?: string[];
+  notes?: string;
+}
+
 export interface LastAddedItem {
   id: string;
   foodName: string;
@@ -62,6 +69,8 @@ interface CartContextType {
   updateQuantity: (lineId: string, delta: number) => void;
   updateItemNotes: (lineId: string, notes: string) => void;
   clearCart: () => void;
+  /** Replace the whole cart atomically (used by "order again"). */
+  replaceCart: (lines: ReplaceCartLine[]) => void;
   totalAmount: number;
   totalItems: number;
   tableNumber: string;
@@ -391,6 +400,50 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const replaceCart = useCallback((lines: ReplaceCartLine[]) => {
+    const next: CartItem[] = [];
+    for (const line of lines) {
+      if (!line || !line.food) continue;
+      const quantity = Math.max(
+        1,
+        Math.min(99, Math.floor(Number(line.quantity) || 1)),
+      );
+      const selectedOptions = buildSelectedOptions(
+        line.food,
+        Array.isArray(line.selectedOptionIds) ? line.selectedOptionIds : [],
+      );
+      const notes = normalizeNotes(line.notes) || undefined;
+      const unitPrice = computeUnitPrice(line.food.price, selectedOptions);
+      const lineKey = cartLineKey(
+        line.food.id,
+        optionIdsFromSnapshots(selectedOptions),
+        notes,
+      );
+      const existing = next.find((item) => item.lineKey === lineKey);
+      if (existing) {
+        existing.quantity = Math.min(99, existing.quantity + quantity);
+        continue;
+      }
+      next.push({
+        id: nextLineId(),
+        lineKey,
+        food: line.food,
+        quantity,
+        notes,
+        selectedOptions,
+        unitPrice,
+      });
+    }
+    setCart(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // storage unavailable — keep the in-memory cart
+      }
+    }
+  }, []);
+
   const { totalAmount, totalItems } = useMemo(() => cartTotals(cart), [cart]);
 
   const value = useMemo(
@@ -402,6 +455,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       updateItemNotes,
       clearCart,
+      replaceCart,
       totalAmount,
       totalItems,
       tableNumber,
@@ -420,6 +474,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       updateItemNotes,
       clearCart,
+      replaceCart,
       totalAmount,
       totalItems,
       tableNumber,

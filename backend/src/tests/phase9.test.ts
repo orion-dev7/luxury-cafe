@@ -323,6 +323,7 @@ describe('public order serializer (9F)', () => {
       [
         {
           _id: 'item-1',
+          foodId: FOOD_ID,
           name: 'Doro Wat',
           basePrice: 300,
           optionsPrice: 100,
@@ -349,6 +350,7 @@ describe('public order serializer (9F)', () => {
       { status: OrderStatus.AWAITING_PAYMENT, at, note: 'created' },
     ]);
     expect(payload.statusHistory[0]).not.toHaveProperty('by');
+    expect(payload.items[0].foodId).toBe(FOOD_ID);
     expect(payload.items[0].selectedOptions[0]).toMatchObject({
       optionName: 'Hot',
       priceDelta: 50,

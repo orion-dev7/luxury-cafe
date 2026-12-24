@@ -1,0 +1,281 @@
+import { describe, expect, it } from "vitest";
+import type { Food } from "@/types";
+import {
+  analyzeCartAgainstMenu,
+  firstInvalidCheckoutField,
+  formatPhoneInput,
+  isValidPhone,
+  isValidTableNumber,
+  mapCheckoutServerError,
+  validateCheckout,
+  type CheckoutValidationInput,
+} from "@/lib/checkout";
+
+const validInput: CheckoutValidationInput = {
+  customerName: "Hana Bekele",
+  customerPhone: "0911 234 567",
+  orderType: "PICKUP",
+  tableNumber: "",
+  deliveryEnabled: true,
+  zoneNames: ["Bole"],
+  deliveryZoneName: "",
+  deliveryLine1: "",
+  itemCount: 2,
+};
+
+const food = (overrides: Partial<Food> = {}): Food =>
+  ({
+    id: "food-1",
+    branchId: "b1",
+    categoryId: "c1",
+    name: "Doro Wat",
+    price: 300,
+    imageUrls: [],
+    isAvailable: true,
+    isPopular: true,
+    isChefRecommended: false,
+    isNewItem: false,
+    isVegetarian: false,
+    isVegan: false,
+    isHalal: true,
+    isSpicy: false,
+    containsNuts: false,
+    isGlutenFree: false,
+    ...overrides,
+  }) as Food;
+
+describe("phone input mask", () => {
+  it("formats local, international and bare mobile numbers", () => {
+    expect(formatPhoneInput("0911234567")).toBe("0911 234 567");
+    expect(formatPhoneInput("+251911234567")).toBe("+251 911 234 567");
+    expect(formatPhoneInput("251911234567")).toBe("+251 911 234 567");
+    expect(formatPhoneInput("911234567")).toBe("0911 234 567");
+    expect(formatPhoneInput("+251 911 234 567 999")).toBe(
+      "+251 911 234 567",
+    );
+    expect(formatPhoneInput("abc")).toBe("");
+    expect(formatPhoneInput("+")).toBe("+");
+  });
+
+  it("validates the Ethiopian mobile shapes accepted by the backend", () => {
+    expect(isValidPhone("0911234567")).toBe(true);
+    expect(isValidPhone("0711234567")).toBe(true);
+    expect(isValidPhone("+251 911 234 567")).toBe(true);
+    expect(isValidPhone("251911234567")).toBe(true);
+    expect(isValidPhone("911234567")).toBe(true);
+    expect(isValidPhone("091123456")).toBe(false);
+    expect(isValidPhone("0811234567")).toBe(false);
+    expect(isValidPhone("")).toBe(false);
+    expect(isValidPhone("not a phone")).toBe(false);
+  });
+
+  it("validates positive whole table numbers", () => {
+    expect(isValidTableNumber("7")).toBe(true);
+    expect(isValidTableNumber(" 12 ")).toBe(true);
+    expect(isValidTableNumber("0")).toBe(false);
+    expect(isValidTableNumber("1.5")).toBe(false);
+    expect(isValidTableNumber("abc")).toBe(false);
+  });
+});
+
+describe("validateCheckout", () => {
+  it("accepts a valid pickup order", () => {
+    expect(validateCheckout(validInput)).toEqual({});
+  });
+
+  it("returns inline errors for name, phone and empty cart", () => {
+    const errors = validateCheckout({
+      ...validInput,
+      customerName: " ",
+      customerPhone: "123",
+      itemCount: 0,
+    });
+    expect(errors).toEqual({
+      customerName: "nameRequired",
+      customerPhone: "phoneInvalid",
+      items: "itemsEmpty",
+    });
+    expect(firstInvalidCheckoutField(errors)).toBe("customerName");
+
+    const shortName = validateCheckout({
+      ...validInput,
+      customerName: "A",
+      customerPhone: "",
+    });
+    expect(shortName.customerName).toBe("nameTooShort");
+    expect(shortName.customerPhone).toBe("phoneRequired");
+  });
+
+  it("requires a table number or QR token for dine-in", () => {
+    expect(
+      validateCheckout({ ...validInput, orderType: "DINE_IN" }).tableNumber,
+    ).toBe("tableRequired");
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "abc",
+      }).tableNumber,
+    ).toBe("tableInvalid");
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "4",
+      }),
+    ).toEqual({});
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "",
+        hasTableToken: true,
+      }),
+    ).toEqual({});
+  });
+
+  it("validates delivery availability, zone and address", () => {
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DELIVERY",
+        deliveryEnabled: false,
+      }).orderType,
+    ).toBe("deliveryDisabled");
+
+    const missing = validateCheckout({
+      ...validInput,
+      orderType: "DELIVERY",
+      deliveryZoneName: "Unknown",
+      deliveryLine1: "",
+    });
+    expect(missing.deliveryZoneName).toBe("zoneRequired");
+    expect(missing.deliveryLine1).toBe("addressRequired");
+
+    const tooShort = validateCheckout({
+      ...validInput,
+      orderType: "DELIVERY",
+      deliveryZoneName: "Bole",
+      deliveryLine1: "abc",
+    });
+    expect(tooShort.deliveryLine1).toBe("addressTooShort");
+
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DELIVERY",
+        deliveryZoneName: "Bole",
+        deliveryLine1: "Bole Road, Building 4",
+      }),
+    ).toEqual({});
+  });
+});
+
+describe("mapCheckoutServerError", () => {
+  it("maps pricing error codes to fields", () => {
+    expect(mapCheckoutServerError({ code: "FOOD_SOLD_OUT" })).toEqual({
+      field: "items",
+      code: "itemsChanged",
+    });
+    expect(mapCheckoutServerError({ code: "MIN_ORDER" })).toEqual({
+      field: "items",
+      code: "minOrder",
+    });
+    expect(mapCheckoutServerError({ code: "INVALID_ZONE" })).toEqual({
+      field: "deliveryZoneName",
+      code: "zoneRequired",
+    });
+    expect(
+      mapCheckoutServerError({ code: "OPTION_REQUIRED", message: "irrelevant" }),
+    ).toEqual({ field: "items", code: "itemsChanged" });
+  });
+
+  it("falls back to readable message matching", () => {
+    expect(
+      mapCheckoutServerError({ message: "This branch is not accepting orders right now" }),
+    ).toEqual({ field: null, code: "branchClosed" });
+    expect(
+      mapCheckoutServerError({ message: "A delivery address is required" }),
+    ).toEqual({ field: "deliveryLine1", code: "addressRequired" });
+    expect(
+      mapCheckoutServerError({ message: "A valid phone number is required" }),
+    ).toEqual({ field: "customerPhone", code: "phoneInvalid" });
+    expect(mapCheckoutServerError({ message: "Server exploded" })).toEqual({
+      field: null,
+      code: "serverGeneric",
+    });
+  });
+});
+
+describe("analyzeCartAgainstMenu", () => {
+  const line = (overrides: Record<string, unknown> = {}) => ({
+    id: "line-1",
+    food: food(),
+    quantity: 1,
+    unitPrice: 300,
+    selectedOptions: [],
+    ...overrides,
+  });
+
+  it("is quiet when the cart matches the live menu", () => {
+    expect(analyzeCartAgainstMenu([line()], [food()])).toEqual([]);
+  });
+
+  it("flags sold-out or missing dishes as unavailable", () => {
+    expect(
+      analyzeCartAgainstMenu([line()], [food({ isSoldOut: true })]),
+    ).toEqual([
+      {
+        kind: "unavailable",
+        lineId: "line-1",
+        name: "Doro Wat",
+        nameAm: undefined,
+        nameOm: undefined,
+      },
+    ]);
+    expect(analyzeCartAgainstMenu([line()], [])[0]?.kind).toBe("unavailable");
+  });
+
+  it("flags price changes and invalid option selections", () => {
+    const changed = analyzeCartAgainstMenu([line()], [food({ price: 350 })]);
+    expect(changed[0]).toMatchObject({
+      kind: "price_changed",
+      previousUnitPrice: 300,
+      currentUnitPrice: 350,
+    });
+
+    const optionFood = food({
+      price: 300,
+      optionGroups: [
+        {
+          id: "g1",
+          name: "Size",
+          required: true,
+          maxSelections: 1,
+          options: [
+            { id: "small", name: "Small", priceDelta: 0 },
+            { id: "large", name: "Large", priceDelta: 50 },
+          ],
+        },
+      ],
+    });
+    expect(
+      analyzeCartAgainstMenu(
+        [line({ selectedOptions: [{ optionId: "missing" }] })],
+        [optionFood],
+      )[0]?.kind,
+    ).toBe("options_changed");
+
+    expect(
+      analyzeCartAgainstMenu(
+        [
+          line({
+            selectedOptions: [{ optionId: "large" }],
+            unitPrice: 350,
+          }),
+        ],
+        [optionFood],
+      ),
+    ).toEqual([]);
+  });
+});

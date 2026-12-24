@@ -1,10 +1,12 @@
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -109,7 +111,8 @@ export async function fetcher<T>(
 
     throw new ApiError(
       errorData.message || "API Request failed",
-      response.status
+      response.status,
+      typeof errorData.code === "string" ? errorData.code : undefined,
     );
   }
 

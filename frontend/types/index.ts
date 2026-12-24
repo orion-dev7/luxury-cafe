@@ -404,6 +404,7 @@ export interface AdminOrder {
 
 export interface PublicOrderItem {
   id: string;
+  foodId?: string;
   name: string;
   nameAm?: string;
   nameOm?: string;

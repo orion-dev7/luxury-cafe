@@ -29,6 +29,12 @@ export default function PrintableReceipt({ order }: PrintableReceiptProps) {
   const itemName = (item: PublicOrder["items"][number]) =>
     selectReceiptItemName(item, itemLanguage);
 
+  const optionName = (option: { optionName: string; optionNameAm?: string; optionNameOm?: string }) => {
+    if (itemLanguage === "am") return option.optionNameAm || option.optionName;
+    if (itemLanguage === "om") return option.optionNameOm || option.optionName;
+    return option.optionName;
+  };
+
   const branchName = t(branch?.name || "", branch?.nameAm, branch?.nameOm);
   const orderType = ORDER_TYPE_LABELS[order.orderType] ?? [
     order.orderType,
@@ -118,6 +124,11 @@ export default function PrintableReceipt({ order }: PrintableReceiptProps) {
                 {formatCurrency(item.subtotal)}
               </span>
             </div>
+            {item.selectedOptions && item.selectedOptions.length > 0 && (
+              <p className="pl-3 text-[9px] text-black/70">
+                {item.selectedOptions.map(optionName).join(" · ")}
+              </p>
+            )}
             {item.notes && (
               <p className="pl-3 text-[9px] text-black/70">{item.notes}</p>
             )}
