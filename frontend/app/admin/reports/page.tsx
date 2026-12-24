@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Banknote,
+  ChevronDown,
   Clock,
   Download,
   FileText,
@@ -53,6 +54,21 @@ const PRESET_LABELS: Record<ReportPreset, [string, string, string]> = {
   custom: ["Custom", "ብጁ", "Madda"],
 };
 
+const DAY_PREVIEW_LIMIT = 14;
+
+const EXPORT_OPTIONS: Array<{
+  type: ReportExportType;
+  label: [string, string, string];
+}> = [
+  { type: "orders", label: ["Orders CSV", "የትዕዛዞች CSV", "CSV Ajajawwan"] },
+  { type: "items", label: ["Items CSV", "የእቃዎች CSV", "CSV Meeshaalee"] },
+  { type: "days", label: ["Days CSV", "የቀኖች CSV", "CSV Guyyaa"] },
+  {
+    type: "payments",
+    label: ["Payments CSV", "የክፍያዎች CSV", "CSV Kaffaltiiwwan"],
+  },
+];
+
 function formatDeltaPercent(percent: number | null): string {
   if (percent === null) return "";
   const rounded = Math.round(percent * 10) / 10;
@@ -71,6 +87,30 @@ export default function AdminReportsPage() {
   const [customTo, setCustomTo] = useState(initialRange.to);
   const [compare, setCompare] = useState(true);
   const [exporting, setExporting] = useState<ReportExportType | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [showAllDays, setShowAllDays] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   const resolved = resolveReportRange({
     preset,
@@ -141,13 +181,18 @@ export default function AdminReportsPage() {
         type: "success",
       });
     } catch (err) {
+      console.error("Failed to export report", err);
       toast({
         title: t(
           "Could not export report",
           "ሪፖርቱን መላክ አልተቻለም",
           "Gabaasa erguu hin dandeenye",
         ),
-        description: err instanceof Error ? err.message : undefined,
+        description: t(
+          "Please check your connection and try again.",
+          "እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+          "Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+        ),
         type: "error",
       });
     } finally {
@@ -162,10 +207,11 @@ export default function AdminReportsPage() {
       ? reportSummaryDeltas(summary, previousSummary)
       : null;
 
-  const maxDayRevenue = Math.max(
-    1,
-    ...(data?.byDay ?? []).map((day) => day.revenue),
-  );
+  const allDays = data?.byDay ?? [];
+  const visibleDays = showAllDays
+    ? allDays
+    : allDays.slice(-DAY_PREVIEW_LIMIT);
+  const maxDayRevenue = Math.max(1, ...allDays.map((day) => day.revenue));
 
   const summaryCards: Array<{
     key: SummaryMetricKey;
@@ -282,7 +328,7 @@ export default function AdminReportsPage() {
             ariaLabel={t("Report date range", "የሪፖርት ቀን ክልል", "Gosa guyyaa gabaasaa")}
             size="sm"
           />
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={compare}
@@ -312,7 +358,7 @@ export default function AdminReportsPage() {
                 value={customFrom}
                 max={customTo || undefined}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -328,7 +374,7 @@ export default function AdminReportsPage() {
                 value={customTo}
                 min={customFrom || undefined}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -357,47 +403,61 @@ export default function AdminReportsPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div ref={exportMenuRef} className="relative">
             <Button
               variant="secondary"
               size="sm"
+              className="min-h-11"
               icon={<Download className="w-3.5 h-3.5" />}
-              loading={exporting === "orders"}
               disabled={rangeInvalid || Boolean(exporting)}
-              onClick={() => handleExport("orders")}
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              onClick={() => setExportMenuOpen((value) => !value)}
             >
-              {t("Orders CSV", "የትዕዛዞች CSV", "CSV Ajajawwan")}
+              {exporting
+                ? t("Exporting…", "በመላክ ላይ…", "Ergaa jira…")
+                : t("Export CSV", "CSV ላክ", "CSV Ergi")}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  exportMenuOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5" />}
-              loading={exporting === "items"}
-              disabled={rangeInvalid || Boolean(exporting)}
-              onClick={() => handleExport("items")}
-            >
-              {t("Items CSV", "የእቃዎች CSV", "CSV Meeshaalee")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5" />}
-              loading={exporting === "days"}
-              disabled={rangeInvalid || Boolean(exporting)}
-              onClick={() => handleExport("days")}
-            >
-              {t("Days CSV", "የቀኖች CSV", "CSV Guyyaa")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5" />}
-              loading={exporting === "payments"}
-              disabled={rangeInvalid || Boolean(exporting)}
-              onClick={() => handleExport("payments")}
-            >
-              {t("Payments CSV", "የክፍያዎች CSV", "CSV Kaffaltiiwwan")}
-            </Button>
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t("Export report", "ሪፖርት ላክ", "Gabaasa ergi")}
+                className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-1 shadow-lg"
+              >
+                {EXPORT_OPTIONS.map((option) => (
+                  <button
+                    key={option.type}
+                    type="button"
+                    role="menuitem"
+                    disabled={Boolean(exporting)}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      void handleExport(option.type);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-50"
+                  >
+                    <span>{t(...option.label)}</span>
+                    {exporting === option.type ? (
+                      <span
+                        className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Download
+                        className="h-3.5 w-3.5 text-on-surface-faint"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -514,7 +574,7 @@ export default function AdminReportsPage() {
                 />
               ) : (
                 <div className="p-5 space-y-3">
-                  {data.byDay.map((day) => (
+                  {visibleDays.map((day) => (
                     <div key={day.date} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-on-surface tabular-nums">
@@ -546,6 +606,32 @@ export default function AdminReportsPage() {
                       </div>
                     </div>
                   ))}
+                  {allDays.length > DAY_PREVIEW_LIMIT && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/40 pt-3">
+                      <p className="text-[11px] font-medium text-on-surface-faint">
+                        {showAllDays
+                          ? t(
+                              `Showing all ${allDays.length} days`,
+                              `ሁሉም ${allDays.length} ቀናት ታይተዋል`,
+                              `Guyyoota ${allDays.length} hundi mul'atan`,
+                            )
+                          : t(
+                              `Showing latest ${DAY_PREVIEW_LIMIT} of ${allDays.length} days`,
+                              `የመጨረሻዎቹ ${DAY_PREVIEW_LIMIT} ከ${allDays.length} ቀናት ታይተዋል`,
+                              `Guyyoota ${DAY_PREVIEW_LIMIT} dhiyoo ${allDays.length} keessaa mul'atan`,
+                            )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDays((value) => !value)}
+                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-primary hover:underline"
+                      >
+                        {showAllDays
+                          ? t("Show less", "ያነሰ አሳይ", "Xiqqaa agarsiisi")
+                          : t("Show all", "ሁሉንም አሳይ", "Hunda agarsiisi")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -581,7 +667,8 @@ export default function AdminReportsPage() {
                   className="py-10"
                 />
               ) : (
-                <table className="w-full text-xs">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[360px] text-xs">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
                       <th className="px-5 py-2.5 font-bold">
@@ -611,6 +698,7 @@ export default function AdminReportsPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </section>
           </div>
@@ -649,7 +737,8 @@ export default function AdminReportsPage() {
                 className="py-10"
               />
             ) : (
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[360px] text-xs">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-wider text-on-surface-faint">
                     <th className="px-5 py-2.5 font-bold">
@@ -679,6 +768,7 @@ export default function AdminReportsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
 
@@ -727,7 +817,7 @@ export default function AdminReportsPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-on-surface truncate">
-                        {item.name}
+                        {t(item.name, item.nameAm, item.nameOm)}
                       </span>
                       <span className="block text-[11px] text-on-surface-faint">
                         <span className="tabular-nums">{item.quantity}</span>{" "}

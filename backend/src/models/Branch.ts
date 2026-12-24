@@ -95,8 +95,8 @@ const BranchSchema: Schema = new Schema(
     bannerUrl: { type: String },
     settings: {
       logoUrl: String,
-      primaryColor: { type: String, default: '#1E3A8A' },
-      secondaryColor: { type: String, default: '#3B82F6' },
+      primaryColor: { type: String, default: '#8c5e24' },
+      secondaryColor: { type: String, default: '#7a2e2e' },
       bannerUrl: String,
       printProfile: {
         paperWidth: { type: Number, enum: [58, 80], default: 80 },

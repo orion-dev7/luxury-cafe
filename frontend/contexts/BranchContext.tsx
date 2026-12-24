@@ -22,6 +22,10 @@ interface BranchContextProps {
   showAllBranchesOption: boolean;
   /** Current user's role — OWNER or ADMIN. */
   userRole: string | null;
+  /** Register a guard that can veto a branch switch (e.g. unsaved edits). */
+  registerBranchChangeGuard: (
+    guard: ((nextBranchId: string) => boolean) | null,
+  ) => void;
 }
 
 const BranchContext = createContext<BranchContextProps | null>(null);
@@ -53,6 +57,16 @@ export const BranchProvider = ({
   );
   const [loading, setLoading] = useState<boolean>(true);
   const selectedBranchRef = useRef<Branch | null>(null);
+  const branchChangeGuardRef = useRef<((nextBranchId: string) => boolean) | null>(
+    null,
+  );
+
+  const registerBranchChangeGuard = useCallback(
+    (guard: ((nextBranchId: string) => boolean) | null) => {
+      branchChangeGuardRef.current = guard;
+    },
+    [],
+  );
 
   const commitSelectedBranch = useCallback((branch: Branch | null) => {
     selectedBranchRef.current = branch;
@@ -153,6 +167,12 @@ export const BranchProvider = ({
     if (branchId === "") {
       // "All Branches" — only owners can do this.
       if (showAllBranchesOption) {
+        if (
+          branchChangeGuardRef.current &&
+          !branchChangeGuardRef.current(branchId)
+        ) {
+          return;
+        }
         commitSelectedBranch(null);
         if (typeof window !== "undefined") {
           localStorage.removeItem("selectedBranchId");
@@ -163,6 +183,12 @@ export const BranchProvider = ({
 
     const branch = branches.find((b) => b.id === branchId);
     if (branch) {
+      if (
+        branchChangeGuardRef.current &&
+        !branchChangeGuardRef.current(branchId)
+      ) {
+        return;
+      }
       commitSelectedBranch(branch);
       if (typeof window !== "undefined") {
         localStorage.setItem("selectedBranchId", branch.id);
@@ -184,6 +210,7 @@ export const BranchProvider = ({
         canSwitchBranch,
         showAllBranchesOption,
         userRole,
+        registerBranchChangeGuard,
       }}
     >
       {children}

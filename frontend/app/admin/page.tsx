@@ -22,6 +22,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { OrderStatus } from "@/types";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -233,7 +234,7 @@ export default function AdminDashboardPage() {
           "ቅርንጫፉን ማዘመን አልተቻለም",
           "Damee haaromsuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -257,7 +258,7 @@ export default function AdminDashboardPage() {
           "ትዕዛዙን ማዘመን አልተቻለም",
           "Ajaja haaromsuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -334,6 +335,11 @@ export default function AdminDashboardPage() {
     paymentsQuery.data,
     now,
   );
+
+  const orderAttentionCount = attention.filter(
+    (item) => item.kind === "stalled_order",
+  ).length;
+  const paymentAttentionCount = attention.length - orderAttentionCount;
 
   const comparison = data.comparison;
   const reviewDelta = comparison
@@ -627,12 +633,24 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           {attention.length > 0 && (
-            <Link
-              href="/admin/payments"
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              {t("Open payments", "ክፍያዎችን ክፈት", "Kaffaltiiwwan Bani")}
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {orderAttentionCount > 0 && (
+                <Link
+                  href="/admin/orders"
+                  className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary-container/50"
+                >
+                  {t("Open orders", "ትዕዛዞችን ክፈት", "Ajajawwan Bani")}
+                </Link>
+              )}
+              {paymentAttentionCount > 0 && (
+                <Link
+                  href="/admin/payments"
+                  className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary-container/50"
+                >
+                  {t("Open payments", "ክፍያዎችን ክፈት", "Kaffaltiiwwan Bani")}
+                </Link>
+              )}
+            </div>
           )}
         </div>
 
@@ -864,7 +882,7 @@ export default function AdminDashboardPage() {
                       </span>
                       {actions[0] && (
                         <Button
-                          size="sm"
+                          size="sm" className="min-h-11"
                           variant={actions[0].primary ? "primary" : "secondary"}
                           loading={
                             statusMutation.isPending &&
@@ -914,7 +932,7 @@ export default function AdminDashboardPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-semibold text-on-surface">
-                      {item.name}
+                      {t(item.name, item.nameAm, item.nameOm)}
                     </span>
                     <span className="block text-[11px] text-on-surface-faint tabular-nums">
                       {item.quantity} × · {formatCurrency(item.revenue)}

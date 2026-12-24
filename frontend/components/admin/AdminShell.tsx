@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useBranch, BranchProvider } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAdminSSE } from "@/hooks/useAdminSSE";
@@ -42,6 +42,22 @@ function getServerSnapshot() {
   return false;
 }
 
+const MOBILE_QUERY = "(max-width: 767px)";
+
+function subscribeMobile(onStoreChange: () => void) {
+  const mql = window.matchMedia(MOBILE_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getMobileSnapshot() {
+  return typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+}
+
+function getMobileServerSnapshot() {
+  return false;
+}
+
 function AdminShellInner({
   children,
   userProfile,
@@ -55,6 +71,20 @@ function AdminShellInner({
   const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const isMobile = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getMobileServerSnapshot,
+  );
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarTriggerRef = useRef<HTMLElement | null>(null);
+
+  const openMobileMenu = (trigger?: HTMLElement | null) => {
+    sidebarTriggerRef.current = trigger ?? null;
+    setMobileMenuOpen(true);
+  };
+  const closeMobileMenu = () => setMobileMenuOpen(false);
   // Server 403s are scoped to the pathname they occurred on; navigating away
   // naturally invalidates the entry without a clearing effect.
   const [serverDenied, setServerDenied] = useState<{
@@ -124,15 +154,62 @@ function AdminShellInner({
     if (item) bottomNav.push(item);
   }
 
-  // Close the mobile drawer with Escape.
+  // Mobile sidebar: dialog semantics, scroll lock, focus trap and restore.
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!isMobile || !mobileMenuOpen) return;
+    const panel = sidebarRef.current;
+    const fallbackTrigger = menuButtonRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const getFocusable = () =>
+      panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((el) => el.offsetParent !== null)
+        : [];
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileMenuOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        e.preventDefault();
+        panel?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
+
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [mobileMenuOpen]);
+    const frame = window.requestAnimationFrame(() => {
+      const focusable = getFocusable();
+      (focusable[0] ?? panel)?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      const target = sidebarTriggerRef.current ?? fallbackTrigger;
+      if (target && typeof target.focus === "function") {
+        window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+      }
+    };
+  }, [isMobile, mobileMenuOpen]);
 
   const currentNav = ADMIN_NAV_ITEMS.find(
     (item) =>
@@ -174,23 +251,12 @@ function AdminShellInner({
       </a>
 
       {/* Mobile top bar */}
-      <div className="no-print md:hidden bg-surface-container-lowest border-b border-outline-variant/60 px-4 py-2.5 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary font-bold text-sm shadow-sm">
-            <Store className="w-4 h-4" />
-          </div>
-          <span className="hidden xs:inline font-semibold text-on-surface text-sm tracking-tight truncate">
-            {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <span
-            className="hidden xs:flex items-center gap-1.5 h-[26px] px-2 rounded-full text-[9px] font-bold uppercase tracking-wider border"
-            title={connectionTitle}
-          >
+      <div className="no-print md:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-outline-variant/60 bg-surface-container-lowest px-3 py-2.5 shadow-xs">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary shadow-sm">
+            <Store className="h-4 w-4" aria-hidden="true" />
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
+              className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface-container-lowest ${
                 connectionStatus === "connected"
                   ? "bg-success"
                   : connectionStatus === "connecting"
@@ -199,22 +265,18 @@ function AdminShellInner({
                       ? "bg-outline"
                       : "bg-danger"
               }`}
+              title={connectionTitle}
+              aria-hidden="true"
             />
-            <span
-              className={
-                connectionStatus === "connected"
-                  ? "text-success"
-                  : connectionStatus === "connecting"
-                    ? "text-warning"
-                    : connectionStatus === "idle"
-                      ? "text-on-surface-faint"
-                      : "text-danger"
-              }
-            >
-              {connectionLabel}
-            </span>
+          </div>
+          <span className="hidden truncate text-sm font-semibold tracking-tight text-on-surface sm:inline">
+            {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
           </span>
+          <span className="sr-only">{connectionLabel}</span>
+          <BranchSwitcher variant="mobile" />
+        </div>
 
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -227,20 +289,28 @@ function AdminShellInner({
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
+          <div className="rounded-full border border-outline-variant/60 bg-surface-container-lowest shadow-xs">
+            <NotificationBell branchId={selectedBranch?.id} />
+          </div>
           <SoundToggle className="h-11 w-11" />
-          <LanguageSwitcher variant="admin" />
 
           <button
+            ref={menuButtonRef}
             type="button"
-            onClick={() => setMobileMenuOpen((current) => !current)}
-            className="touch-target p-1.5 rounded-lg text-on-surface-muted hover:bg-surface-container transition-colors"
+            onClick={(event) =>
+              mobileMenuOpen
+                ? closeMobileMenu()
+                : openMobileMenu(event.currentTarget)
+            }
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted shadow-xs transition-colors hover:bg-surface-container hover:text-on-surface"
             aria-label={t("Toggle navigation", "ዳሰሳ ቀያይር", "Daawwachuu Jijjiiri")}
             aria-expanded={mobileMenuOpen}
+            aria-controls="admin-sidebar"
           >
             {mobileMenuOpen ? (
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" aria-hidden="true" />
             ) : (
-              <Menu className="w-5 h-5" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -250,12 +320,24 @@ function AdminShellInner({
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={closeMobileMenu}
         />
       )}
 
       {/* Sidebar */}
       <aside
+        ref={sidebarRef}
+        id="admin-sidebar"
+        inert={isMobile && !mobileMenuOpen ? true : undefined}
+        aria-hidden={isMobile && !mobileMenuOpen ? true : undefined}
+        role={isMobile && mobileMenuOpen ? "dialog" : undefined}
+        aria-modal={isMobile && mobileMenuOpen ? true : undefined}
+        aria-label={
+          isMobile && mobileMenuOpen
+            ? t("Navigation", "አሰሳ", "Naavii")
+            : undefined
+        }
+        tabIndex={isMobile && mobileMenuOpen ? -1 : undefined}
         className={`
           no-print
           fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50
@@ -270,6 +352,31 @@ function AdminShellInner({
         `}
       >
         <div className="space-y-5">
+          {/* Mobile drawer header */}
+          <div className="flex items-center justify-between gap-3 md:hidden">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold tracking-tight text-on-surface">
+                  {t("Luxury Café", "ላክሸሪ ካፌ", "Luxury Café")}
+                </p>
+                <p className="truncate text-[11px] font-medium text-on-surface-faint">
+                  {t("Branch Management", "የቅርንጫፍ አስተዳደር", "Bulchiinsa Damee")}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeMobileMenu}
+              aria-label={t("Close navigation", "አሰሳ ዝጋ", "Naavii cufi")}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant/60 text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
           {/* Logo */}
           <div className="hidden md:flex items-center space-x-3 px-1">
             <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
@@ -285,12 +392,18 @@ function AdminShellInner({
             </div>
           </div>
 
-          {/* Branch selector */}
+          {/* Branch selector + mobile language */}
           <div className="md:block pt-1">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-faint mb-1.5 px-1">
+            <label className="mb-1.5 block px-1 text-[11px] font-bold uppercase tracking-wider text-on-surface-faint">
               {t("Active Branch", "ንቁ ቅርንጫፍ", "Damee Socho'aa")}
             </label>
             <BranchSwitcher variant="sidebar" />
+            <div className="mt-3 md:hidden">
+              <label className="mb-1.5 block px-1 text-[11px] font-bold uppercase tracking-wider text-on-surface-faint">
+                {t("Language", "ቋንቋ", "Afaan")}
+              </label>
+              <LanguageSwitcher variant="compact" />
+            </div>
           </div>
 
           {/* Navigation */}
@@ -309,7 +422,7 @@ function AdminShellInner({
               return (
                 <div key={item.href}>
                   {showHeader && (
-                    <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-on-surface-faint">
+                    <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-on-surface-faint">
                       {t(...item.section!)}
                     </p>
                   )}
@@ -318,7 +431,7 @@ function AdminShellInner({
                     onClick={() => setMobileMenuOpen(false)}
                     aria-current={isActive ? "page" : undefined}
                     className={`
-                      group flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-semibold
+                      group flex min-h-11 items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-semibold
                       transition-all duration-150 relative
                       ${
                         isActive
@@ -537,7 +650,13 @@ function AdminShellInner({
                 <button
                   key="nav-more"
                   type="button"
-                  onClick={() => setMobileMenuOpen((current) => !current)}
+                  onClick={(event) =>
+                    mobileMenuOpen
+                      ? closeMobileMenu()
+                      : openMobileMenu(event.currentTarget)
+                  }
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="admin-sidebar"
                   aria-label={t("All", "ሁሉም", "Hunda")}
                   className="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl min-h-[58px] transition-colors"
                 >

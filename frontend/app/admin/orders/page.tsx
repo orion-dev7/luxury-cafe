@@ -14,6 +14,7 @@ import {
   BellRing,
   CheckCircle2,
   ChefHat,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -21,12 +22,14 @@ import {
   LayoutGrid,
   List,
   Search,
+  SlidersHorizontal,
   Store,
 } from "lucide-react";
 
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type {
   AdminOrder,
   OrderStatus,
@@ -333,6 +336,7 @@ function AdminOrdersPageInner() {
   const [dateTo, setDateTo] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const dateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
@@ -488,7 +492,7 @@ function AdminOrdersPageInner() {
           "ትዕዛዙን ማዘመን አልተቻለም",
           "Ajaja haaromsuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -521,6 +525,15 @@ function AdminOrdersPageInner() {
     Boolean(dateTo) ||
     Boolean(searchInput);
 
+  const activeFilterCount = [
+    statusTab !== "ALL",
+    orderType !== "ALL",
+    paymentStatus !== "ALL",
+    Boolean(dateFrom),
+    Boolean(dateTo),
+    Boolean(searchInput.trim()),
+  ].filter(Boolean).length;
+
   const clearFilters = () => {
     setStatusTab("ALL");
     setOrderType("ALL");
@@ -548,13 +561,13 @@ function AdminOrdersPageInner() {
       </div>
 
       {/* Filters */}
-      <div className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-xs">
+      <div className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-3 shadow-xs sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-xl bg-surface-container p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("board")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors ${
                 viewMode === "board"
                   ? "bg-surface-container-lowest text-primary shadow-xs"
                   : "text-on-surface-muted hover:text-on-surface"
@@ -566,7 +579,7 @@ function AdminOrdersPageInner() {
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors ${
                 viewMode === "list"
                   ? "bg-surface-container-lowest text-primary shadow-xs"
                   : "text-on-surface-muted hover:text-on-surface"
@@ -577,127 +590,174 @@ function AdminOrdersPageInner() {
             </button>
           </div>
 
-          {viewMode === "list" && (
-            <div className="flex flex-wrap gap-1.5">
-              {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => selectTab(tab.value)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    statusTab === tab.value
-                      ? "bg-primary text-on-primary"
-                      : "bg-surface-container text-on-surface-muted hover:text-on-surface"
-                  }`}
-                >
-                  {t(...tab.label)}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((value) => !value)}
+              aria-expanded={filtersOpen}
+              aria-controls="orders-filters"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface sm:hidden"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("Filters", "ማጣሪያዎች", "Filtoota")}
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  filtersOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hidden min-h-11 sm:inline-flex"
+                onClick={clearFilters}
+              >
+                {t("Clear filters", "ማጣሪያዎችን አጽዳ", "Filtoota qulqulleessi")}
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <div className="relative min-w-48 flex-1">
-            <Search
-              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-faint"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t(
-                "Search order #, name or phone…",
-                "የትዕዛዝ #፣ ስም ወይም ስልክ ይፈልጉ…",
-                "Lakkoofsa ajajaa #, maqaa ykn bilbila barbaadi…",
-              )}
-              className="w-full rounded-xl border border-outline-variant/50 bg-surface-container-lowest py-2 pl-9 pr-3 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
-            />
-          </div>
-          <select
-            value={orderType}
-            onChange={(e) => {
-              setOrderType(e.target.value as OrderType | "ALL");
-              setPage(1);
-            }}
-            className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
-            aria-label={t("Order type", "የትዕዛዝ ዓይነት", "Gosa ajajaa")}
-          >
-            <option value="ALL">
-              {t("All Types", "ሁሉም ዓይነቶች", "Gosoota Hunda")}
-            </option>
-            <option value="DINE_IN">
-              {t("Dine-in", "በቦታው", "Asitti Nyaachuu")}
-            </option>
-            <option value="PICKUP">{t("Pickup", "መውሰድ", "Fudhachuu")}</option>
-            <option value="DELIVERY">
-              {t("Delivery", "ማድረስ", "Geessuu")}
-            </option>
-          </select>
-          <select
-            value={paymentStatus}
-            onChange={(e) => {
-              setPaymentStatus(e.target.value as PaymentStatus | "ALL");
-              setPage(1);
-            }}
-            className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
-            aria-label={t("Payment status", "የክፍያ ሁኔታ", "Haala kaffaltii")}
-          >
-            <option value="ALL">
-              {t(
-                "All Payment Statuses",
-                "ሁሉም የክፍያ ሁኔታዎች",
-                "Haalota Kaffaltii Hunda",
-              )}
-            </option>
-            {PAYMENT_STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {t(...statusMetaOf(PAYMENT_STATUS_META, status).label)}
-              </option>
+        {viewMode === "list" && (
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => selectTab(tab.value)}
+                aria-pressed={statusTab === tab.value}
+                className={`inline-flex min-h-11 shrink-0 items-center rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                  statusTab === tab.value
+                    ? "bg-primary text-on-primary"
+                    : "bg-surface-container text-on-surface-muted hover:text-on-surface"
+                }`}
+              >
+                {t(...tab.label)}
+              </button>
             ))}
-          </select>
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="orders-from" className="sr-only">
-              {t("From", "ከ", "Irraa")}
-            </label>
-            <input
-              id="orders-from"
-              type="date"
-              value={dateFrom}
-              max={dateTo || undefined}
+          </div>
+        )}
+
+        <div
+          id="orders-filters"
+          className={`${filtersOpen ? "block" : "hidden"} space-y-2 sm:block`}
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <div className="relative min-w-48 flex-1">
+              <Search
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-faint"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t(
+                  "Search order #, name or phone…",
+                  "የትዕዛዝ #፣ ስም ወይም ስልክ ይፈልጉ…",
+                  "Lakkoofsa ajajaa #, maqaa ykn bilbila barbaadi…",
+                )}
+                aria-label={t("Search orders", "ትዕዛዞችን ፈልግ", "Ajajawwan barbaadi")}
+                className="min-h-11 w-full rounded-xl border border-outline-variant/50 bg-surface-container-lowest py-2 pl-9 pr-3 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:outline-none"
+              />
+            </div>
+            <select
+              value={orderType}
               onChange={(e) => {
-                setDateFrom(e.target.value);
+                setOrderType(e.target.value as OrderType | "ALL");
                 setPage(1);
               }}
-              aria-label={t("From date", "ከቀን", "Guyyaa irraa")}
-              title={t("From date", "ከቀን", "Guyyaa irraa")}
-              className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
-            <span className="text-[11px] text-on-surface-faint">–</span>
-            <label htmlFor="orders-to" className="sr-only">
-              {t("To", "እስከ", "Hanga")}
-            </label>
-            <input
-              id="orders-to"
-              type="date"
-              value={dateTo}
-              min={dateFrom || undefined}
+              className="min-h-11 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
+              aria-label={t("Order type", "የትዕዛዝ ዓይነት", "Gosa ajajaa")}
+            >
+              <option value="ALL">
+                {t("All Types", "ሁሉም ዓይነቶች", "Gosoota Hunda")}
+              </option>
+              <option value="DINE_IN">
+                {t("Dine-in", "በቦታው", "Asitti Nyaachuu")}
+              </option>
+              <option value="PICKUP">{t("Pickup", "መውሰድ", "Fudhachuu")}</option>
+              <option value="DELIVERY">
+                {t("Delivery", "ማድረስ", "Geessuu")}
+              </option>
+            </select>
+            <select
+              value={paymentStatus}
               onChange={(e) => {
-                setDateTo(e.target.value);
+                setPaymentStatus(e.target.value as PaymentStatus | "ALL");
                 setPage(1);
               }}
-              aria-label={t("To date", "እስከ ቀን", "Guyyaa hanga")}
-              title={t("To date", "እስከ ቀን", "Guyyaa hanga")}
-              className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
+              className="min-h-11 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
+              aria-label={t("Payment status", "የክፍያ ሁኔታ", "Haala kaffaltii")}
+            >
+              <option value="ALL">
+                {t(
+                  "All Payment Statuses",
+                  "ሁሉም የክፍያ ሁኔታዎች",
+                  "Haalota Kaffaltii Hunda",
+                )}
+              </option>
+              {PAYMENT_STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {t(...statusMetaOf(PAYMENT_STATUS_META, status).label)}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="orders-from" className="sr-only">
+                {t("From", "ከ", "Irraa")}
+              </label>
+              <input
+                id="orders-from"
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setPage(1);
+                }}
+                aria-label={t("From date", "ከቀን", "Guyyaa irraa")}
+                title={t("From date", "ከቀን", "Guyyaa irraa")}
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none sm:flex-none"
+              />
+              <span className="text-[11px] text-on-surface-faint">–</span>
+              <label htmlFor="orders-to" className="sr-only">
+                {t("To", "እስከ", "Hanga")}
+              </label>
+              <input
+                id="orders-to"
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setPage(1);
+                }}
+                aria-label={t("To date", "እስከ ቀን", "Guyyaa hanga")}
+                title={t("To date", "እስከ ቀን", "Guyyaa hanga")}
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none sm:flex-none"
+              />
+            </div>
           </div>
           {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11 sm:hidden"
+              onClick={clearFilters}
+            >
               {t("Clear filters", "ማጣሪያዎችን አጽዳ", "Filtoota qulqulleessi")}
             </Button>
           )}
         </div>
+
         {dateRangeInvalid && (
           <p className="text-[11px] font-semibold text-danger">
             {t(

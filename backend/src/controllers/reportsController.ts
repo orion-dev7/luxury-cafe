@@ -94,12 +94,24 @@ const buildReport = async (req: Request) => {
   }
   const byPaymentMethod = [...methods.values()].sort((a, b) => b.revenue - a.revenue);
 
-  const itemMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+  const itemMap = new Map<
+    string,
+    { name: string; nameAm?: string; nameOm?: string; quantity: number; revenue: number }
+  >();
   for (const item of items as any[]) {
-    const entry = itemMap.get(item.name) || { name: item.name, quantity: 0, revenue: 0 };
+    const key = item.foodId ? String(item.foodId) : item.name;
+    const entry = itemMap.get(key) || {
+      name: item.name,
+      nameAm: item.nameAm,
+      nameOm: item.nameOm,
+      quantity: 0,
+      revenue: 0,
+    };
+    if (!entry.nameAm && item.nameAm) entry.nameAm = item.nameAm;
+    if (!entry.nameOm && item.nameOm) entry.nameOm = item.nameOm;
     entry.quantity += item.quantity || 0;
     entry.revenue = round2(entry.revenue + (item.subtotal || 0));
-    itemMap.set(item.name, entry);
+    itemMap.set(key, entry);
   }
   const topItems = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
 

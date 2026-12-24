@@ -24,6 +24,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { AdminOrder } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import ErrorState from "@/components/shared/ErrorState";
@@ -181,7 +182,7 @@ function PaymentsPageInner() {
           "ትዕዛዙን የተከፈለ ማድረግ አልተቻለም",
           "Ajaja kaffalameera gochuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -215,7 +216,7 @@ function PaymentsPageInner() {
           "የጥሬ ገንዘብ ክፍያ መመዝገብ አልተቻለም",
           "Kaffaltii maallaqa harkaa galmeessuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -258,7 +259,7 @@ function PaymentsPageInner() {
             <button
               type="button"
               onClick={() => openOrder(order)}
-              className="text-sm font-bold text-on-surface transition-colors hover:text-primary"
+              className="inline-flex min-h-11 items-center text-sm font-bold text-on-surface transition-colors hover:text-primary"
             >
               #{order.orderNumber}
             </button>
@@ -324,7 +325,7 @@ function PaymentsPageInner() {
           <Button
             variant="secondary"
             size="sm"
-            icon={<Eye className="h-3.5 w-3.5" />}
+            icon={<Eye className="min-h-11 h-3.5 w-3.5" />}
             onClick={() => openOrder(order)}
           >
             {t("Review", "ግምገማ", "Gamaggama")}
@@ -472,7 +473,7 @@ function PaymentsPageInner() {
                           <Button
                             variant="secondary"
                             size="sm"
-                            icon={<Banknote className="h-3.5 w-3.5" />}
+                            icon={<Banknote className="min-h-11 h-3.5 w-3.5" />}
                             disabled={isBusy}
                             onClick={() => setCashTarget(order)}
                           >
@@ -484,7 +485,7 @@ function PaymentsPageInner() {
                             <Button
                               variant="secondary"
                               size="sm"
-                              icon={<Zap className="h-3.5 w-3.5" />}
+                              icon={<Zap className="min-h-11 h-3.5 w-3.5" />}
                               loading={
                                 devMarkPaidMutation.isPending &&
                                 devMarkPaidMutation.variables === order.id
@@ -504,7 +505,7 @@ function PaymentsPageInner() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          icon={<Eye className="h-3.5 w-3.5" />}
+                          icon={<Eye className="min-h-11 h-3.5 w-3.5" />}
                           onClick={() => openOrder(order)}
                         >
                           {t("Review", "ግምገማ", "Gamaggama")}
@@ -572,7 +573,7 @@ function PaymentsPageInner() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        icon={<RotateCcw className="h-3.5 w-3.5" />}
+                        icon={<RotateCcw className="min-h-11 h-3.5 w-3.5" />}
                         onClick={() => openOrder(order, "refund")}
                       >
                         {t("Refund", "መመላሽ", "Deebisuu")}

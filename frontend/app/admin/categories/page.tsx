@@ -16,6 +16,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type CategoryInput } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { Category } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
@@ -114,7 +115,7 @@ export default function AdminCategoriesPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not save category", "ምድቡን ማስቀመጥ አልተቻለም", "Ramaddii olkaawuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -131,7 +132,7 @@ export default function AdminCategoriesPage() {
       setDeleteTarget(null);
       toast({
         title: t("Could not delete category", "ምድቡን መሰረዝ አልተቻለም", "Ramaddii haquu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -144,7 +145,7 @@ export default function AdminCategoriesPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not reorder categories", "ምድቦችን እንደገና ማደራጀት አልተቻለም", "Ramaddiiwwan irra deebi'ii tartiibessuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -319,24 +320,24 @@ export default function AdminCategoriesPage() {
                   </span>
                 )}
                 {selectedBranch && (
-                  <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={() => moveCategory(category, -1)}
                       disabled={reorderMutation.isPending}
-                      className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-faint transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-40"
                       aria-label={t("Move up", "ወደ ላይ አንቀሳቅስ", "Ol sochi")}
                     >
-                      <ArrowUp className="w-3.5 h-3.5" />
+                      <ArrowUp className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveCategory(category, 1)}
                       disabled={reorderMutation.isPending}
-                      className="p-1 rounded-md text-on-surface-faint hover:text-on-surface hover:bg-surface-container disabled:opacity-40"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-faint transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-40"
                       aria-label={t("Move down", "ወደ ታች አንቀሳቅስ", "Gadii sochi")}
                     >
-                      <ArrowDown className="w-3.5 h-3.5" />
+                      <ArrowDown className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 )}
@@ -376,7 +377,7 @@ export default function AdminCategoriesPage() {
                 <div className="flex items-center gap-1">
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="sm" className="min-h-11"
                     onClick={() => openEdit(category)}
                     icon={<Pencil className="w-3.5 h-3.5" />}
                   >
@@ -385,10 +386,10 @@ export default function AdminCategoriesPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(category)}
-                    className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-container"
                     aria-label={t("Delete", "ሰርዝ", "Haqi")}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -419,7 +420,7 @@ export default function AdminCategoriesPage() {
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -430,7 +431,7 @@ export default function AdminCategoriesPage() {
               id="cat-name-am"
               value={form.nameAm}
               onChange={(e) => setForm({ ...form, nameAm: e.target.value })}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -441,7 +442,7 @@ export default function AdminCategoriesPage() {
               id="cat-name-om"
               value={form.nameOm}
               onChange={(e) => setForm({ ...form, nameOm: e.target.value })}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -456,10 +457,10 @@ export default function AdminCategoriesPage() {
               onChange={(e) =>
                 setForm({ ...form, displayOrder: e.target.value })
               }
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+          <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={form.isActive}
@@ -472,7 +473,7 @@ export default function AdminCategoriesPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               type="button"
               onClick={() => setModalOpen(false)}
               disabled={saveMutation.isPending}
@@ -481,7 +482,7 @@ export default function AdminCategoriesPage() {
             </Button>
             <Button
               type="submit"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >

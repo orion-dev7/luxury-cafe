@@ -174,7 +174,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-85 max-w-[calc(100vw-2rem)] bg-surface-container-lowest border border-outline-variant/50 rounded-2xl shadow-xl z-50 overflow-hidden">
+        <div className="fixed left-3 right-3 top-[4.25rem] z-50 w-auto overflow-hidden rounded-2xl border border-outline-variant/50 bg-surface-container-lowest shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-85 sm:max-w-[calc(100vw-2rem)]">
           <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40">
             <div>
               <h3 className="text-sm font-bold text-on-surface">
@@ -218,7 +218,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
 
             {alerts.length > 0 && (
               <div>
-                <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-faint">
+                <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-on-surface-faint">
                   {t("Live alerts", "ቀጥታ ማንቂያዎች", "Akeekkachiisa kallattii")}
                 </p>
                 {alerts.map((alert) => {
@@ -261,7 +261,7 @@ export function NotificationBell({ branchId }: { branchId?: string }) {
             {notifications.length > 0 && (
               <div>
                 {alerts.length > 0 && (
-                  <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-faint">
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-on-surface-faint">
                     {t("Recent notifications", "የቅርብ ጊዜ ማሳወቂያዎች", "Beeksisawwan dhiyeenya kanaa")}
                   </p>
                 )}

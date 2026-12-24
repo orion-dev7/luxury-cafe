@@ -676,6 +676,8 @@ export interface NotificationsResponse {
 
 export interface DashboardTopItem {
   name: string;
+  nameAm?: string;
+  nameOm?: string;
   quantity: number;
   revenue: number;
 }
@@ -745,6 +747,8 @@ export interface ReportTypeRow {
 
 export interface ReportItemRow {
   name: string;
+  nameAm?: string;
+  nameOm?: string;
   quantity: number;
   revenue: number;
 }

@@ -32,8 +32,8 @@ export const toRestaurantSettings = (branch: IBranch | any) => {
     bannerUrl: branch.bannerUrl || branch.settings?.bannerUrl || null,
     settings: {
       logoUrl: branch.settings?.logoUrl || null,
-      primaryColor: branch.settings?.primaryColor || '#1E3A8A',
-      secondaryColor: branch.settings?.secondaryColor || '#3B82F6',
+      primaryColor: branch.settings?.primaryColor || '#8c5e24',
+      secondaryColor: branch.settings?.secondaryColor || '#7a2e2e',
       bannerUrl: branch.bannerUrl || branch.settings?.bannerUrl || null,
       printProfile: branch.settings?.printProfile || null,
     },

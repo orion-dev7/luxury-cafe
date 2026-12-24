@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
@@ -9,6 +15,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  AlertCircle,
   Image as ImageIcon,
   MessageCircle,
   Play,
@@ -56,12 +63,134 @@ import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ReceiptLayout from "@/components/customer/ReceiptLayout";
+import ImageCropModal from "@/components/admin/ImageCropModal";
 import { useToast } from "@/components/shared/Toast";
+import {
+  DEFAULT_CROP_TRANSFORM,
+  createCroppedImageFile,
+  type CropTransform,
+} from "@/lib/imageCrop";
 import {
   DAY_NAME_LABELS,
   type LocalizedLabel,
 } from "@/lib/labels";
+
+const WARM_PRIMARY = "#8c5e24";
+const WARM_SECONDARY = "#7a2e2e";
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const HTTP_URL_RE = /^https?:\/\/[^\s]+$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const SETTINGS_SECTIONS: Array<{
+  id: string;
+  label: LocalizedLabel;
+  icon: typeof Store;
+}> = [
+  {
+    id: "basic-info",
+    label: ["Basics", "መሠረታዊ", "Bu'uura"],
+    icon: Store,
+  },
+  {
+    id: "branding",
+    label: ["Branding", "ብራንዲንግ", "Brandii"],
+    icon: ImageIcon,
+  },
+  {
+    id: "device-preferences",
+    label: ["Device", "መሣሪያ", "Meeshaa"],
+    icon: Volume2,
+  },
+  {
+    id: "receipt-printing",
+    label: ["Receipt", "ደረሰኝ", "Nagahee"],
+    icon: SettingsIcon,
+  },
+  {
+    id: "opening-hours",
+    label: ["Hours", "ሰዓቶች", "Sa'aatii"],
+    icon: Clock,
+  },
+  {
+    id: "payment-accounts",
+    label: ["Payments", "ክፍያዎች", "Kaffaltii"],
+    icon: Banknote,
+  },
+  {
+    id: "delivery",
+    label: ["Delivery", "ማድረስ", "Geessuu"],
+    icon: Truck,
+  },
+  {
+    id: "telegram-pairing",
+    label: ["Telegram", "ቴሌግራም", "Telegram"],
+    icon: MessageCircle,
+  },
+];
+
+const FIELD_FOCUS_ORDER = [
+  "name",
+  "email",
+  "taxRate",
+  "primaryColor",
+  "secondaryColor",
+  "websiteUrl",
+  "facebookUrl",
+  "instagramUrl",
+  "youtubeUrl",
+  "tiktokUrl",
+  "xUrl",
+] as const;
+
+const FIELD_ELEMENT_IDS: Record<string, string> = {
+  name: "set-name",
+  email: "set-email",
+  websiteUrl: "set-website",
+  facebookUrl: "set-facebook",
+  instagramUrl: "set-instagram",
+  youtubeUrl: "set-youtube",
+  tiktokUrl: "set-tiktok",
+  xUrl: "set-x",
+  primaryColor: "set-primary-hex",
+  secondaryColor: "set-secondary-hex",
+  taxRate: "set-tax",
+};
+
+type CropTarget = "logo" | "banner";
+
+const SOCIAL_FIELDS: Array<{
+  key: "facebookUrl" | "instagramUrl" | "youtubeUrl" | "tiktokUrl" | "xUrl";
+  id: string;
+  label: LocalizedLabel;
+}> = [
+  {
+    key: "facebookUrl",
+    id: "set-facebook",
+    label: ["Facebook URL", "የFacebook አድራሻ", "URL Facebook"],
+  },
+  {
+    key: "instagramUrl",
+    id: "set-instagram",
+    label: ["Instagram URL", "የInstagram አድራሻ", "URL Instagram"],
+  },
+  {
+    key: "youtubeUrl",
+    id: "set-youtube",
+    label: ["YouTube URL", "የYouTube አድራሻ", "URL YouTube"],
+  },
+  {
+    key: "tiktokUrl",
+    id: "set-tiktok",
+    label: ["TikTok URL", "የTikTok አድራሻ", "URL TikTok"],
+  },
+  {
+    key: "xUrl",
+    id: "set-x",
+    label: ["X (Twitter) URL", "የX (Twitter) አድራሻ", "URL X (Twitter)"],
+  },
+];
 
 const PROVIDERS: Array<{ value: PaymentProvider; label: LocalizedLabel }> = [
   { value: "TELEBIRR", label: ["Telebirr", "ቴሌብር", "Telebirr"] },
@@ -95,7 +224,9 @@ interface SettingsFormState {
   printItemLanguage: "en" | "am" | "om";
   facebookUrl: string;
   instagramUrl: string;
+  youtubeUrl: string;
   tiktokUrl: string;
+  xUrl: string;
   openingHours: OpeningHour[];
   paymentAccounts: PaymentAccount[];
   deliveryEnabled: boolean;
@@ -148,10 +279,10 @@ function TelegramPairingSection() {
       });
       void statusQuery.refetch();
     } catch (error) {
+      console.error("Failed to generate Telegram pairing code", error);
       toast({
         title: t("Could not generate pairing code", "የጥንድ ኮድ መፍጠር አልተቻለም", "Koodii cimtuu uumuu hin dandeenye"),
-        description:
-          error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
+        description: t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
         type: "error",
       });
     } finally {
@@ -184,7 +315,7 @@ function TelegramPairingSection() {
         <button
           type="button"
           onClick={() => void copyCommand(pairing.code, key)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-1.5 text-[11px] font-semibold text-on-surface-muted hover:text-on-surface"
         >
           {copiedKey === key ? (
             <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
@@ -218,7 +349,7 @@ function TelegramPairingSection() {
   return (
     <section
       id="telegram-pairing"
-      className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+      className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
     >
       <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-outline-variant/40">
         <div className="flex items-center gap-2">
@@ -275,6 +406,7 @@ function TelegramPairingSection() {
                 type="button"
                 variant="secondary"
                 size="sm"
+                className="min-h-11"
                 loading={busy === "OWNER"}
                 disabled={Boolean(busy) || !configured}
                 onClick={() => void generate("OWNER")}
@@ -322,6 +454,7 @@ function TelegramPairingSection() {
               type="button"
               variant="secondary"
               size="sm"
+              className="min-h-11"
               loading={busy === "BRANCH"}
               disabled={Boolean(busy) || !configured || !selectedBranch}
               onClick={() => void generate("BRANCH")}
@@ -383,7 +516,10 @@ function DevicePreferencesSection() {
   );
 
   return (
-    <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+    <section
+      id="device-preferences"
+      className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+    >
       <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
         <Volume2 className="w-4 h-4 text-on-surface-faint" aria-hidden="true" />
         <div>
@@ -434,6 +570,7 @@ function DevicePreferencesSection() {
               type="button"
               variant="secondary"
               size="sm"
+              className="min-h-11"
               icon={<Play className="w-3.5 h-3.5" aria-hidden="true" />}
               onClick={() => {
                 playAdminChime({ force: true });
@@ -504,8 +641,8 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
     taxRate: String(data.taxRate ?? 15),
     isOpen: data.isOpen ?? true,
     isAcceptingOrders: data.isAcceptingOrders ?? true,
-    primaryColor: data.settings?.primaryColor || "#1E3A8A",
-    secondaryColor: data.settings?.secondaryColor || "#3B82F6",
+    primaryColor: data.settings?.primaryColor || WARM_PRIMARY,
+    secondaryColor: data.settings?.secondaryColor || WARM_SECONDARY,
     printPaperWidth: String(data.settings?.printProfile?.paperWidth ?? 80),
     printHeaderText: data.settings?.printProfile?.headerText ?? "",
     printFooterText: data.settings?.printProfile?.footerText ?? "",
@@ -513,7 +650,9 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
     printItemLanguage: data.settings?.printProfile?.itemNameLanguage ?? "en",
     facebookUrl: data.facebookUrl ?? socialLink("facebook"),
     instagramUrl: data.instagramUrl ?? socialLink("instagram"),
+    youtubeUrl: data.youtubeUrl ?? socialLink("youtube"),
     tiktokUrl: data.tiktokUrl ?? socialLink("tiktok"),
+    xUrl: data.xUrl ?? (socialLink("x") || socialLink("twitter")),
     openingHours: buildDays(data.openingHours),
     paymentAccounts: (data.paymentAccounts ?? []).map((account) => ({
       ...account,
@@ -526,17 +665,63 @@ function buildForm(data: RestaurantSettings): SettingsFormState {
   };
 }
 
+function buildSocialLinks(
+  form: SettingsFormState,
+  previous: SocialLink[],
+): SocialLink[] {
+  const entries: Array<{ keys: string[]; target: string; url: string }> = [
+    { keys: ["facebook"], target: "facebook", url: form.facebookUrl.trim() },
+    { keys: ["instagram"], target: "instagram", url: form.instagramUrl.trim() },
+    { keys: ["youtube"], target: "youtube", url: form.youtubeUrl.trim() },
+    { keys: ["tiktok"], target: "tiktok", url: form.tiktokUrl.trim() },
+    { keys: ["x", "twitter"], target: "x", url: form.xUrl.trim() },
+    { keys: ["website"], target: "website", url: form.websiteUrl.trim() },
+  ];
+  const managed = new Set(entries.flatMap((entry) => entry.keys));
+
+  // Keep custom platforms untouched, and keep inactive entries as-is. Active
+  // entries for managed platforms are rebuilt from the form fields.
+  const next: SocialLink[] = previous
+    .filter((link) => {
+      if (!link || !link.platform) return false;
+      const platform = String(link.platform).trim().toLowerCase();
+      if (!managed.has(platform)) return true;
+      return link.isActive === false;
+    })
+    .map((link) => ({ ...link }));
+
+  for (const entry of entries) {
+    if (!entry.url) continue;
+    next.push({ platform: entry.target, url: entry.url, isActive: true });
+  }
+  return next;
+}
+
 export default function AdminSettingsPage() {
-  const { selectedBranch, branches, setSelectedBranch, refreshBranches } =
-    useBranch();
+  const {
+    selectedBranch,
+    branches,
+    setSelectedBranch,
+    refreshBranches,
+    registerBranchChangeGuard,
+  } = useBranch();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<SettingsFormState | null>(null);
+  const baselineRef = useRef<string | null>(null);
+  const loadedBranchIdRef = useRef<string | null>(null);
+  const socialLinksRef = useRef<SocialLink[]>([]);
+  const resyncAfterSaveRef = useRef(false);
+  const allowBranchChangeRef = useRef(false);
 
   const [form, setForm] = useState<SettingsFormState | null>(null);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pendingBranchId, setPendingBranchId] = useState<string | null>(null);
   const [status, setStatus] = useState<{
     type: "success" | "error";
     text: string;
@@ -556,13 +741,133 @@ export default function AdminSettingsPage() {
   });
 
   useEffect(() => {
-    if (data) {
-      // Sync the form from server data whenever it changes (branch switch or
-      // after a successful save/refetch).
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setForm(buildForm(data));
-    }
+    if (!data) return;
+    const next = buildForm(data);
+    const nextJson = JSON.stringify(next);
+    const dataBranchId = data.id ?? null;
+    const branchChanged = loadedBranchIdRef.current !== dataBranchId;
+    const currentForm = formRef.current;
+    const currentJson = currentForm ? JSON.stringify(currentForm) : null;
+    const dirty = Boolean(
+      currentForm &&
+        baselineRef.current !== null &&
+        currentJson !== baselineRef.current,
+    );
+
+    socialLinksRef.current = data.socialLinks ?? [];
+
+    // Keep unsaved edits when an upload/refetch refreshes image URLs; reset
+    // only on first load, branch switch, a saved state, or a clean form.
+    const shouldReset =
+      !currentForm || branchChanged || !dirty || resyncAfterSaveRef.current;
+    if (!shouldReset) return;
+
+    resyncAfterSaveRef.current = false;
+    loadedBranchIdRef.current = dataBranchId;
+    formRef.current = next;
+    baselineRef.current = nextJson;
+    // Sync controlled form state from the server response.
+    setForm(next);
+    setBaseline(nextJson);
+    setFieldErrors({});
   }, [data]);
+
+  const isDirty = Boolean(
+    form && baseline !== null && JSON.stringify(form) !== baseline,
+  );
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    registerBranchChangeGuard((nextBranchId) => {
+      if (!isDirty || nextBranchId === (branchId ?? "")) return true;
+      if (allowBranchChangeRef.current) {
+        allowBranchChangeRef.current = false;
+        return true;
+      }
+      setPendingBranchId(nextBranchId);
+      return false;
+    });
+    return () => registerBranchChangeGuard(null);
+  }, [branchId, isDirty, registerBranchChangeGuard]);
+
+  const tryAgainMessage = t(
+    "Please check your connection and try again.",
+    "እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+    "Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+  );
+
+  const validateForm = (state: SettingsFormState): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    if (!state.name.trim()) {
+      errors.name = t(
+        "Branch name is required.",
+        "የቅርንጫፍ ስም ያስፈልጋል።",
+        "Maqaan damee barbaachisa.",
+      );
+    }
+    if (state.email.trim() && !EMAIL_RE.test(state.email.trim())) {
+      errors.email = t(
+        "Enter a valid email address.",
+        "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።",
+        "Imeelii sirrii galchi.",
+      );
+    }
+    const urlFields: Array<[keyof SettingsFormState, string]> = [
+      ["websiteUrl", state.websiteUrl],
+      ["facebookUrl", state.facebookUrl],
+      ["instagramUrl", state.instagramUrl],
+      ["youtubeUrl", state.youtubeUrl],
+      ["tiktokUrl", state.tiktokUrl],
+      ["xUrl", state.xUrl],
+    ];
+    for (const [field, value] of urlFields) {
+      const trimmed = String(value ?? "").trim();
+      if (trimmed && !HTTP_URL_RE.test(trimmed)) {
+        errors[field] = t(
+          "Enter a full URL starting with http:// or https://.",
+          "በhttp:// ወይም በhttps:// የሚጀምር ሙሉ አድራሻ ያስገቡ።",
+          "URL guutuu http:// ykn https:// irraa eegalu galchi.",
+        );
+      }
+    }
+    if (!HEX_COLOR_RE.test(state.primaryColor.trim())) {
+      errors.primaryColor = t(
+        "Enter a 6-digit hex color, e.g. #8c5e24.",
+        "ባለ 6 አሃዝ የሄክስ ቀለም ያስገቡ፣ ለምሳሌ #8c5e24።",
+        "Halluu hex lakkoofsa 6 qabu galchi, fkn #8c5e24.",
+      );
+    }
+    if (!HEX_COLOR_RE.test(state.secondaryColor.trim())) {
+      errors.secondaryColor = t(
+        "Enter a 6-digit hex color, e.g. #7a2e2e.",
+        "ባለ 6 አሃዝ የሄክስ ቀለም ያስገቡ፣ ለምሳሌ #7a2e2e።",
+        "Halluu hex lakkoofsa 6 qabu galchi, fkn #7a2e2e.",
+      );
+    }
+    const tax = Number(state.taxRate);
+    if (
+      !state.taxRate.trim() ||
+      !Number.isFinite(tax) ||
+      tax < 0 ||
+      tax > 100
+    ) {
+      errors.taxRate = t(
+        "Enter a VAT rate between 0 and 100.",
+        "ከ0 እስከ 100 ያለ የቫት መጠን ያስገቡ።",
+        "Reetii VAT 0 fi 100 gidduu jiru galchi.",
+      );
+    }
+    return errors;
+  };
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
@@ -575,66 +880,67 @@ export default function AdminSettingsPage() {
     key: K,
     value: SettingsFormState[K],
   ) => {
-    setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setForm((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, [key]: value };
+      formRef.current = next;
+      return next;
+    });
     setStatus(null);
+    setFieldErrors((prev) => {
+      const field = String(key);
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error(t("No settings loaded.", "ምንም ቅንብር አልተጫነም።", "Qindaa'inni hin fe'amne."));
-      const socialLinks: SocialLink[] = [];
-      if (form.facebookUrl.trim()) {
-        socialLinks.push({
-          platform: "facebook",
-          url: form.facebookUrl.trim(),
-          isActive: true,
-        });
+      const current = formRef.current;
+      if (!current) {
+        throw new Error(
+          t(
+            "No settings loaded.",
+            "ምንም ቅንብር አልተጫነም።",
+            "Qindaa'inni hin fe'amne.",
+          ),
+        );
       }
-      if (form.instagramUrl.trim()) {
-        socialLinks.push({
-          platform: "instagram",
-          url: form.instagramUrl.trim(),
-          isActive: true,
-        });
-      }
-      if (form.tiktokUrl.trim()) {
-        socialLinks.push({
-          platform: "tiktok",
-          url: form.tiktokUrl.trim(),
-          isActive: true,
-        });
-      }
+      const socialLinks = buildSocialLinks(
+        current,
+        socialLinksRef.current,
+      );
 
       const payload: SettingsInput = {
-        name: form.name.trim(),
-        nameAm: form.nameAm.trim() || undefined,
-        nameOm: form.nameOm.trim() || undefined,
-        tin: form.tin.trim() || undefined,
-        description: form.description.trim() || undefined,
-        address: form.address.trim() || undefined,
-        phone: form.phone.trim() || undefined,
-        operatingHours: form.operatingHours.trim() || undefined,
-        taxRate: Number(form.taxRate) || 15,
-        isOpen: form.isOpen,
-        isAcceptingOrders: form.isAcceptingOrders,
-        ...(form.email.trim() ? { email: form.email.trim() } : {}),
-        ...(form.websiteUrl.trim()
-          ? { websiteUrl: form.websiteUrl.trim() }
-          : {}),
+        name: current.name.trim(),
+        nameAm: current.nameAm.trim(),
+        nameOm: current.nameOm.trim(),
+        tin: current.tin.trim(),
+        description: current.description.trim(),
+        address: current.address.trim(),
+        phone: current.phone.trim(),
+        email: current.email.trim(),
+        websiteUrl: current.websiteUrl.trim(),
+        operatingHours: current.operatingHours.trim(),
+        taxRate: Number(current.taxRate),
+        isOpen: current.isOpen,
+        isAcceptingOrders: current.isAcceptingOrders,
         settings: {
-          primaryColor: form.primaryColor,
-          secondaryColor: form.secondaryColor,
+          primaryColor: current.primaryColor.trim(),
+          secondaryColor: current.secondaryColor.trim(),
           printProfile: {
-            paperWidth: Number(form.printPaperWidth) || 80,
-            headerText: form.printHeaderText.trim() || undefined,
-            footerText: form.printFooterText.trim() || undefined,
-            showLogo: form.printShowLogo,
-            itemNameLanguage: form.printItemLanguage,
+            paperWidth: Number(current.printPaperWidth) || 80,
+            headerText: current.printHeaderText.trim() || undefined,
+            footerText: current.printFooterText.trim() || undefined,
+            showLogo: current.printShowLogo,
+            itemNameLanguage: current.printItemLanguage,
           },
         },
-        openingHours: form.openingHours,
+        openingHours: current.openingHours,
         socialLinks,
-        paymentAccounts: form.paymentAccounts
+        paymentAccounts: current.paymentAccounts
           .filter((a) => a.accountName.trim() && a.accountNumber.trim())
           .map((a) => ({
             provider: a.provider,
@@ -643,10 +949,10 @@ export default function AdminSettingsPage() {
             isDefault: Boolean(a.isDefault),
             instructions: a.instructions?.trim() || undefined,
           })),
-        deliveryEnabled: form.deliveryEnabled,
-        deliveryHours: form.deliveryHours.trim() || undefined,
-        telegramGroupId: form.telegramGroupId.trim() || undefined,
-        deliveryZones: form.deliveryZones
+        deliveryEnabled: current.deliveryEnabled,
+        deliveryHours: current.deliveryHours.trim(),
+        telegramGroupId: current.telegramGroupId.trim(),
+        deliveryZones: current.deliveryZones
           .filter((z) => z.name.trim())
           .map((z) => ({
             name: z.name.trim(),
@@ -657,18 +963,77 @@ export default function AdminSettingsPage() {
       };
       return adminApi.updateSettings(payload);
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      if (updated?.socialLinks) socialLinksRef.current = updated.socialLinks;
+      const current = formRef.current;
+      const savedJson = current ? JSON.stringify(current) : null;
+      if (savedJson) {
+        baselineRef.current = savedJson;
+        setBaseline(savedJson);
+      }
+      resyncAfterSaveRef.current = true;
       invalidate();
-      setStatus({ type: "success", text: t("Settings saved.", "ቅንብሮች ተቀምጠዋል።", "Qindaa'inni olkaa'ameera.") });
-      toast({ title: t("Settings saved", "ቅንብሮች ተቀምጠዋል", "Qindaa'inni olkaa'ameera"), type: "success" });
+      setStatus({
+        type: "success",
+        text: t(
+          "Settings saved.",
+          "ቅንብሮች ተቀምጠዋል።",
+          "Qindaa'inni olkaa'ameera.",
+        ),
+      });
+      toast({
+        title: t(
+          "Settings saved",
+          "ቅንብሮች ተቀምጠዋል",
+          "Qindaa'inni olkaa'ameera",
+        ),
+        type: "success",
+      });
     },
-    onError: (err: Error) => {
+    onError: (error) => {
+      console.error("Failed to save settings", error);
       setStatus({
         type: "error",
-        text: `${t("Could not save settings", "ቅንብሮቹን ማስቀመጥ አልተቻለም", "Qindaa'ina olkaawuu hin dandeenye")}: ${err.message}`,
+        text: t(
+          "Could not save settings. Please check your connection and try again.",
+          "ቅንብሮቹን ማስቀመጥ አልተቻለም። እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+          "Qindaa'ina olkaawuu hin dandeenye. Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+        ),
+      });
+      toast({
+        title: t(
+          "Could not save settings",
+          "ቅንብሮቹን ማስቀመጥ አልተቻለም",
+          "Qindaa'ina olkaawuu hin dandeenye",
+        ),
+        description: tryAgainMessage,
+        type: "error",
       });
     },
   });
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form || saveMutation.isPending) return;
+    const errors = validateForm(form);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setStatus({
+        type: "error",
+        text: t(
+          "Please fix the highlighted fields before saving.",
+          "ከማስቀመጥ በፊት የተመለከቱትን መስኮች ያስተካክሉ።",
+          "Olkaa'uu dura dirreewwan mallattoo qaban sirreessi.",
+        ),
+      });
+      const firstField = FIELD_FOCUS_ORDER.find((field) => errors[field]);
+      if (firstField) {
+        document.getElementById(FIELD_ELEMENT_IDS[firstField])?.focus();
+      }
+      return;
+    }
+    saveMutation.mutate();
+  };
 
   const uploadLogoMutation = useMutation({
     mutationFn: (file: File) => adminApi.uploadLogo(file),
@@ -676,10 +1041,11 @@ export default function AdminSettingsPage() {
       invalidate();
       toast({ title: t("Logo updated", "አርማ ተሻሽሏል", "Mallattoon haaromfameera"), type: "success" });
     },
-    onError: (err: Error) => {
+    onError: (error) => {
+      console.error("Failed to upload logo", error);
       toast({
         title: t("Could not upload logo", "አርማ መጫን አልተቻለም", "Mallattoo fe'uu hin dandeenye"),
-        description: err.message,
+        description: tryAgainMessage,
         type: "error",
       });
     },
@@ -691,10 +1057,11 @@ export default function AdminSettingsPage() {
       invalidate();
       toast({ title: t("Logo removed", "አርማ ተወግዷል", "Mallattoon haqameera"), type: "success" });
     },
-    onError: (err: Error) => {
+    onError: (error) => {
+      console.error("Failed to remove logo", error);
       toast({
         title: t("Could not remove logo", "አርማውን ማስወገድ አልተቻለም", "Mallattoo haquu hin dandeenye"),
-        description: err.message,
+        description: tryAgainMessage,
         type: "error",
       });
     },
@@ -706,10 +1073,11 @@ export default function AdminSettingsPage() {
       invalidate();
       toast({ title: t("Banner updated", "ባነር ተሻሽሏል", "Baaneeriin haaromfameera"), type: "success" });
     },
-    onError: (err: Error) => {
+    onError: (error) => {
+      console.error("Failed to upload banner", error);
       toast({
         title: t("Could not upload banner", "ባነር መጫን አልተቻለም", "Baaneerii fe'uu hin dandeenye"),
-        description: err.message,
+        description: tryAgainMessage,
         type: "error",
       });
     },
@@ -721,20 +1089,83 @@ export default function AdminSettingsPage() {
       invalidate();
       toast({ title: t("Banner removed", "ባነር ተወግዷል", "Baaneeriin haqameera"), type: "success" });
     },
-    onError: (err: Error) => {
+    onError: (error) => {
+      console.error("Failed to remove banner", error);
       toast({
         title: t("Could not remove banner", "ባነሩን ማስወገድ አልተቻለም", "Baaneerii haquu hin dandeenye"),
-        description: err.message,
+        description: tryAgainMessage,
         type: "error",
       });
     },
   });
 
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+  const [cropTransform, setCropTransform] = useState<CropTransform>(
+    DEFAULT_CROP_TRANSFORM,
+  );
+  const [cropProcessing, setCropProcessing] = useState(false);
+
+  const openCrop = (file: File, target: CropTarget) => {
+    setCropFile(file);
+    setCropTarget(target);
+    setCropTransform({
+      ...DEFAULT_CROP_TRANSFORM,
+      aspect: target === "logo" ? "1:1" : "16:9",
+    });
+    setCropProcessing(false);
+  };
+
+  const cancelCrop = () => {
+    if (cropProcessing) return;
+    setCropFile(null);
+    setCropTarget(null);
+    setCropTransform(DEFAULT_CROP_TRANSFORM);
+  };
+
+  const handleCropConfirm = async () => {
+    if (!cropFile || !cropTarget) return;
+    setCropProcessing(true);
+    let cropped: File;
+    try {
+      cropped = await createCroppedImageFile(
+        cropFile,
+        cropTransform,
+        cropTarget === "logo" ? 1024 : 1920,
+      );
+    } catch (error) {
+      console.error("Failed to crop image", error);
+      setCropProcessing(false);
+      toast({
+        title: t(
+          "Could not prepare image",
+          "ምስሉን ማዘጋጀት አልተቻለም",
+          "Suuraa qopheessuu hin dandeenye",
+        ),
+        description: t(
+          "Try another image file.",
+          "ሌላ የምስል ፋይል ይሞክሩ።",
+          "Faayilii suuraa biraa yaali.",
+        ),
+        type: "error",
+      });
+      return;
+    }
+    const target = cropTarget;
+    setCropFile(null);
+    setCropTarget(null);
+    setCropTransform(DEFAULT_CROP_TRANSFORM);
+    setCropProcessing(false);
+    if (target === "logo") uploadLogoMutation.mutate(cropped);
+    else uploadBannerMutation.mutate(cropped);
+  };
+
   const imageBusy =
     uploadLogoMutation.isPending ||
     deleteLogoMutation.isPending ||
     uploadBannerMutation.isPending ||
-    deleteBannerMutation.isPending;
+    deleteBannerMutation.isPending ||
+    cropProcessing;
 
   const logoUrl = data?.settings?.logoUrl ?? null;
   const bannerUrl = data?.bannerUrl ?? data?.settings?.bannerUrl ?? null;
@@ -853,7 +1284,7 @@ export default function AdminSettingsPage() {
                   key={branch.id}
                   type="button"
                   onClick={() => setSelectedBranch(branch.id)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:border-primary/40 hover:bg-surface-container transition-colors"
+                  className="inline-flex min-h-11 items-center gap-2 px-3.5 py-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest text-xs font-semibold text-on-surface transition-colors hover:border-primary/40 hover:bg-surface-container"
                 >
                   <Building2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   {t(branch.name, branch.nameAm, branch.nameOm)}
@@ -952,49 +1383,108 @@ export default function AdminSettingsPage() {
     },
   };
 
+  const safePrimaryColor = HEX_COLOR_RE.test(form.primaryColor.trim())
+    ? form.primaryColor.trim()
+    : WARM_PRIMARY;
+  const safeSecondaryColor = HEX_COLOR_RE.test(form.secondaryColor.trim())
+    ? form.secondaryColor.trim()
+    : WARM_SECONDARY;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {t("Settings", "ቅንብሮች", "Qindaa'ina")}
-          </h1>
-          <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {selectedBranch
-              ? t(
-                  selectedBranch.name,
-                  selectedBranch.nameAm,
-                  selectedBranch.nameOm,
-                )
-              : ""}{" "}
-            ·{" "}
-            {t("Branch profile, branding, payment accounts and delivery.", "የቅርንጫፍ መገለጫ፣ ብራንዲንግ፣ የክፍያ መለያዎች እና ማድረስ።", "Profaayilii damee, brandii, herrega kaffaltii fi geessuu.")}
-          </p>
+      <form
+        id="settings-form"
+        noValidate
+        onSubmit={handleSubmit}
+        className="space-y-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-on-surface tracking-tight">
+              {t("Settings", "ቅንብሮች", "Qindaa'ina")}
+            </h1>
+            <p className="text-xs text-on-surface-muted font-medium mt-1">
+              {selectedBranch
+                ? t(
+                    selectedBranch.name,
+                    selectedBranch.nameAm,
+                    selectedBranch.nameOm,
+                  )
+                : ""}{" "}
+              ·{" "}
+              {t("Branch profile, branding, payment accounts and delivery.", "የቅርንጫፍ መገለጫ፣ ብራንዲንግ፣ የክፍያ መለያዎች እና ማድረስ።", "Profaayilii damee, brandii, herrega kaffaltii fi geessuu.")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isDirty && (
+              <span
+                role="status"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-warning/30 bg-warning-container px-3 text-[11px] font-semibold text-on-warning-container"
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-warning"
+                  aria-hidden="true"
+                />
+                {t("Unsaved changes", "ያልተቀመጡ ለውጦች", "Jijjiirama hin olkaa'amne")}
+              </span>
+            )}
+            <Button
+              type="submit"
+              loading={saveMutation.isPending}
+              icon={<Save className="w-4 h-4" />}
+            >
+              {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
+            </Button>
+          </div>
         </div>
-        <Button
-          onClick={() => saveMutation.mutate()}
-          loading={saveMutation.isPending}
-          disabled={saveMutation.isPending || !form.name.trim()}
-          icon={<Save className="w-4 h-4" />}
-        >
-          {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
-        </Button>
-      </div>
 
-      {status && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
-            status.type === "success"
-              ? "border-success/30 bg-success-container text-on-success-container"
-              : "border-danger/30 bg-danger-container text-on-danger-container"
-          }`}
-        >
-          {status.text}
-        </div>
-      )}
+        {status && (
+          <div
+            role={status.type === "error" ? "alert" : "status"}
+            className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
+              status.type === "success"
+                ? "border-success/30 bg-success-container text-on-success-container"
+                : "border-danger/30 bg-danger-container text-on-danger-container"
+            }`}
+          >
+            {status.type === "success" ? (
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+            )}
+            <span>{status.text}</span>
+          </div>
+        )}
 
-      {/* ─── Basic info ─────────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        <nav
+          aria-label={t("Settings sections", "የቅንብሮች ክፍሎች", "Kutaalee qindaa'inaa")}
+          className="sticky top-16 z-20 -mx-4 border-y border-outline-variant/40 bg-surface/95 px-4 py-2 backdrop-blur-md md:-mx-8 md:px-8"
+        >
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {SETTINGS_SECTIONS.map((section) => {
+              const Icon = section.icon;
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3 text-[11px] font-semibold text-on-surface-muted transition-colors hover:border-primary/40 hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                >
+                  <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  {t(...section.label)}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* ─── Basic info ─────────────────────────────────────────────── */}
+        <section
+          id="basic-info"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Store className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
@@ -1010,8 +1500,19 @@ export default function AdminSettingsPage() {
               id="set-name"
               value={form.name}
               onChange={(e) => update("name", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? "set-name-error" : undefined}
+              className={`w-full rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:outline-none ${
+                fieldErrors.name
+                  ? "border-danger focus:border-danger"
+                  : "border-outline-variant/60 focus:border-primary"
+              }`}
             />
+            {fieldErrors.name && (
+              <p id="set-name-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                {fieldErrors.name}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="set-name-am" className="block text-xs font-semibold text-on-surface mb-1">
@@ -1021,7 +1522,7 @@ export default function AdminSettingsPage() {
               id="set-name-am"
               value={form.nameAm}
               onChange={(e) => update("nameAm", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1032,7 +1533,7 @@ export default function AdminSettingsPage() {
               id="set-name-om"
               value={form.nameOm}
               onChange={(e) => update("nameOm", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1043,7 +1544,7 @@ export default function AdminSettingsPage() {
               id="set-tin"
               value={form.tin}
               onChange={(e) => update("tin", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div className="sm:col-span-2">
@@ -1055,7 +1556,7 @@ export default function AdminSettingsPage() {
               rows={2}
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1066,7 +1567,7 @@ export default function AdminSettingsPage() {
               id="set-address"
               value={form.address}
               onChange={(e) => update("address", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1077,7 +1578,7 @@ export default function AdminSettingsPage() {
               id="set-phone"
               value={form.phone}
               onChange={(e) => update("phone", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1089,8 +1590,19 @@ export default function AdminSettingsPage() {
               type="email"
               value={form.email}
               onChange={(e) => update("email", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? "set-email-error" : undefined}
+              className={`w-full rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:outline-none ${
+                fieldErrors.email
+                  ? "border-danger focus:border-danger"
+                  : "border-outline-variant/60 focus:border-primary"
+              }`}
             />
+            {fieldErrors.email && (
+              <p id="set-email-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="set-website" className="block text-xs font-semibold text-on-surface mb-1">
@@ -1101,8 +1613,19 @@ export default function AdminSettingsPage() {
               type="url"
               value={form.websiteUrl}
               onChange={(e) => update("websiteUrl", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              aria-invalid={Boolean(fieldErrors.websiteUrl)}
+              aria-describedby={fieldErrors.websiteUrl ? "set-website-error" : undefined}
+              className={`w-full rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:outline-none ${
+                fieldErrors.websiteUrl
+                  ? "border-danger focus:border-danger"
+                  : "border-outline-variant/60 focus:border-primary"
+              }`}
             />
+            {fieldErrors.websiteUrl && (
+              <p id="set-website-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                {fieldErrors.websiteUrl}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="set-hours" className="block text-xs font-semibold text-on-surface mb-1">
@@ -1113,7 +1636,7 @@ export default function AdminSettingsPage() {
               value={form.operatingHours}
               onChange={(e) => update("operatingHours", e.target.value)}
               placeholder={t("e.g. Mon–Sun · 7:00 – 22:00", "ለምሳሌ ሰኞ–እሁድ · 7:00 – 22:00", "fkn Wiixata–Dilbata · 7:00 – 22:00")}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1125,10 +1648,22 @@ export default function AdminSettingsPage() {
               type="number"
               min={0}
               max={100}
+              step="0.1"
               value={form.taxRate}
               onChange={(e) => update("taxRate", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              aria-invalid={Boolean(fieldErrors.taxRate)}
+              aria-describedby={fieldErrors.taxRate ? "set-tax-error" : undefined}
+              className={`w-full rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:outline-none ${
+                fieldErrors.taxRate
+                  ? "border-danger focus:border-danger"
+                  : "border-outline-variant/60 focus:border-primary"
+              }`}
             />
+            {fieldErrors.taxRate && (
+              <p id="set-tax-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                {fieldErrors.taxRate}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-5 sm:col-span-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
@@ -1153,8 +1688,11 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      {/* ─── Branding ──────────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        {/* ─── Branding ──────────────────────────────────────────────── */}
+        <section
+          id="branding"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <ImageIcon className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
@@ -1171,16 +1709,30 @@ export default function AdminSettingsPage() {
                 <input
                   id="set-primary"
                   type="color"
-                  value={form.primaryColor}
+                  value={safePrimaryColor}
+                  aria-label={t("Primary color picker", "የዋና ቀለም መምረጫ", "Filannoo halluu ijoo")}
                   onChange={(e) => update("primaryColor", e.target.value)}
-                  className="h-9 w-12 rounded-lg border border-outline-variant/60 bg-surface-container-lowest cursor-pointer"
+                  className="h-11 w-14 cursor-pointer rounded-lg border border-outline-variant/60 bg-surface-container-lowest"
                 />
                 <input
+                  id="set-primary-hex"
                   value={form.primaryColor}
                   onChange={(e) => update("primaryColor", e.target.value)}
-                  className="flex-1 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm font-mono text-on-surface focus:border-primary focus:outline-none"
+                  aria-label={t("Primary color hex value", "የዋና ቀለም ሄክስ እሴት", "Gatii hex halluu ijoo")}
+                  aria-invalid={Boolean(fieldErrors.primaryColor)}
+                  aria-describedby={fieldErrors.primaryColor ? "set-primary-error" : undefined}
+                  className={`flex-1 rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 font-mono text-sm text-on-surface focus:outline-none ${
+                    fieldErrors.primaryColor
+                      ? "border-danger focus:border-danger"
+                      : "border-outline-variant/60 focus:border-primary"
+                  }`}
                 />
               </div>
+              {fieldErrors.primaryColor && (
+                <p id="set-primary-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                  {fieldErrors.primaryColor}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="set-secondary" className="block text-xs font-semibold text-on-surface mb-1">
@@ -1190,16 +1742,30 @@ export default function AdminSettingsPage() {
                 <input
                   id="set-secondary"
                   type="color"
-                  value={form.secondaryColor}
+                  value={safeSecondaryColor}
+                  aria-label={t("Secondary color picker", "የሁለተኛ ቀለም መምረጫ", "Filannoo halluu lammaffaa")}
                   onChange={(e) => update("secondaryColor", e.target.value)}
-                  className="h-9 w-12 rounded-lg border border-outline-variant/60 bg-surface-container-lowest cursor-pointer"
+                  className="h-11 w-14 cursor-pointer rounded-lg border border-outline-variant/60 bg-surface-container-lowest"
                 />
                 <input
+                  id="set-secondary-hex"
                   value={form.secondaryColor}
                   onChange={(e) => update("secondaryColor", e.target.value)}
-                  className="flex-1 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm font-mono text-on-surface focus:border-primary focus:outline-none"
+                  aria-label={t("Secondary color hex value", "የሁለተኛ ቀለም ሄክስ እሴት", "Gatii hex halluu lammaffaa")}
+                  aria-invalid={Boolean(fieldErrors.secondaryColor)}
+                  aria-describedby={fieldErrors.secondaryColor ? "set-secondary-error" : undefined}
+                  className={`flex-1 rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 font-mono text-sm text-on-surface focus:outline-none ${
+                    fieldErrors.secondaryColor
+                      ? "border-danger focus:border-danger"
+                      : "border-outline-variant/60 focus:border-primary"
+                  }`}
                 />
               </div>
+              {fieldErrors.secondaryColor && (
+                <p id="set-secondary-error" role="alert" className="mt-1 text-[11px] font-medium text-danger">
+                  {fieldErrors.secondaryColor}
+                </p>
+              )}
             </div>
           </div>
 
@@ -1213,6 +1779,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="min-h-11"
                     icon={<Upload className="w-3.5 h-3.5" />}
                     disabled={imageBusy}
                     onClick={() => logoInputRef.current?.click()}
@@ -1224,10 +1791,10 @@ export default function AdminSettingsPage() {
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="min-h-11 text-danger"
                       icon={<Trash2 className="w-3.5 h-3.5" />}
                       disabled={imageBusy}
                       onClick={() => deleteLogoMutation.mutate()}
-                      className="text-danger"
                     >
                       {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
@@ -1241,7 +1808,7 @@ export default function AdminSettingsPage() {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) uploadLogoMutation.mutate(file);
+                    if (file) openCrop(file, "logo");
                   }}
                 />
               </div>
@@ -1253,6 +1820,13 @@ export default function AdminSettingsPage() {
                   <ImageIcon className="w-6 h-6 text-on-surface-faint" />
                 )}
               </div>
+              <p className="text-[11px] leading-relaxed text-on-surface-muted">
+                {t(
+                  "Square crop — shown in the menu header and receipts.",
+                  "ካሬ ቅርጽ — በምናሌ አርዕስት እና በደረሰኞች ላይ ይታያል።",
+                  "Boca iskuweerii — mata duree menyuu fi nagaheewwan irratti mul'ata.",
+                )}
+              </p>
             </div>
 
             {/* Banner */}
@@ -1264,6 +1838,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="min-h-11"
                     icon={<Upload className="w-3.5 h-3.5" />}
                     disabled={imageBusy}
                     onClick={() => bannerInputRef.current?.click()}
@@ -1275,10 +1850,10 @@ export default function AdminSettingsPage() {
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="min-h-11 text-danger"
                       icon={<Trash2 className="w-3.5 h-3.5" />}
                       disabled={imageBusy}
                       onClick={() => deleteBannerMutation.mutate()}
-                      className="text-danger"
                     >
                       {t("Remove", "አስወግድ", "Haqi")}
                     </Button>
@@ -1292,7 +1867,7 @@ export default function AdminSettingsPage() {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) uploadBannerMutation.mutate(file);
+                    if (file) openCrop(file, "banner");
                   }}
                 />
               </div>
@@ -1304,54 +1879,77 @@ export default function AdminSettingsPage() {
                   <ImageIcon className="w-6 h-6 text-on-surface-faint" />
                 )}
               </div>
+              <p className="text-[11px] leading-relaxed text-on-surface-muted">
+                {t(
+                  "Wide crop — shown at the top of the customer menu.",
+                  "ሰፊ ቅርጽ — በደንበኛው ምናሌ አናት ላይ ይታያል።",
+                  "Boca bal'aa — mata menyuu maamilaa irratti mul'ata.",
+                )}
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-3">
             <div>
-              <label htmlFor="set-facebook" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Facebook URL", "የFacebook አድራሻ", "URL Facebook")}
-              </label>
-              <input
-                id="set-facebook"
-                type="url"
-                value={form.facebookUrl}
-                onChange={(e) => update("facebookUrl", e.target.value)}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
+              <p className="text-xs font-bold text-on-surface">
+                {t("Social links", "ማህበራዊ አውታረ መረቦች", "Liinkii hawaasaa")}
+              </p>
+              <p className="mt-0.5 text-[11px] text-on-surface-muted">
+                {t(
+                  "Shown in the customer drawer and menu footer. Leave a field empty to hide that link.",
+                  "በደንበኛው መንቀሳቀሻ እና በምናሌ ታችኛው ክፍል ይታያሉ። አንድን መስክ ባዶ ካወቁት አውታሩ ይደበቃል።",
+                  "Drawer maamilaa fi jala menyuu irratti mul'atu. Liinkii dhoksuuf dirree duwwaa dhiisi.",
+                )}
+              </p>
             </div>
-            <div>
-              <label htmlFor="set-instagram" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("Instagram URL", "የInstagram አድራሻ", "URL Instagram")}
-              </label>
-              <input
-                id="set-instagram"
-                type="url"
-                value={form.instagramUrl}
-                onChange={(e) => update("instagramUrl", e.target.value)}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="set-tiktok" className="block text-xs font-semibold text-on-surface mb-1">
-                {t("TikTok URL", "የTikTok አድራሻ", "URL TikTok")}
-              </label>
-              <input
-                id="set-tiktok"
-                type="url"
-                value={form.tiktokUrl}
-                onChange={(e) => update("tiktokUrl", e.target.value)}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SOCIAL_FIELDS.map((field) => {
+              const error = fieldErrors[field.key];
+              return (
+                <div key={field.key}>
+                  <label
+                    htmlFor={field.id}
+                    className="mb-1 block text-xs font-semibold text-on-surface"
+                  >
+                    {t(...field.label)}
+                  </label>
+                  <input
+                    id={field.id}
+                    type="url"
+                    value={form[field.key]}
+                    onChange={(e) => update(field.key, e.target.value)}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${field.id}-error` : undefined}
+                    className={`w-full rounded-xl border bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:outline-none ${
+                      error
+                        ? "border-danger focus:border-danger"
+                        : "border-outline-variant/60 focus:border-primary"
+                    }`}
+                  />
+                  {error && (
+                    <p
+                      id={`${field.id}-error`}
+                      role="alert"
+                      className="mt-1 text-[11px] font-medium text-danger"
+                    >
+                      {error}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
             </div>
           </div>
         </div>
       </section>
 
-      <DevicePreferencesSection />
+        <DevicePreferencesSection />
 
-      {/* ─── Receipt printing ─────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        {/* ─── Receipt printing ─────────────────────────────────────── */}
+        <section
+          id="receipt-printing"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <SettingsIcon className="w-4 h-4 text-on-surface-faint" />
           <div>
@@ -1392,7 +1990,7 @@ export default function AdminSettingsPage() {
               id="set-print-width"
               value={form.printPaperWidth}
               onChange={(e) => update("printPaperWidth", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             >
               <option value="80">80 mm</option>
               <option value="58">58 mm</option>
@@ -1411,7 +2009,7 @@ export default function AdminSettingsPage() {
                   e.target.value as "en" | "am" | "om",
                 )
               }
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             >
               <option value="en">{LOCALE_LABELS.en}</option>
               <option value="am">{LOCALE_LABELS.am}</option>
@@ -1426,7 +2024,7 @@ export default function AdminSettingsPage() {
               id="set-print-header"
               value={form.printHeaderText}
               onChange={(e) => update("printHeaderText", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -1437,7 +2035,7 @@ export default function AdminSettingsPage() {
               id="set-print-footer"
               value={form.printFooterText}
               onChange={(e) => update("printFooterText", e.target.value)}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-on-surface sm:col-span-2">
@@ -1477,8 +2075,11 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      {/* ─── Opening hours ─────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        {/* ─── Opening hours ─────────────────────────────────────────── */}
+        <section
+          id="opening-hours"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Clock className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
@@ -1514,7 +2115,7 @@ export default function AdminSettingsPage() {
                 onChange={(e) =>
                   updateDay(day.dayOfWeek, { openTime: e.target.value })
                 }
-                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
+                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
               />
               <input
                 type="time"
@@ -1530,7 +2131,7 @@ export default function AdminSettingsPage() {
                 onChange={(e) =>
                   updateDay(day.dayOfWeek, { closeTime: e.target.value })
                 }
-                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
+                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none disabled:opacity-40"
               />
               <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted whitespace-nowrap">
                 <input
@@ -1548,8 +2149,11 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      {/* ─── Payment accounts ──────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        {/* ─── Payment accounts ──────────────────────────────────────── */}
+        <section
+          id="payment-accounts"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-outline-variant/40">
           <div className="flex items-center gap-2">
             <Banknote className="w-4 h-4 text-on-surface-faint" />
@@ -1566,6 +2170,7 @@ export default function AdminSettingsPage() {
             type="button"
             variant="secondary"
             size="sm"
+            className="min-h-11"
             icon={<Plus className="w-3.5 h-3.5" />}
             onClick={addAccount}
           >
@@ -1596,7 +2201,7 @@ export default function AdminSettingsPage() {
                   <button
                     type="button"
                     onClick={() => removeAccount(index)}
-                    className="p-1.5 rounded-lg text-danger hover:bg-danger-container transition-colors"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-container"
                     aria-label={t("Remove account", "መለያ አስወግድ", "Herrega haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1615,7 +2220,7 @@ export default function AdminSettingsPage() {
                           provider: e.target.value as PaymentProvider,
                         })
                       }
-                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                     >
                       {PROVIDERS.map((provider) => (
                         <option key={provider.value} value={provider.value}>
@@ -1633,7 +2238,7 @@ export default function AdminSettingsPage() {
                       onChange={(e) =>
                         updateAccount(index, { accountName: e.target.value })
                       }
-                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1645,7 +2250,7 @@ export default function AdminSettingsPage() {
                       onChange={(e) =>
                         updateAccount(index, { accountNumber: e.target.value })
                       }
-                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                      className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1660,7 +2265,7 @@ export default function AdminSettingsPage() {
                       updateAccount(index, { instructions: e.target.value })
                     }
                     placeholder={t("e.g. Send the exact total and enter the transaction reference", "ለምሳሌ ትክክለኛውን ድምር ላኩ እና የግብይት ማጣቀሻውን ያስገቡ", "fkn waliigala sirrii ergiitii wabii daldalaa galchi")}
-                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -1680,8 +2285,11 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      {/* ─── Delivery ──────────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs">
+        {/* ─── Delivery ──────────────────────────────────────────────── */}
+        <section
+          id="delivery"
+          className="scroll-mt-36 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs"
+        >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
           <Truck className="w-4 h-4 text-on-surface-faint" />
           <h2 className="text-sm font-bold text-on-surface">
@@ -1709,7 +2317,7 @@ export default function AdminSettingsPage() {
                 value={form.deliveryHours}
                 onChange={(e) => update("deliveryHours", e.target.value)}
                 placeholder={t("e.g. 11:00 – 21:30", "ለምሳሌ 11:00 – 21:30", "fkn 11:00 – 21:30")}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -1721,7 +2329,7 @@ export default function AdminSettingsPage() {
                 value={form.telegramGroupId}
                 onChange={(e) => update("telegramGroupId", e.target.value)}
                 placeholder={t("e.g. -1001234567890", "ለምሳሌ -1001234567890", "fkn -1001234567890")}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
               <p className="text-[10px] text-on-surface-faint mt-1">
                 {t("New paid orders are announced in this branch's Telegram group.", "አዲስ የተከፈሉ ትዕዛዞች በዚህ ቅርንጫፍ የቴሌግራም ቡድን ይገለጻሉ።", "Ajajawwan kaffalaman haaraan garee Telegram damee kanaa keessatti beeksifamu.")}
@@ -1738,6 +2346,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
+                className="min-h-11"
                 icon={<Plus className="w-3.5 h-3.5" />}
                 onClick={addZone}
               >
@@ -1762,7 +2371,7 @@ export default function AdminSettingsPage() {
                     }
                     placeholder={t("Zone name", "የዞን ስም", "Maqaa Zoonii")}
                     aria-label={t("Zone name", "የዞን ስም", "Maqaa Zoonii")}
-                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <input
                     type="number"
@@ -1774,7 +2383,7 @@ export default function AdminSettingsPage() {
                     }
                     placeholder={t("Fee", "ክፍያ", "Kaffaltii")}
                     aria-label={t("Delivery fee", "የማድረሻ ክፍያ", "Kaffaltii Geessuu")}
-                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <input
                     type="number"
@@ -1786,7 +2395,7 @@ export default function AdminSettingsPage() {
                     }
                     placeholder={t("Min order", "ዝቅተኛ ትዕዛዝ", "Ajaja gadi aanaa")}
                     aria-label={t("Minimum order", "ዝቅተኛ ትዕዛዝ", "Ajaja gadi aanaa")}
-                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest min-h-11 px-2.5 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                   />
                   <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-muted whitespace-nowrap">
                     <input
@@ -1802,7 +2411,7 @@ export default function AdminSettingsPage() {
                   <button
                     type="button"
                     onClick={() => removeZone(index)}
-                    className="p-1.5 justify-self-end rounded-lg text-danger hover:bg-danger-container transition-colors"
+                    className="flex h-11 w-11 items-center justify-center justify-self-end rounded-xl text-danger transition-colors hover:bg-danger-container"
                     aria-label={t("Remove zone", "ዞን አስወግድ", "Zoonii haqi")}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1814,18 +2423,83 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      <TelegramPairingSection />
+        <TelegramPairingSection />
 
-      <div className="flex justify-end pb-4">
-        <Button
-          onClick={() => saveMutation.mutate()}
-          loading={saveMutation.isPending}
-          disabled={saveMutation.isPending || !form.name.trim()}
-          icon={<Save className="w-4 h-4" />}
-        >
-          {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
-        </Button>
-      </div>
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-2 border-t border-outline-variant/50 bg-surface/95 px-4 py-3 shadow-[0_-10px_28px_-20px_rgba(24,16,10,0.45)] backdrop-blur-md md:bottom-0 md:-mx-8 md:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-xs font-medium text-on-surface-muted">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isDirty ? "bg-warning" : "bg-success"
+                }`}
+                aria-hidden="true"
+              />
+              {isDirty
+                ? t(
+                    "You have unsaved changes",
+                    "ያልተቀመጡ ለውጦች አሉዎት",
+                    "Jijjiirama hin olkaa'amne qabda",
+                  )
+                : t(
+                    "All changes are saved",
+                    "ሁሉም ለውጦች ተቀምጠዋል",
+                    "Jijjiiramni hundi olkaa'ameera",
+                  )}
+            </p>
+            <Button
+              type="submit"
+              loading={saveMutation.isPending}
+              icon={<Save className="w-4 h-4" />}
+            >
+              {t("Save Settings", "ቅንብሮችን አስቀምጥ", "Qindaa'ina Olkaa'i")}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <ConfirmDialog
+        isOpen={pendingBranchId !== null}
+        onClose={() => setPendingBranchId(null)}
+        onConfirm={() => {
+          if (pendingBranchId === null) return;
+          const next = pendingBranchId;
+          setPendingBranchId(null);
+          allowBranchChangeRef.current = true;
+          setSelectedBranch(next);
+        }}
+        title={t(
+          "Discard unsaved changes?",
+          "ያልተቀመጡ ለውጦችን ይሰርዙ?",
+          "Jijjiirama hin olkaa'amne haquu?",
+        )}
+        description={t(
+          "Switching branches will discard the changes you have not saved yet.",
+          "ቅርንጫፍ መቀየር እስካሁን ያልተቀመጡ ለውጦችን ይሰርዛል።",
+          "Damee jijjiiruun jijjiirama amma hin olkaa'amne ni haqa.",
+        )}
+        confirmLabel={t(
+          "Discard and switch",
+          "ሰርዝና ቀይር",
+          "Haqii jijjiiri",
+        )}
+        cancelLabel={t(
+          "Stay on this page",
+          "በዚህ ገጽ ላይ ይቆዩ",
+          "Fuula kana irratti turi",
+        )}
+        variant="warning"
+      />
+
+      {cropFile && cropTarget && (
+        <ImageCropModal
+          file={cropFile}
+          transform={cropTransform}
+          onChange={setCropTransform}
+          onConfirm={() => void handleCropConfirm()}
+          onCancel={cancelCrop}
+          processing={cropProcessing}
+        />
+      )}
     </div>
   );
 }

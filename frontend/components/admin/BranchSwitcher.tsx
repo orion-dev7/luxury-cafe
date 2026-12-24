@@ -47,7 +47,7 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
 
   if (!canSwitchBranch) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 bg-surface-container border border-outline-variant rounded-xl text-xs font-semibold text-on-surface">
+      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container px-3 py-2 text-xs font-semibold text-on-surface">
         <Building2 className="w-4 h-4 text-on-surface-faint" />
         <span className="truncate">
           {selectedBranch
@@ -73,10 +73,11 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex items-center justify-between gap-2 w-full border border-outline-variant rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-lowest hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all ${
+        aria-label={`${t("Switch branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}: ${currentLabel}`}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-outline-variant text-xs font-semibold text-on-surface transition-all hover:border-outline hover:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/10 ${
           variant === "mobile"
-            ? "bg-surface-container px-2.5 py-1.5"
-            : "bg-surface-container px-3 py-2"
+            ? "h-11 w-11 justify-center bg-surface-container px-0 min-[400px]:w-auto min-[400px]:max-w-[9.5rem] min-[400px]:justify-between min-[400px]:px-2.5"
+            : "min-h-11 bg-surface-container px-3 py-2"
         }`}
       >
         {selectedBranch ? (
@@ -84,23 +85,33 @@ export function BranchSwitcher({ variant = "sidebar" }: BranchSwitcherProps) {
         ) : (
           <Layers className="w-4 h-4 text-on-surface-faint shrink-0" />
         )}
-        <span className="truncate flex-1 text-left">{currentLabel}</span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-on-surface-faint shrink-0 transition-transform ${
-            open ? "rotate-180" : ""
+        <span
+          className={`truncate text-left ${
+            variant === "mobile"
+              ? "hidden min-[400px]:block min-[400px]:flex-1"
+              : "flex-1"
           }`}
+        >
+          {currentLabel}
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-on-surface-faint transition-transform ${
+            open ? "rotate-180" : ""
+          } ${variant === "mobile" ? "hidden min-[400px]:block" : ""}`}
         />
       </button>
 
       {open && (
         <div
           role="listbox"
-          className={`absolute z-50 mt-2 w-72 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-xl shadow-black/10 overflow-hidden ${
-            variant === "mobile" ? "right-0" : "left-0"
+          className={`z-50 overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-xl shadow-black/10 ${
+            variant === "mobile"
+              ? "fixed left-3 right-3 top-[4.5rem] w-auto md:absolute md:left-0 md:right-auto md:top-full md:mt-2 md:w-72"
+              : "absolute left-0 mt-2 w-72"
           }`}
         >
           <div className="px-4 py-3 border-b border-outline-variant/40">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-faint">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-faint">
               {showAllBranchesOption ? t("Branches", "ቅርንጫፎች", "Dameewwan") : t("Active Branch", "ንቁ ቅርንጫፍ", "Damee Socho'aa")}
             </span>
           </div>

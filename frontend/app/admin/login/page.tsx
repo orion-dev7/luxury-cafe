@@ -2,9 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, Eye, EyeOff, Coffee } from "lucide-react";
+import {
+  AlertCircle,
+  Coffee,
+  Eye,
+  EyeOff,
+  Info,
+  Lock,
+  Mail,
+} from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { ApiError } from "@/lib/api/client";
 import Button from "@/components/shared/Button";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 
@@ -28,15 +37,42 @@ export default function AdminLoginPage() {
       localStorage.setItem("admin_token", res.token);
       router.push("/admin");
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t(
-              "Invalid login credentials",
-              "የመግቢያ መረጃው ትክክል አይደለም",
-              "Ragaan seensaa sirrii miti",
+      console.error("Admin sign-in failed", err);
+      if (err instanceof ApiError) {
+        if (err.status === 401 || err.status === 400) {
+          setError(
+            t(
+              "Invalid email or password. Check your details and try again.",
+              "የኢሜይል ወይም የይለፍ ቃል ስህተት። መረጃዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+              "Imeeliin ykn jechi darbii dogoggora. Odeeffannoo keessan mirkaneessaa irra deebi'ii yaalaa.",
             ),
-      );
+          );
+        } else if (err.status === 429) {
+          setError(
+            t(
+              "Too many sign-in attempts. Please wait a moment and try again.",
+              "በጣም ብዙ የመግቢያ ሙከራዎች። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
+              "Yaalii seensaa baay'ee. Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.",
+            ),
+          );
+        } else {
+          setError(
+            t(
+              "The server could not sign you in right now. Please try again.",
+              "አገልጋዩ አሁን ሊያስገባዎት አልቻለም። እባክዎ እንደገና ይሞክሩ።",
+              "Sarvarichi yeroo ammaa isin seensuu hin dandeenye. Maaloo irra deebi'ii yaali.",
+            ),
+          );
+        }
+      } else {
+        setError(
+          t(
+            "Could not reach the server. Check your connection and try again.",
+            "አገልጋዩን ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+            "Sarvara bira ga'uun hin dandeenye. Wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+          ),
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -117,9 +153,13 @@ export default function AdminLoginPage() {
           {error && (
             <div
               role="alert"
-              className="mb-4 p-3 bg-danger-container text-on-danger-container text-sm rounded-xl border border-danger/20"
+              className="mb-4 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger-container p-3 text-sm text-on-danger-container"
             >
-              {error}
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{error}</span>
             </div>
           )}
 
@@ -145,7 +185,7 @@ export default function AdminLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="owner@luxurycafe.et"
-                  className="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-sm text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
+                  className="min-h-11 w-full rounded-xl border bg-surface-container-lowest py-2.5 pl-10 pr-4 border-outline-variant/50 text-sm text-on-surface transition-all placeholder:text-on-surface-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -174,13 +214,12 @@ export default function AdminLoginPage() {
                     "የይለፍ ቃልዎን ያስገቡ",
                     "Jecha darbii keessan galchaa",
                   )}
-                  className="w-full pl-10 pr-11 py-2.5 bg-surface-container-lowest border border-outline-variant/50 rounded-xl text-sm text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
+                  className="min-h-11 w-full rounded-xl border border-outline-variant/50 bg-surface-container-lowest py-2.5 pl-10 pr-12 text-sm text-on-surface transition-all placeholder:text-on-surface-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-faint hover:text-on-surface transition-colors"
-                  tabIndex={-1}
+                  className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-on-surface-faint transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   aria-label={
                     showPassword
                       ? t("Hide password", "የይለፍ ቃል ደብቅ", "Jecha darbii dhoksi")
@@ -200,12 +239,26 @@ export default function AdminLoginPage() {
               type="submit"
               loading={loading}
               disabled={loading}
-              className="w-full mt-2"
+              className="mt-2 w-full"
               size="lg"
             >
               {t("Sign In", "ግባ", "Seeni")}
             </Button>
           </form>
+
+          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3.5 py-3 text-xs leading-relaxed text-on-surface-muted">
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <p>
+              {t(
+                "Forgot your password? Ask the café owner or platform administrator to reset your admin credentials.",
+                "የይለፍ ቃልዎን ከዘነጉ? የአስተዳደር መረጃዎን እንዲያስተካክሉ የካፌው ባለቤት ወይም የመድረኩ አስተዳዳሪ ያነጋግሩ።",
+                "Jecha darbii keessan irraanfattee? Ragaa bulchiinsaa keessan akka sirreessan abbaa qabeenya kaafee ykn bulchaa waltajjii gaafadhaa.",
+              )}
+            </p>
+          </div>
         </div>
       </div>
     </div>

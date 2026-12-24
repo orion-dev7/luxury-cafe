@@ -18,6 +18,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type TableInput } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { Table, TableQrSheet } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
@@ -140,7 +141,7 @@ export default function AdminTablesPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not save table", "ጠረጴዛውን ማስቀመጥ አልተቻለም", "Minjaa olkaawuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -172,7 +173,7 @@ export default function AdminTablesPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not generate tables", "ጠረጴዛዎችን መፍጠር አልተቻለም", "Miniiwwan uumuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -194,7 +195,7 @@ export default function AdminTablesPage() {
       setRotateTarget(null);
       toast({
         title: t("Could not rotate QR code", "QR ኮዱን መቀየር አልተቻለም", "QR koodii jijjiiruu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -211,7 +212,7 @@ export default function AdminTablesPage() {
       setDeleteTarget(null);
       toast({
         title: t("Could not delete table", "ጠረጴዛውን መሰረዝ አልተቻለም", "Minjaa haquu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -239,7 +240,7 @@ export default function AdminTablesPage() {
     } catch (err) {
       toast({
         title: t("Could not generate QR code", "QR ኮድ መፍጠር አልተቻለም", "QR koodii uumuu hin dandeenye"),
-        description: err instanceof Error ? err.message : undefined,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
       setQrTarget(null);
@@ -258,7 +259,7 @@ export default function AdminTablesPage() {
     } catch (err) {
       toast({
         title: t("Could not load QR sheet", "የQR ሉህ መጫን አልተቻለም", "Waraqaa QR fe'uu hin dandeenye"),
-        description: err instanceof Error ? err.message : undefined,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     } finally {
@@ -392,11 +393,11 @@ export default function AdminTablesPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
                     <button
                       type="button"
                       onClick={() => openQr(table)}
-                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                       aria-label={t("Show QR code", "QR ኮድ አሳይ", "QR koodii agarsiisi")}
                       title={t("Show QR code", "QR ኮድ አሳይ", "QR koodii agarsiisi")}
                     >
@@ -405,7 +406,7 @@ export default function AdminTablesPage() {
                     <button
                       type="button"
                       onClick={() => setRotateTarget(table)}
-                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                       aria-label={t("Rotate QR token", "የQR ቶከን ቀይር", "Token QR jijjiiri")}
                       title={t("Rotate QR token", "የQR ቶከን ቀይር", "Token QR jijjiiri")}
                     >
@@ -414,7 +415,7 @@ export default function AdminTablesPage() {
                     <button
                       type="button"
                       onClick={() => openEdit(table)}
-                      className="p-2 rounded-lg text-on-surface-muted hover:bg-surface-container hover:text-on-surface transition-colors"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
                       aria-label={t("Edit", "አርትዕ", "Gulaali")}
                     >
                       <Pencil className="w-4 h-4" />
@@ -422,7 +423,7 @@ export default function AdminTablesPage() {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(table)}
-                      className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-container"
                       aria-label={t("Delete", "ሰርዝ", "Haqi")}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -462,7 +463,7 @@ export default function AdminTablesPage() {
               onChange={(e) =>
                 setForm({ ...form, tableNumber: e.target.value })
               }
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -475,7 +476,7 @@ export default function AdminTablesPage() {
               maxLength={80}
               placeholder={t("e.g. Window, Terrace, VIP", "ለምሳሌ መስኮት፣ በረንዳ፣ VIP", "fkn Window, Terrace, VIP")}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -490,10 +491,10 @@ export default function AdminTablesPage() {
               onChange={(e) =>
                 setForm({ ...form, capacity: e.target.value })
               }
-              className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+          <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={form.isActive}
@@ -509,7 +510,7 @@ export default function AdminTablesPage() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               onClick={() => setModalOpen(false)}
               disabled={saveMutation.isPending}
             >
@@ -517,7 +518,7 @@ export default function AdminTablesPage() {
             </Button>
             <Button
               type="submit"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={saveMutation.isPending}
               disabled={saveMutation.isPending || !form.tableNumber.trim()}
             >
@@ -560,7 +561,7 @@ export default function AdminTablesPage() {
                 onChange={(e) =>
                   setBatchForm({ ...batchForm, startingNumber: e.target.value })
                 }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -576,7 +577,7 @@ export default function AdminTablesPage() {
                 onChange={(e) =>
                   setBatchForm({ ...batchForm, count: e.target.value })
                 }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -591,7 +592,7 @@ export default function AdminTablesPage() {
                 onChange={(e) =>
                   setBatchForm({ ...batchForm, capacity: e.target.value })
                 }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -614,7 +615,7 @@ export default function AdminTablesPage() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               onClick={() => {
                 setBatchOpen(false);
                 setBatchResult(null);
@@ -625,7 +626,7 @@ export default function AdminTablesPage() {
             </Button>
             <Button
               type="submit"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={batchMutation.isPending}
               disabled={batchMutation.isPending}
             >
@@ -692,7 +693,7 @@ export default function AdminTablesPage() {
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="sm" className="min-h-11"
                 onClick={() => setRotateTarget(qrTarget)}
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
               >

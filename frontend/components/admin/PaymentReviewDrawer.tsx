@@ -17,6 +17,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { AdminOrder } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import Sheet from "@/components/shared/Sheet";
@@ -179,7 +180,7 @@ function ReviewContent({
           "ክፍያውን ማጽደቅ አልተቻለም",
           "Kaffaltii mirkaneessuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -207,7 +208,7 @@ function ReviewContent({
           "ክፍያውን አለመቀበል አልተቻለም",
           "Kaffaltii kufuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -240,7 +241,7 @@ function ReviewContent({
           "አዲስ ማስረጃ መጠየቅ አልተቻለም",
           "Ragaa haaraa gaafachuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -274,7 +275,7 @@ function ReviewContent({
           "መመላሽን መመዝገብ አልተቻለም",
           "Deebisuu galmeessuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -311,7 +312,7 @@ function ReviewContent({
           "የጥሬ ገንዘብ ክፍያ መመዝገብ አልተቻለም",
           "Kaffaltii maallaqa harkaa galmeessuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -629,7 +630,7 @@ function ReviewContent({
             <Button
               variant="primary"
               size="sm"
-              icon={<CheckCircle2 className="h-4 w-4" />}
+              icon={<CheckCircle2 className="min-h-11 h-4 w-4" />}
               loading={approveMutation.isPending}
               disabled={isBusy}
               onClick={() => approveMutation.mutate()}
@@ -645,7 +646,7 @@ function ReviewContent({
             <Button
               variant={mode === "request_proof" ? "secondary" : "ghost"}
               size="sm"
-              icon={<FileQuestion className="h-4 w-4" />}
+              icon={<FileQuestion className="min-h-11 h-4 w-4" />}
               disabled={isBusy}
               onClick={() =>
                 setMode(mode === "request_proof" ? null : "request_proof")
@@ -658,7 +659,7 @@ function ReviewContent({
             <Button
               variant={mode === "reject" ? "danger" : "ghost"}
               size="sm"
-              icon={<XCircle className="h-4 w-4" />}
+              icon={<XCircle className="min-h-11 h-4 w-4" />}
               disabled={isBusy}
               onClick={() => setMode(mode === "reject" ? null : "reject")}
             >
@@ -669,7 +670,7 @@ function ReviewContent({
             <Button
               variant={mode === "cash" ? "secondary" : "ghost"}
               size="sm"
-              icon={<Banknote className="h-4 w-4" />}
+              icon={<Banknote className="min-h-11 h-4 w-4" />}
               disabled={isBusy}
               onClick={() => {
                 setMode(mode === "cash" ? null : "cash");
@@ -683,7 +684,7 @@ function ReviewContent({
             <Button
               variant={mode === "refund" ? "danger" : "ghost"}
               size="sm"
-              icon={<RotateCcw className="h-4 w-4" />}
+              icon={<RotateCcw className="min-h-11 h-4 w-4" />}
               disabled={isBusy}
               onClick={() => {
                 setMode(mode === "refund" ? null : "refund");
@@ -724,7 +725,7 @@ function ReviewContent({
                     order.paymentReference ||
                     t("Transaction reference", "የግብይት ማጣቀሻ", "Wabii Daldalaa")
                   }
-                  className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
               <div>
@@ -747,7 +748,7 @@ function ReviewContent({
                     order.paymentAccount ||
                     t("e.g. CBE · 1000…", "ለምሳሌ CBE · 1000…", "fkn CBE · 1000…")
                   }
-                  className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                  className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
             </div>
@@ -768,7 +769,7 @@ function ReviewContent({
                   "ለምሳሌ በባንክ ማስታወሻ ላይ ተመሳስሏል",
                   "fkn ibsaa baankii irratti walsimameera",
                 )}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -813,13 +814,13 @@ function ReviewContent({
                 "ለምሳሌ ስክሪኑ ግልጽ አይደለም — እባክዎ ግልጽ ማጣቀሻ በድጋሚ ያስገቡ",
                 "fkn suuraan hin ifne — maaloo wabii ifa ta'e irra deebi'ii galchi",
               )}
-              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setMode(null)}
             >
@@ -827,7 +828,7 @@ function ReviewContent({
             </Button>
             <Button
               variant="primary"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={requestProofMutation.isPending}
               disabled={isBusy}
               onClick={() => requestProofMutation.mutate()}
@@ -880,7 +881,7 @@ function ReviewContent({
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setMode(null)}
             >
@@ -888,7 +889,7 @@ function ReviewContent({
             </Button>
             <Button
               variant="danger"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={rejectMutation.isPending}
               disabled={isBusy || !rejectNote.trim()}
               onClick={() => rejectMutation.mutate()}
@@ -975,7 +976,7 @@ function ReviewContent({
                   "ለምሳሌ የደረሰኝ ቁጥር",
                   "fkn lakkoofsa nagahee",
                 )}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -991,13 +992,13 @@ function ReviewContent({
               rows={2}
               value={cashNote}
               onChange={(e) => setCashNote(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setMode(null)}
             >
@@ -1005,7 +1006,7 @@ function ReviewContent({
             </Button>
             <Button
               variant="primary"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={cashMutation.isPending}
               disabled={isBusy || !cashAmountValid}
               onClick={() => cashMutation.mutate()}
@@ -1083,7 +1084,7 @@ function ReviewContent({
                   "ለምሳሌ ቴሌብር፣ CBE፣ ጥሬ ገንዘብ",
                   "fkn Telebirr, CBE, maallaqa harkaa",
                 )}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -1103,7 +1104,7 @@ function ReviewContent({
                   "ለምሳሌ የመመላሽ ግብይት ቁጥር",
                   "fkn lakkoofsa daldalaa deebisuu",
                 )}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -1134,7 +1135,7 @@ function ReviewContent({
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setMode(null)}
             >
@@ -1142,7 +1143,7 @@ function ReviewContent({
             </Button>
             <Button
               variant="danger"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={refundMutation.isPending}
               disabled={isBusy || !refundNote.trim() || !refundAmountValid}
               onClick={() => refundMutation.mutate()}

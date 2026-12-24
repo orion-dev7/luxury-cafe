@@ -17,6 +17,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { AdminOrder, OrderStatus } from "@/types";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import Sheet from "@/components/shared/Sheet";
@@ -107,7 +108,7 @@ function OrderDrawerContent({
     onError: (err: Error) => {
       toast({
         title: t("Could not update order", "ትዕዛዙን ማዘመን አልተቻለም", "Ajaja haaromsuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -132,7 +133,7 @@ function OrderDrawerContent({
     onError: (err: Error) => {
       toast({
         title: t("Could not cancel order", "ትዕዛዙን መሰርዝ አልተቻለም", "Ajaja haquu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -165,7 +166,7 @@ function OrderDrawerContent({
     onError: (err: Error) => {
       toast({
         title: t("Could not record refund", "መመላሽን መመዝገብ አልተቻለም", "Deebisuu galmeessuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -198,7 +199,7 @@ function OrderDrawerContent({
           "የጥሬ ገንዘብ ክፍያ መመዝገብ አልተቻለም",
           "Kaffaltii maallaqa harkaa galmeessuu hin dandeenye",
         ),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -310,7 +311,7 @@ function OrderDrawerContent({
             <Button
               key={action.status}
               variant={action.primary ? "primary" : "secondary"}
-              size="sm"
+              size="sm" className="min-h-11"
               loading={
                 statusMutation.isPending &&
                 statusMutation.variables?.status === action.status
@@ -668,7 +669,7 @@ function OrderDrawerContent({
                 value={cashReference}
                 onChange={(e) => setCashReference(e.target.value)}
                 placeholder={t("e.g. Receipt no.", "ለምሳሌ የደረሰኝ ቁጥር", "fkn lakkoofsa nagahee")}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -684,13 +685,13 @@ function OrderDrawerContent({
               rows={2}
               value={cashNote}
               onChange={(e) => setCashNote(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setShowCash(false)}
             >
@@ -698,7 +699,7 @@ function OrderDrawerContent({
             </Button>
             <Button
               variant="primary"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={cashMutation.isPending}
               disabled={isBusy || !cashAmountValid}
               onClick={() =>
@@ -729,12 +730,12 @@ function OrderDrawerContent({
             value={cancelReason}
             onChange={(e) => setCancelReason(e.target.value)}
             placeholder={t("e.g. Customer requested cancellation", "ለምሳሌ ደንበኛው ስረዛ ጠይቋል", "fkn maamilli haquu gaafateera")}
-            className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
           />
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={cancelMutation.isPending}
               onClick={() => {
                 setShowCancel(false);
@@ -745,7 +746,7 @@ function OrderDrawerContent({
             </Button>
             <Button
               variant="danger"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={cancelMutation.isPending}
               disabled={isBusy}
               onClick={() =>
@@ -810,7 +811,7 @@ function OrderDrawerContent({
                 value={refundMethod}
                 onChange={(e) => setRefundMethod(e.target.value)}
                 placeholder={t("e.g. Telebirr, cash", "ለምሳሌ ቴሌብር፣ ጥሬ ገንዘብ", "fkn Telebirr, maallaqa harkaa")}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
           </div>
@@ -826,7 +827,7 @@ function OrderDrawerContent({
               type="text"
               value={refundReference}
               onChange={(e) => setRefundReference(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div>
@@ -841,13 +842,13 @@ function OrderDrawerContent({
               rows={2}
               value={refundNote}
               onChange={(e) => setRefundNote(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               disabled={isBusy}
               onClick={() => setShowRefund(false)}
             >
@@ -855,7 +856,7 @@ function OrderDrawerContent({
             </Button>
             <Button
               variant="danger"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={refundMutation.isPending}
               disabled={isBusy || !refundNote.trim() || !refundAmountValid}
               onClick={() =>
@@ -884,7 +885,7 @@ function OrderDrawerContent({
                 variant="ghost"
                 size="sm"
                 disabled={isBusy}
-                icon={<Banknote className="h-4 w-4" />}
+                icon={<Banknote className="min-h-11 h-4 w-4" />}
                 onClick={() => {
                   setShowRefund(false);
                   setShowCancel(false);
@@ -900,7 +901,7 @@ function OrderDrawerContent({
                 variant="ghost"
                 size="sm"
                 disabled={isBusy}
-                icon={<RotateCcw className="h-4 w-4" />}
+                icon={<RotateCcw className="min-h-11 h-4 w-4" />}
                 onClick={() => {
                   setShowCancel(false);
                   setShowCash(false);
@@ -917,7 +918,7 @@ function OrderDrawerContent({
                 variant="ghost"
                 size="sm"
                 disabled={isBusy}
-                icon={<XCircle className="h-4 w-4" />}
+                icon={<XCircle className="min-h-11 h-4 w-4" />}
                 onClick={() => {
                   setShowRefund(false);
                   setShowCash(false);
@@ -931,7 +932,7 @@ function OrderDrawerContent({
               <Button
                 key={action.status}
                 variant={action.primary ? "primary" : "secondary"}
-                size="sm"
+                size="sm" className="min-h-11"
                 loading={
                   statusMutation.isPending &&
                   statusMutation.variables?.status === action.status

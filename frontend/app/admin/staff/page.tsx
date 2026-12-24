@@ -16,6 +16,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type StaffInput } from "@/lib/api/admin";
+import { adminErrorMessage } from "@/lib/adminErrors";
 import type { Staff, UserRole } from "@/types";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import ErrorState from "@/components/shared/ErrorState";
@@ -144,7 +145,7 @@ export default function AdminStaffPage() {
     onError: (err: Error) => {
       toast({
         title: t("Could not save staff member", "ሰራተኛውን ማስቀመጥ አልተቻለም", "Hojjetaa olkaawuu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -161,7 +162,7 @@ export default function AdminStaffPage() {
       setDeleteTarget(null);
       toast({
         title: t("Could not remove staff member", "ሰራተኛውን ማስወገድ አልተቻለም", "Hojjetaa haquu hin dandeenye"),
-        description: err.message,
+        description: adminErrorMessage(err, t),
         type: "error",
       });
     },
@@ -299,7 +300,7 @@ export default function AdminStaffPage() {
                     <div className="flex items-center gap-1 shrink-0">
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="sm" className="min-h-11"
                         onClick={() => openEdit(member)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
                       >
@@ -309,10 +310,10 @@ export default function AdminStaffPage() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(member)}
-                          className="p-2 rounded-lg text-danger hover:bg-danger-container transition-colors"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-container"
                           aria-label={t("Remove", "አስወግድ", "Haqi")}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -350,7 +351,7 @@ export default function AdminStaffPage() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -363,7 +364,7 @@ export default function AdminStaffPage() {
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -381,7 +382,7 @@ export default function AdminStaffPage() {
                   setForm({ ...form, password: e.target.value })
                 }
                 placeholder={editing ? t("Leave blank to keep current", "የአሁኑን ለማቆየት ባዶ ይተዉ", "Kan ammaa tursuuf duwwaa dhiisi") : undefined}
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
             <div>
@@ -395,7 +396,7 @@ export default function AdminStaffPage() {
                 onChange={(e) =>
                   setForm({ ...form, role: e.target.value as UserRole })
                 }
-                className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
+                className="min-h-11 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
               >
                 <option value="ADMIN">{t("Admin", "አስተዳዳሪ", "Bulchaa")}</option>
                 {isOwner && <option value="OWNER">{t("Owner", "ባለቤት", "Abbaa Qabeenyaa")}</option>}
@@ -425,7 +426,7 @@ export default function AdminStaffPage() {
                 {branches.map((branch) => (
                   <label
                     key={branch.id}
-                    className="flex items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface cursor-pointer hover:bg-surface-container/50"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container/50"
                   >
                     <input
                       type="checkbox"
@@ -441,7 +442,7 @@ export default function AdminStaffPage() {
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+          <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={form.isActive}
@@ -465,7 +466,7 @@ export default function AdminStaffPage() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="sm" className="min-h-11"
               onClick={() => {
                 setModalOpen(false);
                 setEditing(null);
@@ -476,7 +477,7 @@ export default function AdminStaffPage() {
             </Button>
             <Button
               type="submit"
-              size="sm"
+              size="sm" className="min-h-11"
               loading={saveMutation.isPending}
               disabled={submitDisabled}
             >

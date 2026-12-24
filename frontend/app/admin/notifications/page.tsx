@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -132,6 +137,30 @@ const BADGE_DANGER =
 const BADGE_NEUTRAL =
   "bg-surface-container text-on-surface-muted border-outline-variant/50";
 
+type NotificationsTab = "inbox" | "deliveries" | "channels";
+
+const NOTIFICATION_TABS: Array<{
+  id: NotificationsTab;
+  label: LocalizedLabel;
+  icon: typeof Bell;
+}> = [
+  {
+    id: "inbox",
+    label: ["Inbox", "የመግቢያ ሳጥን", "Sanduuqa Seensaa"],
+    icon: Bell,
+  },
+  {
+    id: "deliveries",
+    label: ["Delivery log", "የማድረሻ መዝገብ", "Galmee Ergaa"],
+    icon: Send,
+  },
+  {
+    id: "channels",
+    label: ["Channels & tests", "ቻናሎች እና ሙከራዎች", "Chaanaalota fi Qormaata"],
+    icon: Radio,
+  },
+];
+
 function typeLabel(type: string): LocalizedLabel {
   return labelOf(NOTIFICATION_TYPE_LABELS, type);
 }
@@ -146,6 +175,7 @@ export default function NotificationsPage() {
   const { t } = useLanguage();
   const { toast } = useToast();
 
+  const [activeTab, setActiveTab] = useState<NotificationsTab>("inbox");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState<DeliveryStatus | "ALL">("ALL");
@@ -216,6 +246,36 @@ export default function NotificationsPage() {
     queryClient.invalidateQueries({ queryKey: ["adminNotificationStatus"] });
     queryClient.invalidateQueries({ queryKey: ["adminNotificationEvents"] });
   }, [queryClient]);
+
+  const tryAgainMessage = t(
+    "Please check your connection and try again.",
+    "እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+    "Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+  );
+
+  const handleTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % NOTIFICATION_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex =
+        (currentIndex - 1 + NOTIFICATION_TABS.length) %
+        NOTIFICATION_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = NOTIFICATION_TABS.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = NOTIFICATION_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`notifications-tab-${nextTab.id}`)?.focus();
+  };
 
   const markRead = async (id: string) => {
     try {
@@ -298,9 +358,10 @@ export default function NotificationsPage() {
         });
       }
     } catch (error) {
+      console.error("Failed to send test notification", error);
       toast({
         title: t("Could not send test", "ሙከራ መላክ አልተቻለም", "Qormaata erguu hin dandeenye"),
-        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
+        description: tryAgainMessage,
         type: "error",
       });
     } finally {
@@ -330,9 +391,10 @@ export default function NotificationsPage() {
         });
       }
     } catch (error) {
+      console.error("Failed to retry notification delivery", error);
       toast({
         title: t("Retry failed", "እንደገና መሞከር አልተሳካም", "Irra deebiin hin milkoofne"),
-        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
+        description: tryAgainMessage,
         type: "error",
       });
     } finally {
@@ -370,10 +432,11 @@ export default function NotificationsPage() {
         type: "success",
       });
     } catch (error) {
+      console.error("Failed to enable push", error);
       await refreshPushState();
       toast({
         title: t("Could not enable push", "ማሳወቂያን ማንቃት አልተቻለም", "Push banuu hin dandeenye"),
-        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
+        description: tryAgainMessage,
         type: "error",
       });
     } finally {
@@ -395,9 +458,10 @@ export default function NotificationsPage() {
         type: "success",
       });
     } catch (error) {
+      console.error("Failed to disable push", error);
       toast({
         title: t("Could not disable push", "ማሳወቂያን ማጥፋት አልተቻለም", "Push dhaamsuu hin dandeenye"),
-        description: error instanceof Error ? error.message : t("Please try again.", "እባክዎ እንደገና ይሞክሩ።", "Maaloo irra deebi'ii yaali."),
+        description: tryAgainMessage,
         type: "error",
       });
     } finally {
@@ -414,6 +478,7 @@ export default function NotificationsPage() {
       type="button"
       variant="secondary"
       size="sm"
+      className="min-h-11"
       loading={busyAction === `test:${channel}`}
       disabled={Boolean(busyAction)}
       onClick={() => void sendTest(channel)}
@@ -440,342 +505,229 @@ export default function NotificationsPage() {
         </p>
       </div>
 
-      {/* ─── Channels ─────────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-on-surface">
-              {t("Delivery channels", "የማድረሻ ቻናሎች", "Chaanaalota geessuu")}
-            </h2>
-            <p className="text-[11px] text-on-surface-faint">
-              {selectedBranch
-                ? `${t("Branch", "ቅርንጫፍ", "Damee")}: ${t(
-                    selectedBranch.name,
-                    selectedBranch.nameAm,
-                    selectedBranch.nameOm,
-                  )}`
-                : t("Select a branch to send test notifications.", "የሙከራ ማሳወቂያዎችን ለመላክ ቅርንጫፍ ይምረጡ።", "Beeksisawwan qormaataa erguuf damee filadhu.")}
-            </p>
-            <div className="mt-2 flex items-center gap-1.5">
-              <label
-                htmlFor="test-language"
-                className="text-[11px] font-semibold text-on-surface-muted"
-              >
-                {t("Message language", "የመልእክት ቋንቋ", "Afaan Ergaa")}
-              </label>
-              <select
-                id="test-language"
-                value={testLanguage}
-                onChange={(e) =>
-                  setTestLanguage(e.target.value as "en" | "am" | "om")
-                }
-                className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2 py-1 text-[11px] font-semibold text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="en">{LOCALE_LABELS.en}</option>
-                <option value="am">{LOCALE_LABELS.am}</option>
-                <option value="om">{LOCALE_LABELS.om}</option>
-              </select>
-            </div>
+      <div
+        role="tablist"
+        aria-label={t(
+          "Notification sections",
+          "የማሳወቂያ ክፍሎች",
+          "Kutaalee beeksisaa",
+        )}
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {NOTIFICATION_TABS.map((tab, index) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          const badge =
+            tab.id === "inbox"
+              ? unreadCount
+              : tab.id === "deliveries"
+                ? (eventsQuery.data?.totalCount ?? 0)
+                : 0;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`notifications-tab-${tab.id}`}
+              aria-selected={active}
+              aria-controls={`notifications-panel-${tab.id}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                active
+                  ? "border-primary bg-primary text-on-primary"
+                  : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-muted hover:bg-surface-container hover:text-on-surface"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {t(...tab.label)}
+              {badge > 0 && (
+                <span
+                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
+                    active
+                      ? "bg-on-primary/20 text-on-primary"
+                      : "bg-surface-container-high text-on-surface-muted"
+                  }`}
+                >
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === "inbox" && (
+        <div
+          role="tabpanel"
+          id="notifications-panel-inbox"
+          aria-labelledby="notifications-tab-inbox"
+          className="space-y-4"
+        >
+      {/* ─── In-app notifications ─────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setUnreadOnly((value) => !value)}
+          className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
+            unreadOnly
+              ? "bg-primary text-on-primary"
+              : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
+          }`}
+        >
+          {t("Unread only", "ያልተነበቡ ብቻ", "Kan hin dubbatamne qofa")}
+        </button>
+
+        <span className="w-px h-5 bg-outline-variant/40 mx-1 hidden sm:block" />
+
+        <button
+          type="button"
+          onClick={() => setTypeFilter("ALL")}
+          className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
+            typeFilter === "ALL"
+              ? "bg-primary text-on-primary"
+              : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
+          }`}
+        >
+          {t("All", "ሁሉም", "Hunda")}
+        </button>
+
+        {FILTER_TYPES.map((type) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => setTypeFilter(type)}
+            className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
+              typeFilter === type
+                ? "bg-primary text-on-primary"
+                : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
+            }`}
+          >
+            {t(...labelOf(NOTIFICATION_TYPE_LABELS, type))}
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <Bell className="w-4 h-4 text-on-surface-faint" />
+            {t("In-app notifications", "በመተግበሪያ ውስጥ ማሳወቂያዎች", "Beeksisawwan appii keessatti")}
           </div>
-          {statusQuery.isFetching && (
-            <LoadingSpinner size="sm" label={t("Refreshing status", "ሁኔታን በማደስ ላይ", "Haala haaromsaa jira")} />
+
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={markAllRead}
+              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-success/30 px-3 text-xs font-semibold text-success transition-colors hover:bg-success-container"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              {t("Mark all as read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
+            </button>
           )}
         </div>
 
-        {statusQuery.isError && !status && (
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
+            <LoadingSpinner size="sm" label={t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")} />
+            {t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")}
+          </div>
+        )}
+
+        {isError && !isLoading && (
           <ErrorState
-            title={t("Failed to load channel status", "የቻናል ሁኔታ መጫን አልተሳካም", "Haala chaanaalii fe'uu hin milkoofne")}
+            title={t("Failed to load notifications", "ማሳወቂያዎችን መጫን አልተሳካም", "Beeksisawwan fe'uu hin milkoofne")}
             description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
-            onRetry={() => statusQuery.refetch()}
+            onRetry={() => refetch()}
             className="py-6"
           />
         )}
 
-        {status && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {/* Dashboard SSE */}
-            <div className={cardClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-on-surface-faint" />
-                  <div>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("Dashboard (live)", "ዳሽቦርድ (ቀጥታ)", "Daashboordii ( kallattiin )")}
-                    </p>
-                    <p className="text-[11px] text-on-surface-faint">
-                      {t("SSE with replay", "SSE ከድጋሚ ማጫወት ጋር", "SSE deebi'ee taphachiisuun waliin")}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    status.sse.connectedClients > 0
-                      ? BADGE_SUCCESS
-                      : BADGE_NEUTRAL
-                  }`}
-                >
-                  {status.sse.connectedClients} {t("clients", "ደንበኞች", "maamiltoota")}
-                </span>
-              </div>
-              <p className="text-[11px] text-on-surface-muted leading-relaxed">
-                {t("Staff who are logged in see alerts instantly. Missed events replay on reconnect.", "የገቡ ሰራተኞች ማሳወቂያዎችን ወዲያውኑ ያያሉ። ያመለጡ ክስተቶች እንደገና ሲገናኙ ይታደሳሉ።", "Hojjettoonni seenan beeksisawwan battaluma ni ilaalu. Ta'oonni darban yeroo irra deebi'anii wal qunnaman ni irra deebi'amu.")}
-              </p>
-              <div className="flex items-center gap-2 mt-auto">
-                {renderTestButton("SSE", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
-              </div>
-            </div>
+        {!isLoading && !isError && notifications.length === 0 && (
+          <EmptyState
+            icon={<Bell className="w-7 h-7" />}
+            title={t("No notifications yet", "እስካሁን ማሳወቂያ የለም", "Ammaaf beeksisni hin jiru")}
+            description={t("Paid orders, payment reviews and order updates will appear here.", "የተከፈሉ ትዕዛዞች፣ የክፍያ ግምገማዎች እና የትዕዛዝ ዝማኔዎች እዚህ ይታያሉ።", "Ajajawwan kaffalaman, gamaggamawwan kaffaltii fi haaromsawwan ajajaa asitti mul'atu.")}
+            className="py-10"
+          />
+        )}
 
-            {/* Telegram owner */}
-            <div className={cardClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-on-surface-faint" />
-                  <div>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("Telegram owner DM", "የቴሌግራም የባለቤት መልእክት", "Ergaa Telegram Abbaa Qabeenyaa")}
-                    </p>
-                    <p className="text-[11px] text-on-surface-faint">
-                      {status.telegram.botUsername
-                        ? `@${status.telegram.botUsername}`
-                        : t("Owner alerts", "የባለቤት ማሳወቂያዎች", "Beeksisawwan Abbaa Qabeenyaa")}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    status.telegram.configured && status.telegram.ownerPaired
-                      ? BADGE_SUCCESS
-                      : status.telegram.configured
-                        ? BADGE_WARNING
-                        : BADGE_NEUTRAL
-                  }`}
-                >
-                  {!status.telegram.configured
-                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
-                    : status.telegram.ownerPaired
-                      ? t("Paired", "ተጣምሯል", "Cimtameera")
-                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
-                </span>
-              </div>
-              <div className="text-[11px] text-on-surface-muted space-y-1">
-                {!status.telegram.configured && (
-                  <p>{t("Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET on the server.", "በአገልጋዩ TELEGRAM_BOT_TOKEN እና TELEGRAM_WEBHOOK_SECRET ያዘጋጁ።", "Sarvara irratti TELEGRAM_BOT_TOKEN fi TELEGRAM_WEBHOOK_SECRET qindi.")}</p>
-                )}
-                {status.telegram.configured && !status.telegram.ownerPaired && (
-                  <p>{t("Generate an owner pairing code in Settings → Telegram pairing.", "በቅንብሮች → ቴሌግራም ጥምረት ውስጥ የባለቤት ጥንድ ኮድ ፍጠር።", "Qindaa'ina → Telegram cimtuu keessatti koodii cimtuu abbaa qabeenyaa uumi.")}</p>
-                )}
-                {status.telegram.ownerPaired && (
-                  <p>
-                    {status.telegram.ownerChatCount} {t("owner chat(s) linked", "የባለቤት ውይይት(ዎች) ተገናኝተዋል", "chat abbaa qabeenyaa(qni) walqunnamaniiru")}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 mt-auto">
-                {renderTestButton("TELEGRAM_OWNER", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
-                <Link
-                  href="/admin/settings#telegram-pairing"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                >
-                  {t("Pairing", "ጥምረት", "Cimtuu")}
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
+        {!isLoading && !isError && notifications.length > 0 && (
+          <div className="divide-y divide-outline-variant/40">
+            {notifications.map((notification) => {
+              const colors = TYPE_COLORS[notification.type] ?? {
+                dot: "bg-outline",
+                badge:
+                  "bg-surface-container text-on-surface-muted border-outline-variant/50",
+              };
 
-            {/* Telegram branch group */}
-            <div className={cardClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <BellRing className="w-4 h-4 text-on-surface-faint" />
-                  <div>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("Telegram branch group", "የቴሌግራም ቅርንጫፍ ቡድን", "Garee Telegram Damee")}
-                    </p>
-                    <p className="text-[11px] text-on-surface-faint">
-                      {selectedBranch
-                        ? t(
-                            selectedBranch.name,
-                            selectedBranch.nameAm,
-                            selectedBranch.nameOm,
-                          )
-                        : t("Select a branch", "ቅርንጫፍ ይምረጡ", "Damee filadhu")}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    status.telegram.configured && status.telegram.branchGroupPaired
-                      ? BADGE_SUCCESS
-                      : status.telegram.configured
-                        ? BADGE_WARNING
-                        : BADGE_NEUTRAL
+              return (
+                <div
+                  key={notification.id}
+                  className={`flex items-start gap-4 px-5 py-4 transition-colors ${
+                    notification.isRead
+                      ? "bg-surface-container-lowest"
+                      : "bg-info-container/35"
                   }`}
                 >
-                  {!status.telegram.configured
-                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
-                    : status.telegram.branchGroupPaired
-                      ? t("Paired", "ተጣምሯል", "Cimtameera")
-                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
-                </span>
-              </div>
-              <div className="text-[11px] text-on-surface-muted space-y-1">
-                {status.telegram.branchGroupPaired && status.telegram.branchGroupId ? (
-                  <p className="font-mono text-[10px] break-all">
-                    {t("Group", "ቡድን", "Garee")}: {status.telegram.branchGroupId}
-                  </p>
-                ) : (
-                  <p>
-                    {!selectedBranch
-                      ? t("Pick a branch in the header to see or pair its group.", "ቡድኑን ለማየት ወይም ለማጣመር በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Garee isaa ilaaluu ykn cimtuuf mata duree keessatti damee filadhu.")
-                      : t("Add the bot to the branch group, then send /start <code> inside the group.", "ቦቱን ወደ ቅርንጫፉ ቡድን ጨምር፣ ከዚያ /start <code> በቡድኑ ውስጥ ላክ።", "Boochii gara garee dameetti dabali, sana booda /start <code> garee keessatti ergi.")}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 mt-auto">
-                {renderTestButton("TELEGRAM_BRANCH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
-                <Link
-                  href="/admin/settings#telegram-pairing"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                >
-                  {t("Pairing", "ጥምረት", "Cimtuu")}
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
+                  <span className="mt-1.5 shrink-0">
+                    {notification.isRead ? (
+                      <MailOpen className="w-4.5 h-4.5 text-on-surface-faint" />
+                    ) : (
+                      <span
+                        className={`block w-2.5 h-2.5 mt-1 rounded-full ${colors.dot}`}
+                      />
+                    )}
+                  </span>
 
-            {/* Web Push */}
-            <div className={cardClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-on-surface-faint" />
-                  <div>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("Web Push", "የድር ማሳወቂያ", "Web Push")}
-                    </p>
-                    <p className="text-[11px] text-on-surface-faint">
-                      {status.push.activeSubscriptions} {t("device(s)", "መሣሪያ(ዎች)", "meeshaa(wwan)")}
-                      {status.push.mySubscriptions > 0
-                        ? ` · ${status.push.mySubscriptions} ${t("yours", "የእርስዎ", "keessan")}`
-                        : ""}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    !status.push.configured
-                      ? BADGE_NEUTRAL
-                      : pushState === "subscribed"
-                        ? BADGE_SUCCESS
-                        : pushState === "denied"
-                          ? BADGE_DANGER
-                          : BADGE_WARNING
-                  }`}
-                >
-                  {!status.push.configured
-                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
-                    : pushState === "subscribed"
-                      ? t("This device on", "ይህ መሣሪያ በርቷል", "Meeshaan kun banaa jira")
-                      : pushState === "denied"
-                        ? t("Blocked", "ታግዷል", "Dhorkameera")
-                        : t("This device off", "ይህ መሣሪያ ጠፍቷል", "Meeshaan kun cufameera")}
-                </span>
-              </div>
-              <div className="text-[11px] text-on-surface-muted space-y-1">
-                {!status.push.configured ? (
-                  <p>{t("Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server.", "በአገልጋዩ ላይ VAPID_PUBLIC_KEY እና VAPID_PRIVATE_KEY ጨምር።", "Sarvara irratti VAPID_PUBLIC_KEY fi VAPID_PRIVATE_KEY dabali.")}</p>
-                ) : iosNeedsInstall ? (
-                  <p className="rounded-lg bg-warning-container border border-warning/30 text-on-warning-container px-2.5 py-2">
-                    {t("On iPhone/iPad, tap Share → Add to Home Screen, then open the installed app to enable push.", "በiPhone/iPad ላይ Share → Add to Home Screen ን ይንኩ፣ ከዚያ ማሳወቂያን ለማንቃት የተጫነውን መተግበሪያ ይክፈቱ።", "iPhone/iPad irratti Share → Add to Home Screen tuqi, sana booda push banuuf appii fe'ame bani.")}
-                  </p>
-                ) : pushState === "denied" ? (
-                  <p>{t("Notifications are blocked in your browser settings for this site.", "ለዚህ ጣቢያ በአሳሽዎ ቅንብሮች ውስጥ ማሳወቂያዎች ታግደዋል።", "Saitii kanaaf qindaa'ina browser kee keessatti beeksisawwan dhorkamaniiru.")}</p>
-                ) : (
-                  <p>{t("Enable browser push to get paid-order alerts with the dashboard closed.", "ዳሽቦርዱ ተዘግቶ ሳለ የክፍያ ማሳወቂያዎችን ለማግኘት የአሳሽ ማሳወቂያ ያንቁ።", "Daashboordiin cufaa jiraannoo beeksisa ajaja kaffalamee argachuuf push browserii banii.")}</p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 mt-auto">
-                {status.push.configured && pushState === "subscribed" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    loading={busyAction === "push:unsubscribe"}
-                    disabled={Boolean(busyAction)}
-                    onClick={() => void disconnectPush()}
-                  >
-                    {t("Disable on this device", "በዚህ መሣሪያ ላይ አሰናክል", "Meeshaa kana irratti dhaamsi")}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    loading={busyAction === "push:subscribe"}
-                    disabled={
-                      Boolean(busyAction) ||
-                      !status.push.configured ||
-                      !isPushSupported() ||
-                      iosNeedsInstall ||
-                      pushState === "denied"
-                    }
-                    onClick={() => void connectPush()}
-                  >
-                    {t("Enable on this device", "በዚህ መሣሪያ ላይ አንቃ", "Meeshaa kana irratti bani")}
-                  </Button>
-                )}
-                {renderTestButton("PUSH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
-              </div>
-            </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-on-surface">
+                        {notification.title}
+                      </span>
 
-            {/* SMS */}
-            <div className={cardClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-on-surface-faint" />
-                  <div>
-                    <p className="text-xs font-bold text-on-surface">SMS</p>
-                    <p className="text-[11px] text-on-surface-faint">
-                      {status.sms.provider}
-                      {status.sms.senderId ? ` · ${status.sms.senderId}` : ""}
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors.badge}`}
+                      >
+                        {t(...typeLabel(notification.type))}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-on-surface-muted leading-relaxed mt-1">
+                      {notification.message}
+                    </p>
+
+                    <p className="text-[11px] text-on-surface-faint font-medium mt-1.5">
+                      {formatDateTime(notification.createdAt)}
                     </p>
                   </div>
-                </div>
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    status.sms.configured ? BADGE_SUCCESS : BADGE_NEUTRAL
-                  }`}
-                >
-                  {status.sms.configured ? t("Configured", "ተዋቅሯል", "Qindaa'eera") : t("Not configured", "አልተዋቀረም", "Hin qindaa'in")}
-                </span>
-              </div>
-              {!status.sms.configured ? (
-                <p className="text-[11px] text-on-surface-muted">
-                  {t("Set SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY and AFROMESSAGE_SENDER_ID on the server.", "በአገልጋዩ SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY እና AFROMESSAGE_SENDER_ID ያዘጋጁ።", "Sarvara irratti SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY fi AFROMESSAGE_SENDER_ID qindi.")}
-                </p>
-              ) : (
-                <p className="text-[11px] text-on-surface-muted">
-                  {t(
-                    "Order updates are sent when a customer phone is available (≤160 characters, en/am/om).",
-                    "የትዕዛዝ ማሳወቂያዎች የደንበኛ ስልክ ሲገኝ ይላካሉ (ቢበዛ 160 ቁምፊ፣ እንግሊዝኛ/አማርኛ/ኦሮምኛ)።",
-                    "Beeksisawwan ajajaa yeroo bilbilli maamila argame ni ergamu (hanga arfii 160, en/am/om).",
+
+                  {!notification.isRead && (
+                    <button
+                      type="button"
+                      onClick={() => markRead(notification.id)}
+                      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-outline-variant/50 px-3 text-[11px] font-semibold text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      {t("Mark read", "እንደተነበበ ምልክት አድርግ", "Akka dubbatame mallattoo godhi")}
+                    </button>
                   )}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-2 mt-auto">
-                <input
-                  value={smsPhone}
-                  onChange={(e) => setSmsPhone(e.target.value)}
-                  placeholder={t("Phone number", "የስልክ ቁጥር", "Lakkoofsa bilbilaa")}
-                  aria-label={t("Test phone number", "የሙከራ ስልክ ቁጥር", "Lakkoofsa Bilbilaa Qormaataa")}
-                  className="w-36 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
-                />
-                {renderTestButton("SMS", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
-              </div>
-            </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </section>
+      </div>
+        </div>
+      )}
 
+      {activeTab === "deliveries" && (
+        <div
+          role="tabpanel"
+          id="notifications-panel-deliveries"
+          aria-labelledby="notifications-tab-deliveries"
+        >
       {/* ─── Outbox deliveries ────────────────────────────────────── */}
       <section className="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl shadow-xs overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-outline-variant/40">
@@ -794,7 +746,7 @@ export default function NotificationsPage() {
                 setChannelFilter(e.target.value as NotificationChannel | "ALL")
               }
               aria-label={t("Filter by channel", "በቻናል አጥር", "Chaanaaliin filtari")}
-              className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface focus:border-primary focus:outline-none"
             >
               <option value="ALL">{t("All channels", "ሁሉም ቻናሎች", "Chaanaalota Hunda")}</option>
               {CHANNEL_ORDER.map((channel) => (
@@ -809,7 +761,7 @@ export default function NotificationsPage() {
                 setStatusFilter(e.target.value as DeliveryStatus | "ALL")
               }
               aria-label={t("Filter by delivery status", "በማድረሻ ሁኔታ አጥር", "Haala ergaatiin filtari")}
-              className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:border-primary focus:outline-none"
+              className="min-h-11 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface focus:border-primary focus:outline-none"
             >
               <option value="ALL">{t("All statuses", "ሁሉም ሁኔታዎች", "Haalota Hunda")}</option>
               {DELIVERY_STATUSES.map((deliveryStatus) => (
@@ -825,7 +777,7 @@ export default function NotificationsPage() {
                 void statusQuery.refetch();
                 void eventsQuery.refetch();
               }}
-              className="p-2 rounded-lg border border-outline-variant/50 text-on-surface-muted hover:text-on-surface hover:bg-surface-container transition-colors"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant/50 text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
               aria-label={t("Refresh", "አድስ", "Haaromsi")}
             >
               <RefreshCw
@@ -951,7 +903,7 @@ export default function NotificationsPage() {
                                 type="button"
                                 onClick={() => void retryDelivery(event.id, delivery)}
                                 disabled={busyAction === `retry:${delivery.id}`}
-                                className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-md border border-outline-variant/60 text-[10px] font-semibold text-on-surface-muted hover:text-on-surface hover:bg-surface-container disabled:opacity-50"
+                                className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg border border-outline-variant/60 px-3 text-[10px] font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
                               >
                                 <RefreshCw
                                   className={`w-3 h-3 ${busyAction === `retry:${delivery.id}` ? "animate-spin" : ""}`}
@@ -980,161 +932,354 @@ export default function NotificationsPage() {
           </div>
         )}
       </section>
+        </div>
+      )}
 
-      {/* ─── In-app notifications ─────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setUnreadOnly((value) => !value)}
-          className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-            unreadOnly
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
-          }`}
+      {activeTab === "channels" && (
+        <div
+          role="tabpanel"
+          id="notifications-panel-channels"
+          aria-labelledby="notifications-tab-channels"
         >
-          {t("Unread only", "ያልተነበቡ ብቻ", "Kan hin dubbatamne qofa")}
-        </button>
-
-        <span className="w-px h-5 bg-outline-variant/40 mx-1 hidden sm:block" />
-
-        <button
-          type="button"
-          onClick={() => setTypeFilter("ALL")}
-          className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-            typeFilter === "ALL"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
-          }`}
-        >
-          {t("All", "ሁሉም", "Hunda")}
-        </button>
-
-        {FILTER_TYPES.map((type) => (
-          <button
-            key={type}
-            type="button"
-            onClick={() => setTypeFilter(type)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              typeFilter === type
-                ? "bg-primary text-on-primary"
-                : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container"
-            }`}
-          >
-            {t(...labelOf(NOTIFICATION_TYPE_LABELS, type))}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant/40">
-          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-            <Bell className="w-4 h-4 text-on-surface-faint" />
-            {t("In-app notifications", "በመተግበሪያ ውስጥ ማሳወቂያዎች", "Beeksisawwan appii keessatti")}
+      {/* ─── Channels ─────────────────────────────────────────────── */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-on-surface">
+              {t("Delivery channels", "የማድረሻ ቻናሎች", "Chaanaalota geessuu")}
+            </h2>
+            <p className="text-[11px] text-on-surface-faint">
+              {selectedBranch
+                ? `${t("Branch", "ቅርንጫፍ", "Damee")}: ${t(
+                    selectedBranch.name,
+                    selectedBranch.nameAm,
+                    selectedBranch.nameOm,
+                  )}`
+                : t("Select a branch to send test notifications.", "የሙከራ ማሳወቂያዎችን ለመላክ ቅርንጫፍ ይምረጡ።", "Beeksisawwan qormaataa erguuf damee filadhu.")}
+            </p>
+            <div className="mt-2 flex items-center gap-1.5">
+              <label
+                htmlFor="test-language"
+                className="text-[11px] font-semibold text-on-surface-muted"
+              >
+                {t("Message language", "የመልእክት ቋንቋ", "Afaan Ergaa")}
+              </label>
+              <select
+                id="test-language"
+                value={testLanguage}
+                onChange={(e) =>
+                  setTestLanguage(e.target.value as "en" | "am" | "om")
+                }
+                className="min-h-11 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 text-[11px] font-semibold text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="en">{LOCALE_LABELS.en}</option>
+                <option value="am">{LOCALE_LABELS.am}</option>
+                <option value="om">{LOCALE_LABELS.om}</option>
+              </select>
+            </div>
           </div>
-
-          {unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={markAllRead}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-success hover:bg-success-container border border-success/30 transition-colors"
-            >
-              <CheckCheck className="w-3.5 h-3.5" />
-              {t("Mark all as read", "ሁሉንም እንደተነበበ ምልክት አድርግ", "Hunda akka dubbatameetti mallattoo godhi")}
-            </button>
+          {statusQuery.isFetching && (
+            <LoadingSpinner size="sm" label={t("Refreshing status", "ሁኔታን በማደስ ላይ", "Haala haaromsaa jira")} />
           )}
         </div>
 
-        {isLoading && (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-on-surface-faint">
-            <LoadingSpinner size="sm" label={t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")} />
-            {t("Loading notifications…", "ማሳወቂያዎችን በመጫን ላይ…", "Beeksisawwan fe'aa jira…")}
-          </div>
-        )}
-
-        {isError && !isLoading && (
+        {statusQuery.isError && !status && (
           <ErrorState
-            title={t("Failed to load notifications", "ማሳወቂያዎችን መጫን አልተሳካም", "Beeksisawwan fe'uu hin milkoofne")}
+            title={t("Failed to load channel status", "የቻናል ሁኔታ መጫን አልተሳካም", "Haala chaanaalii fe'uu hin milkoofne")}
             description={t("Please try again in a moment.", "እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።", "Maaloo daqiiqaa muraasa booda irra deebi'ii yaali.")}
-            onRetry={() => refetch()}
+            onRetry={() => statusQuery.refetch()}
             className="py-6"
           />
         )}
 
-        {!isLoading && !isError && notifications.length === 0 && (
-          <EmptyState
-            icon={<Bell className="w-7 h-7" />}
-            title={t("No notifications yet", "እስካሁን ማሳወቂያ የለም", "Ammaaf beeksisni hin jiru")}
-            description={t("Paid orders, payment reviews and order updates will appear here.", "የተከፈሉ ትዕዛዞች፣ የክፍያ ግምገማዎች እና የትዕዛዝ ዝማኔዎች እዚህ ይታያሉ።", "Ajajawwan kaffalaman, gamaggamawwan kaffaltii fi haaromsawwan ajajaa asitti mul'atu.")}
-            className="py-10"
-          />
-        )}
-
-        {!isLoading && !isError && notifications.length > 0 && (
-          <div className="divide-y divide-outline-variant/40">
-            {notifications.map((notification) => {
-              const colors = TYPE_COLORS[notification.type] ?? {
-                dot: "bg-outline",
-                badge:
-                  "bg-surface-container text-on-surface-muted border-outline-variant/50",
-              };
-
-              return (
-                <div
-                  key={notification.id}
-                  className={`flex items-start gap-4 px-5 py-4 transition-colors ${
-                    notification.isRead
-                      ? "bg-surface-container-lowest"
-                      : "bg-info-container/35"
-                  }`}
-                >
-                  <span className="mt-1.5 shrink-0">
-                    {notification.isRead ? (
-                      <MailOpen className="w-4.5 h-4.5 text-on-surface-faint" />
-                    ) : (
-                      <span
-                        className={`block w-2.5 h-2.5 mt-1 rounded-full ${colors.dot}`}
-                      />
-                    )}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-on-surface">
-                        {notification.title}
-                      </span>
-
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors.badge}`}
-                      >
-                        {t(...typeLabel(notification.type))}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-on-surface-muted leading-relaxed mt-1">
-                      {notification.message}
+        {status && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {/* Dashboard SSE */}
+            <div className={cardClass}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-on-surface-faint" />
+                  <div>
+                    <p className="text-xs font-bold text-on-surface">
+                      {t("Dashboard (live)", "ዳሽቦርድ (ቀጥታ)", "Daashboordii ( kallattiin )")}
                     </p>
-
-                    <p className="text-[11px] text-on-surface-faint font-medium mt-1.5">
-                      {formatDateTime(notification.createdAt)}
+                    <p className="text-[11px] text-on-surface-faint">
+                      {t("SSE with replay", "SSE ከድጋሚ ማጫወት ጋር", "SSE deebi'ee taphachiisuun waliin")}
                     </p>
                   </div>
-
-                  {!notification.isRead && (
-                    <button
-                      type="button"
-                      onClick={() => markRead(notification.id)}
-                      className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high border border-outline-variant/50 transition-colors"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      {t("Mark read", "እንደተነበበ ምልክት አድርግ", "Akka dubbatame mallattoo godhi")}
-                    </button>
-                  )}
                 </div>
-              );
-            })}
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    status.sse.connectedClients > 0
+                      ? BADGE_SUCCESS
+                      : BADGE_NEUTRAL
+                  }`}
+                >
+                  {status.sse.connectedClients} {t("clients", "ደንበኞች", "maamiltoota")}
+                </span>
+              </div>
+              <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                {t("Staff who are logged in see alerts instantly. Missed events replay on reconnect.", "የገቡ ሰራተኞች ማሳወቂያዎችን ወዲያውኑ ያያሉ። ያመለጡ ክስተቶች እንደገና ሲገናኙ ይታደሳሉ።", "Hojjettoonni seenan beeksisawwan battaluma ni ilaalu. Ta'oonni darban yeroo irra deebi'anii wal qunnaman ni irra deebi'amu.")}
+              </p>
+              <div className="flex items-center gap-2 mt-auto">
+                {renderTestButton("SSE", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
+              </div>
+            </div>
+
+            {/* Telegram owner */}
+            <div className={cardClass}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-on-surface-faint" />
+                  <div>
+                    <p className="text-xs font-bold text-on-surface">
+                      {t("Telegram owner DM", "የቴሌግራም የባለቤት መልእክት", "Ergaa Telegram Abbaa Qabeenyaa")}
+                    </p>
+                    <p className="text-[11px] text-on-surface-faint">
+                      {status.telegram.botUsername
+                        ? `@${status.telegram.botUsername}`
+                        : t("Owner alerts", "የባለቤት ማሳወቂያዎች", "Beeksisawwan Abbaa Qabeenyaa")}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    status.telegram.configured && status.telegram.ownerPaired
+                      ? BADGE_SUCCESS
+                      : status.telegram.configured
+                        ? BADGE_WARNING
+                        : BADGE_NEUTRAL
+                  }`}
+                >
+                  {!status.telegram.configured
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
+                    : status.telegram.ownerPaired
+                      ? t("Paired", "ተጣምሯል", "Cimtameera")
+                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
+                </span>
+              </div>
+              <div className="text-[11px] text-on-surface-muted space-y-1">
+                {!status.telegram.configured && (
+                  <p>{t("Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET on the server.", "በአገልጋዩ TELEGRAM_BOT_TOKEN እና TELEGRAM_WEBHOOK_SECRET ያዘጋጁ።", "Sarvara irratti TELEGRAM_BOT_TOKEN fi TELEGRAM_WEBHOOK_SECRET qindi.")}</p>
+                )}
+                {status.telegram.configured && !status.telegram.ownerPaired && (
+                  <p>{t("Generate an owner pairing code in Settings → Telegram pairing.", "በቅንብሮች → ቴሌግራም ጥምረት ውስጥ የባለቤት ጥንድ ኮድ ፍጠር።", "Qindaa'ina → Telegram cimtuu keessatti koodii cimtuu abbaa qabeenyaa uumi.")}</p>
+                )}
+                {status.telegram.ownerPaired && (
+                  <p>
+                    {status.telegram.ownerChatCount} {t("owner chat(s) linked", "የባለቤት ውይይት(ዎች) ተገናኝተዋል", "chat abbaa qabeenyaa(qni) walqunnamaniiru")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-auto">
+                {renderTestButton("TELEGRAM_OWNER", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
+                <Link
+                  href="/admin/settings#telegram-pairing"
+                  className="inline-flex min-h-11 items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                >
+                  {t("Pairing", "ጥምረት", "Cimtuu")}
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Telegram branch group */}
+            <div className={cardClass}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BellRing className="w-4 h-4 text-on-surface-faint" />
+                  <div>
+                    <p className="text-xs font-bold text-on-surface">
+                      {t("Telegram branch group", "የቴሌግራም ቅርንጫፍ ቡድን", "Garee Telegram Damee")}
+                    </p>
+                    <p className="text-[11px] text-on-surface-faint">
+                      {selectedBranch
+                        ? t(
+                            selectedBranch.name,
+                            selectedBranch.nameAm,
+                            selectedBranch.nameOm,
+                          )
+                        : t("Select a branch", "ቅርንጫፍ ይምረጡ", "Damee filadhu")}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    status.telegram.configured && status.telegram.branchGroupPaired
+                      ? BADGE_SUCCESS
+                      : status.telegram.configured
+                        ? BADGE_WARNING
+                        : BADGE_NEUTRAL
+                  }`}
+                >
+                  {!status.telegram.configured
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
+                    : status.telegram.branchGroupPaired
+                      ? t("Paired", "ተጣምሯል", "Cimtameera")
+                      : t("Not paired", "አልተጣመረም", "Hin cimtu")}
+                </span>
+              </div>
+              <div className="text-[11px] text-on-surface-muted space-y-1">
+                {status.telegram.branchGroupPaired && status.telegram.branchGroupId ? (
+                  <p className="font-mono text-[10px] break-all">
+                    {t("Group", "ቡድን", "Garee")}: {status.telegram.branchGroupId}
+                  </p>
+                ) : (
+                  <p>
+                    {!selectedBranch
+                      ? t("Pick a branch in the header to see or pair its group.", "ቡድኑን ለማየት ወይም ለማጣመር በአርዕስቱ ውስጥ ቅርንጫፍ ይምረጡ።", "Garee isaa ilaaluu ykn cimtuuf mata duree keessatti damee filadhu.")
+                      : t("Add the bot to the branch group, then send /start <code> inside the group.", "ቦቱን ወደ ቅርንጫፉ ቡድን ጨምር፣ ከዚያ /start <code> በቡድኑ ውስጥ ላክ።", "Boochii gara garee dameetti dabali, sana booda /start <code> garee keessatti ergi.")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-auto">
+                {renderTestButton("TELEGRAM_BRANCH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
+                <Link
+                  href="/admin/settings#telegram-pairing"
+                  className="inline-flex min-h-11 items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                >
+                  {t("Pairing", "ጥምረት", "Cimtuu")}
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Web Push */}
+            <div className={cardClass}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-on-surface-faint" />
+                  <div>
+                    <p className="text-xs font-bold text-on-surface">
+                      {t("Web Push", "የድር ማሳወቂያ", "Web Push")}
+                    </p>
+                    <p className="text-[11px] text-on-surface-faint">
+                      {status.push.activeSubscriptions} {t("device(s)", "መሣሪያ(ዎች)", "meeshaa(wwan)")}
+                      {status.push.mySubscriptions > 0
+                        ? ` · ${status.push.mySubscriptions} ${t("yours", "የእርስዎ", "keessan")}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    !status.push.configured
+                      ? BADGE_NEUTRAL
+                      : pushState === "subscribed"
+                        ? BADGE_SUCCESS
+                        : pushState === "denied"
+                          ? BADGE_DANGER
+                          : BADGE_WARNING
+                  }`}
+                >
+                  {!status.push.configured
+                    ? t("Not configured", "አልተዋቀረም", "Hin qindaa'in")
+                    : pushState === "subscribed"
+                      ? t("This device on", "ይህ መሣሪያ በርቷል", "Meeshaan kun banaa jira")
+                      : pushState === "denied"
+                        ? t("Blocked", "ታግዷል", "Dhorkameera")
+                        : t("This device off", "ይህ መሣሪያ ጠፍቷል", "Meeshaan kun cufameera")}
+                </span>
+              </div>
+              <div className="text-[11px] text-on-surface-muted space-y-1">
+                {!status.push.configured ? (
+                  <p>{t("Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server.", "በአገልጋዩ ላይ VAPID_PUBLIC_KEY እና VAPID_PRIVATE_KEY ጨምር።", "Sarvara irratti VAPID_PUBLIC_KEY fi VAPID_PRIVATE_KEY dabali.")}</p>
+                ) : iosNeedsInstall ? (
+                  <p className="rounded-lg bg-warning-container border border-warning/30 text-on-warning-container px-2.5 py-2">
+                    {t("On iPhone/iPad, tap Share → Add to Home Screen, then open the installed app to enable push.", "በiPhone/iPad ላይ Share → Add to Home Screen ን ይንኩ፣ ከዚያ ማሳወቂያን ለማንቃት የተጫነውን መተግበሪያ ይክፈቱ።", "iPhone/iPad irratti Share → Add to Home Screen tuqi, sana booda push banuuf appii fe'ame bani.")}
+                  </p>
+                ) : pushState === "denied" ? (
+                  <p>{t("Notifications are blocked in your browser settings for this site.", "ለዚህ ጣቢያ በአሳሽዎ ቅንብሮች ውስጥ ማሳወቂያዎች ታግደዋል።", "Saitii kanaaf qindaa'ina browser kee keessatti beeksisawwan dhorkamaniiru.")}</p>
+                ) : (
+                  <p>{t("Enable browser push to get paid-order alerts with the dashboard closed.", "ዳሽቦርዱ ተዘግቶ ሳለ የክፍያ ማሳወቂያዎችን ለማግኘት የአሳሽ ማሳወቂያ ያንቁ።", "Daashboordiin cufaa jiraannoo beeksisa ajaja kaffalamee argachuuf push browserii banii.")}</p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-auto">
+                {status.push.configured && pushState === "subscribed" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-11"
+                    loading={busyAction === "push:unsubscribe"}
+                    disabled={Boolean(busyAction)}
+                    onClick={() => void disconnectPush()}
+                  >
+                    {t("Disable on this device", "በዚህ መሣሪያ ላይ አሰናክል", "Meeshaa kana irratti dhaamsi")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-11"
+                    loading={busyAction === "push:subscribe"}
+                    disabled={
+                      Boolean(busyAction) ||
+                      !status.push.configured ||
+                      !isPushSupported() ||
+                      iosNeedsInstall ||
+                      pushState === "denied"
+                    }
+                    onClick={() => void connectPush()}
+                  >
+                    {t("Enable on this device", "በዚህ መሣሪያ ላይ አንቃ", "Meeshaa kana irratti bani")}
+                  </Button>
+                )}
+                {renderTestButton("PUSH", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
+              </div>
+            </div>
+
+            {/* SMS */}
+            <div className={cardClass}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-on-surface-faint" />
+                  <div>
+                    <p className="text-xs font-bold text-on-surface">SMS</p>
+                    <p className="text-[11px] text-on-surface-faint">
+                      {status.sms.provider}
+                      {status.sms.senderId ? ` · ${status.sms.senderId}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    status.sms.configured ? BADGE_SUCCESS : BADGE_NEUTRAL
+                  }`}
+                >
+                  {status.sms.configured ? t("Configured", "ተዋቅሯል", "Qindaa'eera") : t("Not configured", "አልተዋቀረም", "Hin qindaa'in")}
+                </span>
+              </div>
+              {!status.sms.configured ? (
+                <p className="text-[11px] text-on-surface-muted">
+                  {t("Set SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY and AFROMESSAGE_SENDER_ID on the server.", "በአገልጋዩ SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY እና AFROMESSAGE_SENDER_ID ያዘጋጁ።", "Sarvara irratti SMS_PROVIDER=afromessage, AFROMESSAGE_API_KEY fi AFROMESSAGE_SENDER_ID qindi.")}
+                </p>
+              ) : (
+                <p className="text-[11px] text-on-surface-muted">
+                  {t(
+                    "Order updates are sent when a customer phone is available (≤160 characters, en/am/om).",
+                    "የትዕዛዝ ማሳወቂያዎች የደንበኛ ስልክ ሲገኝ ይላካሉ (ቢበዛ 160 ቁምፊ፣ እንግሊዝኛ/አማርኛ/ኦሮምኛ)።",
+                    "Beeksisawwan ajajaa yeroo bilbilli maamila argame ni ergamu (hanga arfii 160, en/am/om).",
+                  )}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 mt-auto">
+                <input
+                  value={smsPhone}
+                  onChange={(e) => setSmsPhone(e.target.value)}
+                  placeholder={t("Phone number", "የስልክ ቁጥር", "Lakkoofsa bilbilaa")}
+                  aria-label={t("Test phone number", "የሙከራ ስልክ ቁጥር", "Lakkoofsa Bilbilaa Qormaataa")}
+                  className="min-h-11 w-36 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 text-xs text-on-surface focus:border-primary focus:outline-none"
+                />
+                {renderTestButton("SMS", t("Send test", "ሙከራ ላክ", "Qormaata Ergi"))}
+              </div>
+            </div>
           </div>
         )}
-      </div>
+      </section>
+        </div>
+      )}
     </div>
   );
 }
