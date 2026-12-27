@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Food } from "@/types";
 import {
   analyzeCartAgainstMenu,
+  calculateLocalQuote,
   firstInvalidCheckoutField,
   formatPhoneInput,
   isValidPhone,
@@ -168,6 +169,58 @@ describe("validateCheckout", () => {
         deliveryLine1: "Bole Road, Building 4",
       }),
     ).toEqual({});
+  });
+});
+
+describe("calculateLocalQuote", () => {
+  it("matches VAT-inclusive pricing with a delivery fee", () => {
+    expect(
+      calculateLocalQuote({
+        subtotal: 115,
+        itemCount: 2,
+        taxRate: 15,
+      }),
+    ).toEqual({
+      subtotal: 115,
+      vat: 15,
+      net: 100,
+      deliveryFee: 0,
+      total: 115,
+      zoneName: undefined,
+      taxRate: 15,
+      itemCount: 2,
+    });
+
+    expect(
+      calculateLocalQuote({
+        subtotal: 300,
+        itemCount: 3,
+        deliveryFee: 40,
+        zoneName: " Bole ",
+        taxRate: 15,
+      }),
+    ).toMatchObject({
+      subtotal: 300,
+      deliveryFee: 40,
+      total: 340,
+      vat: 44.35,
+      net: 295.65,
+      zoneName: "Bole",
+      taxRate: 15,
+      itemCount: 3,
+    });
+  });
+
+  it("defaults the tax rate and ignores invalid fees", () => {
+    const quote = calculateLocalQuote({
+      subtotal: 100,
+      itemCount: 1,
+      deliveryFee: Number.NaN,
+    });
+    expect(quote.taxRate).toBe(15);
+    expect(quote.deliveryFee).toBe(0);
+    expect(quote.total).toBe(100);
+    expect(quote.vat).toBe(13.04);
   });
 });
 

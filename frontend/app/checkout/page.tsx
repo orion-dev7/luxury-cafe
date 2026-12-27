@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -14,10 +14,9 @@ import {
   ChevronRight,
   Clock,
   Info,
-  MapPin,
-  Minus,
+  MessageSquarePlus,
+  PencilLine,
   Phone,
-  Plus,
   RefreshCw,
   ShieldCheck,
   ShoppingBag,
@@ -34,10 +33,14 @@ import { publicApi, type CreateOrderInput } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import type { OrderQuote, OrderType } from "@/types";
 import { formatCurrency } from "@/lib/format";
-import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 import { saveRecentOrder } from "@/lib/recentOrder";
 import {
+  loadCheckoutMemory,
+  saveCheckoutMemory,
+} from "@/lib/checkoutMemory";
+import {
   analyzeCartAgainstMenu,
+  calculateLocalQuote,
   CHECKOUT_FIELD_IDS,
   firstInvalidCheckoutField,
   formatPhoneInput,
@@ -54,6 +57,10 @@ import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
 import { Skeleton } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 
+const CartSheet = dynamic(() => import("@/components/customer/CartSheet"), {
+  ssr: false,
+});
+
 function generateRequestId(): string {
   if (
     typeof crypto !== "undefined" &&
@@ -66,83 +73,78 @@ function generateRequestId(): string {
     .slice(2, 12)}`;
 }
 
-/* ─── Stepper: Cart → Details → Pay → Confirmed ─────────────────────────── */
+/* ─── Compact progress: Details → Payment ───────────────────────────────── */
 
-type StepKey = "cart" | "details" | "pay" | "confirmed";
+type StepKey = "details" | "pay";
 
 const STEP_LABELS: Record<StepKey, readonly [string, string, string]> = {
-  cart: ["Cart", "ቅርጫት", "Gaarii"],
   details: ["Details", "ዝርዝር", "Bal'ina"],
   pay: ["Payment", "ክፍያ", "Kaffaltii"],
-  confirmed: ["Confirmed", "ተረጋግጧል", "Mirkanaa'e"],
 };
 
-const STEP_ORDER: readonly StepKey[] = [
-  "cart",
-  "details",
-  "pay",
-  "confirmed",
-];
+const STEP_ORDER: readonly StepKey[] = ["details", "pay"];
 
-function CheckoutStepper({ current }: { current: StepKey }) {
+function CheckoutProgress({ current }: { current: StepKey }) {
   const { t } = useLanguage();
   const currentIndex = STEP_ORDER.indexOf(current);
 
   return (
-    <ol
-      aria-label={t("Checkout progress", "የክፍያ ሂደት", "Adeemsa kaffaltii")}
-      className="flex items-center gap-1.5 sm:gap-2"
-    >
-      {STEP_ORDER.map((step, index) => {
-        const label = STEP_LABELS[step];
-        const isComplete = index < currentIndex;
-        const isCurrent = index === currentIndex;
-        return (
-          <li
-            key={step}
-            className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"
-            aria-current={isCurrent ? "step" : undefined}
-          >
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                  isComplete
-                    ? "bg-accent text-on-accent"
-                    : isCurrent
-                      ? "bg-primary text-on-primary shadow-xs"
-                      : "bg-surface-container-high text-on-surface-faint"
-                }`}
-              >
-                {isComplete ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              <span
-                className={`truncate text-[11px] font-semibold sm:text-xs ${
-                  isCurrent
-                    ? "text-on-surface"
-                    : isComplete
-                      ? "text-on-surface-muted"
-                      : "text-on-surface-faint"
-                }`}
-              >
-                {t(label[0], label[1], label[2])}
-              </span>
-            </div>
-            {index < STEP_ORDER.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={`h-px min-w-3 flex-1 ${
-                  isComplete ? "bg-accent/50" : "bg-outline-variant"
-                }`}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="mb-4 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 py-2.5 shadow-xs">
+      <ol
+        aria-label={t("Checkout progress", "የክፍያ ሂደት", "Adeemsa kaffaltii")}
+        className="flex items-center gap-2"
+      >
+        {STEP_ORDER.map((step, index) => {
+          const label = STEP_LABELS[step];
+          const isComplete = index < currentIndex;
+          const isCurrent = index === currentIndex;
+          return (
+            <li
+              key={step}
+              className="flex min-w-0 flex-1 items-center gap-2"
+              aria-current={isCurrent ? "step" : undefined}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                    isComplete
+                      ? "bg-accent text-on-accent"
+                      : isCurrent
+                        ? "bg-primary text-on-primary shadow-xs"
+                        : "bg-surface-container-high text-on-surface-faint"
+                  }`}
+                >
+                  {isComplete ? (
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span
+                  className={`truncate text-[11px] font-semibold sm:text-xs ${
+                    isCurrent
+                      ? "text-on-surface"
+                      : isComplete
+                        ? "text-on-surface-muted"
+                        : "text-on-surface-faint"
+                  }`}
+                >
+                  {t(label[0], label[1], label[2])}
+                </span>
+              </div>
+              {index < STEP_ORDER.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className={`h-px min-w-4 flex-1 ${
+                    isComplete ? "bg-accent/50" : "bg-outline-variant"
+                  }`}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -151,8 +153,10 @@ function CheckoutStepper({ current }: { current: StepKey }) {
 interface SummaryContentProps {
   quote?: OrderQuote;
   quoteFetching: boolean;
+  quotePending: boolean;
   quoteErrorMessage: string | null;
   quotePlaceholder: string | null;
+  isEstimate: boolean;
   totalItems: number;
   onRetry: () => void;
 }
@@ -160,8 +164,10 @@ interface SummaryContentProps {
 function SummaryContent({
   quote,
   quoteFetching,
+  quotePending,
   quoteErrorMessage,
   quotePlaceholder,
+  isEstimate,
   totalItems,
   onRetry,
 }: SummaryContentProps) {
@@ -279,6 +285,36 @@ function SummaryContent({
         </span>
       </div>
 
+      {quotePending && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-1.5 text-[11px] leading-relaxed text-on-surface-muted"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 shrink-0 ${quoteFetching ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          {isEstimate
+            ? t(
+                "Estimated total — confirming with the branch…",
+                "ግምታዊ ጠቅላላ — ከቅርንጫፉ ጋር በማረጋገጥ ላይ…",
+                "Waliigala tilmaamaa — damee waliin mirkaneessaa jira…",
+              )
+            : t(
+                "Updating total…",
+                "ጠቅላላውን በማዘመን ላይ…",
+                "Waliigala haaromsaa jira…",
+              )}
+        </p>
+      )}
+
+      {quotePlaceholder && (
+        <p className="rounded-lg border border-outline-variant/60 bg-surface-container/40 px-3 py-2 text-[11px] leading-relaxed text-on-surface-muted">
+          {quotePlaceholder}
+        </p>
+      )}
+
       <p className="rounded-lg bg-surface-container/50 px-3 py-2 text-[11px] leading-relaxed text-on-surface-muted">
         {(() => {
           const rate =
@@ -308,78 +344,6 @@ function SummaryContent({
   );
 }
 
-/* ─── What happens after you pay preview ────────────────────────────────── */
-
-function PostPayPreview() {
-  const { t } = useLanguage();
-  const steps = [
-    {
-      title: t(
-        "Your order is reserved",
-        "ትዕዛዝዎ ተይዟል",
-        "Ajajni kee qabameera",
-      ),
-      description: t(
-        "It is not sent to the kitchen yet.",
-        "እስካሁን ወደ ኩሽና አልተላከም።",
-        "Amma hin kushinaatti ergamne.",
-      ),
-    },
-    {
-      title: t(
-        "Transfer & submit the reference",
-        "ያስተላልፉና ማጣቀሻ ያስገቡ",
-        "Dabarsiitii wabii galchi",
-      ),
-      description: t(
-        "Pay the exact total to the branch account, then enter your transaction reference.",
-        "ትክክለኛውን ጠቅላላ ወደ ቅርንጫፉ አካውንት ይክፈሉ፣ ከዚያ የግብይት ማጣቀሻዎን ያስገቡ።",
-        "Waliigala sirrii herrega damee irratti kaffaliitii wabii daldalaa kee galchi.",
-      ),
-    },
-    {
-      title: t(
-        "Branch verifies — kitchen starts",
-        "ቅርንጫፉ ያረጋግጣል — ኩሽና ይጀምራል",
-        "Dameen mirkaneessa — kushinaan jalqaba",
-      ),
-      description: t(
-        "You can follow every step live on your order page.",
-        "በትዕዛዝ ገጽዎ ላይ እያንዳንዱን ደረጃ በቀጥታ መከታተል ይችላሉ።",
-        "Fuula ajaja kee irratti tarkaanfii hunda kallattiin hordofuu dandeessa.",
-      ),
-    },
-  ];
-
-  return (
-    <section className="rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-4 shadow-xs">
-      <p className="mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
-        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-        {t(
-          "What happens after you pay",
-          "ከከፈሉ በኋላ ምን ይሆናል",
-          "Erga kaffalte booda maal ta'a",
-        )}
-      </p>
-      <ol className="space-y-3">
-        {steps.map((step, index) => (
-          <li key={step.title} className="flex gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container text-[11px] font-bold text-on-primary-container">
-              {index + 1}
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-on-surface">{step.title}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-on-surface-muted">
-                {step.description}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 /* ─── Main checkout page ────────────────────────────────────────────────── */
 
 export default function CheckoutPage() {
@@ -389,9 +353,8 @@ export default function CheckoutPage() {
   const {
     cart,
     totalItems,
-    updateQuantity,
+    totalAmount,
     removeFromCart,
-    updateItemNotes,
     clearCart,
     tableNumber,
     setTableNumber,
@@ -408,6 +371,8 @@ export default function CheckoutPage() {
   const [deliveryLine1, setDeliveryLine1] = useState("");
   const [deliveryLandmark, setDeliveryLandmark] = useState("");
   const [orderNote, setOrderNote] = useState("");
+  const [orderNoteOpen, setOrderNoteOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
 
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
   const [touched, setTouched] = useState<
@@ -421,6 +386,7 @@ export default function CheckoutPage() {
 
   const requestIdRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
+  const memoryHydratedRef = useRef(false);
 
   const branchQuery = useQuery({
     queryKey: ["checkoutBranch", branchId],
@@ -451,6 +417,22 @@ export default function CheckoutPage() {
     }
   }, [tableNumber, orderTypeTouched]);
 
+  // Hydrate remembered customer details once, without overriding later edits.
+  useEffect(() => {
+    if (memoryHydratedRef.current || typeof window === "undefined") return;
+    memoryHydratedRef.current = true;
+    const memory = loadCheckoutMemory();
+    if (!memory) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCustomerName(memory.customerName);
+    if (memory.customerPhone) {
+      setCustomerPhone(formatPhoneInput(memory.customerPhone));
+    }
+    setDeliveryZoneName(memory.deliveryZoneName);
+    setDeliveryLine1(memory.deliveryLine1);
+    setDeliveryLandmark(memory.deliveryLandmark);
+  }, []);
+
   const activeZones = useMemo(
     () =>
       (branch?.deliveryZones ?? []).filter((zone) => zone.isActive !== false),
@@ -463,6 +445,14 @@ export default function CheckoutPage() {
   const branchClosed =
     Boolean(branch) &&
     (branch?.isOpen === false || branch?.isAcceptingOrders === false);
+
+  // Drop a remembered zone that is not offered by the loaded branch.
+  useEffect(() => {
+    if (!branch || !deliveryZoneName) return;
+    if (activeZones.some((zone) => zone.name === deliveryZoneName)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDeliveryZoneName("");
+  }, [activeZones, branch, deliveryZoneName]);
 
   const localValidation = validateCheckout({
     customerName,
@@ -652,6 +642,22 @@ export default function CheckoutPage() {
   const quoteEnabled =
     Boolean(branchId) && cart.length > 0 && zoneValid && !branchClosed;
 
+  const localQuote = useMemo(
+    () =>
+      calculateLocalQuote({
+        subtotal: totalAmount,
+        itemCount: totalItems,
+        deliveryFee:
+          orderType === "DELIVERY" && selectedZone ? selectedZone.fee : 0,
+        zoneName:
+          orderType === "DELIVERY" && selectedZone
+            ? selectedZone.name
+            : undefined,
+        taxRate: branch?.taxRate,
+      }),
+    [branch?.taxRate, orderType, selectedZone, totalAmount, totalItems],
+  );
+
   const quoteQuery = useQuery({
     queryKey: [
       "orderQuote",
@@ -674,6 +680,12 @@ export default function CheckoutPage() {
   });
 
   const quote = quoteQuery.data;
+  const displayQuote = quote ?? localQuote;
+  const isEstimate = !quote;
+  const quotePending =
+    !quoteQuery.isError &&
+    quoteEnabled &&
+    (quoteQuery.isFetching || quoteQuery.isPending || !quote);
   const quoteMappedError =
     quoteQuery.error instanceof ApiError
       ? mapCheckoutServerError({
@@ -696,6 +708,13 @@ export default function CheckoutPage() {
         )
       : null;
 
+  // On mobile, reveal the summary panel when a quote error needs attention.
+  useEffect(() => {
+    if (!quoteErrorMessage) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSummaryOpen(true);
+  }, [quoteErrorMessage]);
+
   /* ─── Cart vs live menu issues ─────────────────────────────────────── */
 
   const cartIssues = useMemo(
@@ -707,6 +726,9 @@ export default function CheckoutPage() {
   );
   const blockingIssues = cartIssues.filter(
     (issue) => issue.kind !== "price_changed",
+  );
+  const priceChanged = cartIssues.some(
+    (issue) => issue.kind === "price_changed",
   );
   const blockedLineIds = useMemo(
     () => Array.from(new Set(blockingIssues.map((issue) => issue.lineId))),
@@ -767,6 +789,13 @@ export default function CheckoutPage() {
         total: order.total,
         createdAt: order.createdAt,
       });
+      saveCheckoutMemory({
+        customerName,
+        customerPhone,
+        deliveryZoneName,
+        deliveryLine1,
+        deliveryLandmark,
+      });
       clearCart();
       requestIdRef.current = null;
       router.push(`/order/${order.publicToken}`);
@@ -824,9 +853,8 @@ export default function CheckoutPage() {
     branchClosed ||
     cart.length === 0 ||
     blockingIssues.length > 0 ||
-    !quote ||
-    quoteQuery.isFetching ||
-    quoteQuery.isError;
+    Boolean(quoteErrorMessage) ||
+    !zoneValid;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -835,10 +863,8 @@ export default function CheckoutPage() {
     setServerError(null);
 
     const clientErrors = { ...localValidation };
-    if (!quote || quoteQuery.isFetching || quoteQuery.isError) {
-      clientErrors.quote = quoteQuery.isError
-        ? "quoteError"
-        : "quotePending";
+    if (quoteErrorMessage) {
+      clientErrors.quote = quoteMappedError?.code ?? "quoteError";
     }
     if (blockingIssues.length > 0 && !clientErrors.items) {
       clientErrors.items = "itemsChanged";
@@ -1086,10 +1112,7 @@ export default function CheckoutPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
-        {/* Stepper */}
-        <div className="mb-5 rounded-2xl border border-outline-variant/60 bg-surface-container-lowest px-4 py-3 shadow-xs">
-          <CheckoutStepper current="details" />
-        </div>
+        <CheckoutProgress current="details" />
 
         {branchQuery.isLoading && !branch ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -1153,6 +1176,26 @@ export default function CheckoutPage() {
                     "Akkamii fi eessatti akka barbaaddu mirkaneessiitii gara kaffaltiitti itti fufi.",
                   )}
                 </p>
+                {branch && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-on-surface-muted">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-on-surface">
+                      <Store
+                        className="h-3.5 w-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{branchName}</span>
+                    </span>
+                    {branch.phone && (
+                      <a
+                        href={`tel:${branch.phone}`}
+                        className="inline-flex h-11 items-center gap-1.5 font-semibold text-primary transition-colors hover:text-primary-light"
+                      >
+                        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="tabular-nums">{branch.phone}</span>
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
 
               {(branchClosed || serverError === "branchClosed") && (
@@ -1188,40 +1231,6 @@ export default function CheckoutPage() {
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{errorText(serverError)}</span>
                 </div>
-              )}
-
-              {/* Branch contact card */}
-              {branch && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant/60 bg-surface-container-low px-4 py-3">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-container text-primary">
-                      <Store className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-on-surface">
-                        {branchName}
-                      </p>
-                      {branch.address && (
-                        <p className="mt-0.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-on-surface-muted">
-                          <MapPin
-                            className="mt-px h-3 w-3 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{branch.address}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  {branch.phone && (
-                    <a
-                      href={`tel:${branch.phone}`}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
-                    >
-                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span className="tabular-nums">{branch.phone}</span>
-                    </a>
-                  )}
-                </section>
               )}
 
               {/* 1 — Fulfilment / order type */}
@@ -1559,7 +1568,7 @@ export default function CheckoutPage() {
                               "በሚታወቅ ቦታ ወይም ህንፃ አጠገብ",
                               "Bakka beekamaa ykn ijaarsa dhihoo",
                             )}
-                            className={fieldClass("deliveryLine1")}
+                            className={`${inputBaseClass} border-outline-variant/80 focus:border-primary focus:ring-primary/15`}
                           />
                         </div>
                       </>
@@ -1670,60 +1679,115 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                <div className="mt-4">
-                  <label
-                    htmlFor="order-note"
-                    className="mb-1.5 block text-xs font-semibold text-on-surface"
+                <div className="mt-3 border-t border-outline-variant/50 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setOrderNoteOpen((open) => !open)}
+                    aria-expanded={orderNoteOpen}
+                    aria-controls="order-note-panel"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-primary transition-colors hover:text-primary-light"
                   >
-                    {t(
-                      "Order note (optional)",
-                      "የትዕዛዝ ማስታወሻ (አማራጭ)",
-                      "Yaadannoo ajajaa (filannoo)",
-                    )}
-                  </label>
-                  <textarea
-                    id="order-note"
-                    rows={2}
-                    maxLength={500}
-                    value={orderNote}
-                    onChange={(event) => setOrderNote(event.target.value)}
-                    placeholder={t(
-                      "Anything else the branch should know?",
-                      "ቅርንጫፉ ማወቅ ያለበት ሌላ ነገር አለ?",
-                      "Dameen wanti biraa beekuu qabu jiraa?",
-                    )}
-                    className={`${inputBaseClass} resize-y border-outline-variant/80 focus:border-primary focus:ring-primary/15`}
-                  />
+                    <MessageSquarePlus
+                      className="h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
+                    {orderNote.trim()
+                      ? t(
+                          "Edit order note",
+                          "የትዕዛዝ ማስታወሻ ያስተካክሉ",
+                          "Yaadannoo ajajaa sirreessi",
+                        )
+                      : t(
+                          "Add order note",
+                          "የትዕዛዝ ማስታወሻ ያክሉ",
+                          "Yaadannoo ajajaa dabali",
+                        )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        orderNoteOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {!orderNoteOpen && orderNote.trim() && (
+                    <p className="truncate text-[11px] text-on-surface-muted">
+                      {orderNote.trim()}
+                    </p>
+                  )}
+                  {orderNoteOpen && (
+                    <div id="order-note-panel" className="mt-1">
+                      <label htmlFor="order-note" className="sr-only">
+                        {t(
+                          "Order note (optional)",
+                          "የትዕዛዝ ማስታወሻ (አማራጭ)",
+                          "Yaadannoo ajajaa (filannoo)",
+                        )}
+                      </label>
+                      <textarea
+                        id="order-note"
+                        rows={2}
+                        maxLength={500}
+                        value={orderNote}
+                        onChange={(event) => setOrderNote(event.target.value)}
+                        placeholder={t(
+                          "Anything else the branch should know?",
+                          "ቅርንጫፉ ማወቅ ያለበት ሌላ ነገር አለ?",
+                          "Dameen wanti biraa beekuu qabu jiraa?",
+                        )}
+                        className={`${inputBaseClass} resize-y border-outline-variant/80 focus:border-primary focus:ring-primary/15`}
+                      />
+                    </div>
+                  )}
                 </div>
               </section>
 
-              {/* 3 — Items */}
+              {/* Compact items summary — full editing stays in CartSheet */}
               <section
                 id={CHECKOUT_FIELD_IDS.items}
                 tabIndex={-1}
                 className="rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xs outline-none"
               >
-                <div className="flex items-center justify-between gap-3 border-b border-outline-variant/60 px-4 py-4 sm:px-5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-container text-[11px] font-bold text-on-primary-container">
-                      3
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-container text-primary">
+                      <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <h2 className="font-display text-lg font-semibold text-on-surface">
-                      {t("Your items", "የእርስዎ እቃዎች", "Meeshaalee Kee")}
-                    </h2>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold text-on-surface">
+                        {t("Your items", "የእርስዎ እቃዎች", "Meeshaalee Kee")}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-on-surface-muted">
+                        <span className="tabular-nums">{totalItems}</span>{" "}
+                        {totalItems === 1
+                          ? t("item", "እቃ", "meeshaa")
+                          : t("items", "እቃዎች", "meeshaalee")}{" "}
+                        ·{" "}
+                        <span className="font-semibold tabular-nums text-on-surface">
+                          {formatCurrency(
+                            displayQuote ? displayQuote.subtotal : totalAmount,
+                          )}
+                        </span>
+                      </p>
+                    </div>
                   </div>
-                  <span className="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-semibold tabular-nums text-on-surface-muted">
-                    {totalItems}{" "}
-                    {totalItems === 1
-                      ? t("item", "እቃ", "meeshaa")
-                      : t("items", "እቃዎች", "meeshaalee")}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCartOpen(true)}
+                    className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
+                  >
+                    <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t(
+                      "View / edit",
+                      "ይመልከቱ / ያስተካክሉ",
+                      "Ilaali / sirreessi",
+                    )}
+                  </button>
                 </div>
 
                 {blockingIssues.length > 0 && (
                   <div
                     role="alert"
-                    className="mx-4 mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-warning/35 bg-warning-container/70 p-3.5 text-[11px] text-on-warning-container sm:mx-5"
+                    className="mx-4 mb-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-warning/35 bg-warning-container/70 p-3.5 text-[11px] text-on-warning-container sm:mx-5"
                   >
                     <p className="flex min-w-0 flex-1 items-start gap-2 leading-relaxed">
                       <AlertTriangle
@@ -1753,11 +1817,27 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
+                {priceChanged && blockingIssues.length === 0 && (
+                  <p className="mx-4 mb-4 flex items-start gap-2 rounded-xl border border-info/25 bg-info-container/60 px-3 py-2.5 text-[11px] leading-relaxed text-on-info-container sm:mx-5">
+                    <Info
+                      className="mt-px h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t(
+                        "Some menu prices changed. Your summary reflects the latest branch prices.",
+                        "አንዳንድ የምናሌ ዋጋዎች ተለውጠዋል። ማጠቃለያዎ አዲሶቹን የቅርንጫፍ ዋጋዎች ያሳያል።",
+                        "Gatiin nyaatota tokko tokko jijjiirameera. Cuunfaan kee gatii damee haaraa agarsiisa.",
+                      )}
+                    </span>
+                  </p>
+                )}
+
                 {showError("items") && errors.items && (
                   <p
                     id="checkout-items-error"
                     role="alert"
-                    className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-container/60 p-3 text-[11px] font-semibold text-on-danger-container sm:mx-5"
+                    className="mx-4 mb-4 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-container/60 p-3 text-[11px] font-semibold text-on-danger-container sm:mx-5"
                   >
                     <AlertCircle
                       className="mt-px h-4 w-4 shrink-0"
@@ -1766,282 +1846,76 @@ export default function CheckoutPage() {
                     {errorText(errors.items)}
                   </p>
                 )}
-
-                <div className="divide-y divide-outline-variant/50">
-                  {cart.map((item) => {
-                    const rawImage =
-                      item.food.imageUrls?.[0] ||
-                      item.food.thumbnailUrl ||
-                      undefined;
-                    const image = optimizedImageUrl(rawImage, 128);
-                    const lineIssues = cartIssues.filter(
-                      (issue) => issue.lineId === item.id,
-                    );
-                    const unavailable = lineIssues.some(
-                      (issue) => issue.kind === "unavailable",
-                    );
-                    const optionsChanged = lineIssues.some(
-                      (issue) => issue.kind === "options_changed",
-                    );
-                    const priceChange = lineIssues.find(
-                      (issue) => issue.kind === "price_changed",
-                    );
-                    return (
-                      <div key={item.id} className="space-y-3 p-4 sm:p-5">
-                        <div className="flex items-start gap-3">
-                          {image ? (
-                            <Image
-                              src={image}
-                              alt={t(
-                                item.food.name,
-                                item.food.nameAm ?? item.food.name,
-                                item.food.nameOm ?? item.food.name,
-                              )}
-                              width={56}
-                              height={56}
-                              unoptimized={!shouldOptimizeImage(image)}
-                              className="h-14 w-14 shrink-0 rounded-lg object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-container-high">
-                              <Utensils
-                                className="h-5 w-5 text-on-surface-faint"
-                                aria-hidden="true"
-                              />
-                            </div>
-                          )}
-
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-bold text-on-surface">
-                              {t(
-                                item.food.name,
-                                item.food.nameAm ?? item.food.name,
-                                item.food.nameOm ?? item.food.name,
-                              )}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-on-surface-muted">
-                              <span className="tabular-nums">
-                                {formatCurrency(item.unitPrice)} ×{" "}
-                                {item.quantity}
-                              </span>
-                            </p>
-                            {item.selectedOptions.length > 0 && (
-                              <p className="mt-0.5 text-[11px] leading-snug text-on-surface-muted">
-                                {item.selectedOptions
-                                  .map((option) =>
-                                    t(
-                                      option.optionName,
-                                      option.optionNameAm ?? option.optionName,
-                                      option.optionNameOm ?? option.optionName,
-                                    ),
-                                  )
-                                  .join(" · ")}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex shrink-0 flex-col items-end gap-2">
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                aria-label={t(
-                                  "Decrease quantity",
-                                  "ቁጥር ቀንስ",
-                                  "Baay'ina Hir'isi",
-                                )}
-                                onClick={() => updateQuantity(item.id, -1)}
-                                className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
-                              >
-                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                              <span className="w-6 text-center text-sm font-bold tabular-nums">
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={t(
-                                  "Increase quantity",
-                                  "ቁጥር ጨምር",
-                                  "Baay'ina Dabali",
-                                )}
-                                onClick={() => updateQuantity(item.id, 1)}
-                                className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-container text-primary transition-colors hover:bg-primary/15"
-                              >
-                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold tabular-nums text-primary">
-                                {formatCurrency(
-                                  (priceChange &&
-                                  priceChange.kind === "price_changed"
-                                    ? priceChange.currentUnitPrice
-                                    : item.unitPrice) * item.quantity,
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={t(
-                                  "Remove item",
-                                  "እቃውን አስወግድ",
-                                  "Meeshaa Balleessi",
-                                )}
-                                onClick={() => removeFromCart(item.id)}
-                                className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-faint transition-colors hover:bg-danger-container hover:text-danger"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {unavailable && (
-                          <p className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-container/60 px-3 py-2 text-[11px] font-semibold text-on-danger-container">
-                            <AlertCircle
-                              className="mt-px h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            {t(
-                              "Sold out or no longer available at this branch. Remove it to continue.",
-                              "አልቀረም ወይም በዚህ ቅርንጫፍ አይገኝም። ለመቀጠል ያስወግዱት።",
-                              "Hin jiru ykn damee kana irratti hin argamu. Itti fufuuf haqi.",
-                            )}
-                          </p>
-                        )}
-                        {optionsChanged && (
-                          <p className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning-container/60 px-3 py-2 text-[11px] font-semibold text-on-warning-container">
-                            <AlertTriangle
-                              className="mt-px h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            {t(
-                              "The options for this dish changed. Remove it and add it again from the menu.",
-                              "የዚህ ምግብ አማራጮች ተለውጠዋል። አስወግደው ከምናሌው እንደገና ያክሉት።",
-                              "Filannoonni nyaataa kanaa jijjiiraman. Haqiitii menyuu irraa irra deebi'ii dabali.",
-                            )}
-                          </p>
-                        )}
-                        {priceChange && priceChange.kind === "price_changed" && (
-                          <p className="flex items-start gap-2 rounded-lg border border-info/25 bg-info-container/60 px-3 py-2 text-[11px] text-on-info-container">
-                            <Info
-                              className="mt-px h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {t(
-                                "Price updated from",
-                                "ዋጋው ተቀይሯል ከ",
-                                "Gatiin jijjiirameera irraa",
-                              )}{" "}
-                              <span className="line-through tabular-nums">
-                                {formatCurrency(priceChange.previousUnitPrice)}
-                              </span>{" "}
-                              {t("to", "ወደ", "gara")}{" "}
-                              <span className="font-bold tabular-nums">
-                                {formatCurrency(priceChange.currentUnitPrice)}
-                              </span>
-                              . {t(
-                                "The updated total is shown in your summary.",
-                                "የተዘመነው ጠቅላላ በማጠቃለያው ይታያል።",
-                                "Waliigalli haaromfame cuunfaa kee keessatti argama.",
-                              )}
-                            </span>
-                          </p>
-                        )}
-
-                        <input
-                          type="text"
-                          maxLength={300}
-                          value={item.notes ?? ""}
-                          onChange={(event) =>
-                            updateItemNotes(item.id, event.target.value)
-                          }
-                          aria-label={`${t(
-                            "Note for",
-                            "ማስታወሻ ለ",
-                            "Yaadannoo",
-                          )} ${t(
-                            item.food.name,
-                            item.food.nameAm ?? item.food.name,
-                            item.food.nameOm ?? item.food.name,
-                          )}`}
-                          placeholder={t(
-                            "Add a note for this item (optional) — e.g. no onions",
-                            "ለዚህ እቃ ማስታወሻ ያክሉ (አማራጭ) — ለምሳሌ ሽንኩርት አይጨመር",
-                            "Meeshaa kanaaf yaadannoo dabali (filannoo) — fakkeenyaaf qullubbii hin qabu",
-                          )}
-                          className="min-h-11 w-full rounded-lg border border-outline-variant/70 bg-surface-container-low px-3 py-2 text-xs text-on-surface placeholder:text-on-surface-faint focus:border-primary focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/15"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
               </section>
 
-              {/* Mobile: post-pay preview + collapsible summary */}
-              <div className="space-y-4 lg:hidden">
-                <PostPayPreview />
-
-                <section
-                  id={CHECKOUT_FIELD_IDS.quote}
-                  tabIndex={-1}
-                  className="rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xs outline-none"
+              {/* Mobile collapsible summary */}
+              <section
+                id={CHECKOUT_FIELD_IDS.quote}
+                tabIndex={-1}
+                className="rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-xs outline-none lg:hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen((open) => !open)}
+                  aria-expanded={summaryOpen}
+                  aria-controls="mobile-summary-body"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSummaryOpen((open) => !open)}
-                    aria-expanded={summaryOpen}
-                    aria-controls="mobile-summary-body"
-                    className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left"
+                  <span>
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+                      {t("Order summary", "የትዕዛዝ ማጠቃለያ", "Cuunfaa Ajajaa")}
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-on-surface">
+                      {displayQuote
+                        ? formatCurrency(displayQuote.total)
+                        : t(
+                            "Calculating…",
+                            "በማስላት ላይ…",
+                            "Shallagaa jira…",
+                          )}
+                      {quotePending && (
+                        <RefreshCw
+                          className="h-3.5 w-3.5 animate-spin text-on-surface-muted"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-muted">
+                    {summaryOpen
+                      ? t("Hide", "ደብቅ", "Dhoksi")
+                      : t("View", "ይመልከቱ", "Ilaali")}
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform ${
+                        summaryOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+                {summaryOpen && (
+                  <div
+                    id="mobile-summary-body"
+                    className="border-t border-outline-variant/50 p-4"
                   >
-                    <span>
-                      <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
-                        {t("Order summary", "የትዕዛዝ ማጠቃለያ", "Cuunfaa Ajajaa")}
-                      </span>
-                      <span className="mt-0.5 block text-sm font-bold text-on-surface">
-                        {quote
-                          ? formatCurrency(quote.total)
-                          : t(
-                              "Calculating…",
-                              "በማስላት ላይ…",
-                              "Shallagaa jira…",
-                            )}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-muted">
-                      {summaryOpen
-                        ? t("Hide", "ደብቅ", "Dhoksi")
-                        : t("View", "ይመልከቱ", "Ilaali")}
-                      <ChevronDown
-                        className={`h-4 w-4 transition-transform ${
-                          summaryOpen ? "rotate-180" : ""
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </button>
-                  {summaryOpen && (
-                    <div
-                      id="mobile-summary-body"
-                      className="border-t border-outline-variant/50 p-4"
-                    >
-                      <SummaryContent
-                        quote={quote}
-                        quoteFetching={quoteQuery.isFetching}
-                        quoteErrorMessage={quoteErrorMessage}
-                        quotePlaceholder={quotePlaceholder}
-                        totalItems={totalItems}
-                        onRetry={() => void quoteQuery.refetch()}
-                      />
-                    </div>
-                  )}
-                </section>
-              </div>
+                    <SummaryContent
+                      quote={displayQuote}
+                      quoteFetching={quoteQuery.isFetching}
+                      quotePending={quotePending}
+                      quoteErrorMessage={quoteErrorMessage}
+                      quotePlaceholder={quotePlaceholder}
+                      isEstimate={isEstimate}
+                      totalItems={totalItems}
+                      onRetry={() => void quoteQuery.refetch()}
+                    />
+                  </div>
+                )}
+              </section>
             </div>
 
             {/* ─── Right column: sticky summary (desktop) ───────────── */}
             <aside className="hidden lg:block">
-              <div className="sticky top-24 space-y-4">
+              <div className="sticky top-24">
                 <section className="rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-5 shadow-sm">
                   <div className="mb-4 flex items-center justify-between gap-2">
                     <h2 className="font-display text-lg font-semibold text-on-surface">
@@ -2055,10 +1929,12 @@ export default function CheckoutPage() {
                   </div>
                   <div id="checkout-summary-desktop" tabIndex={-1} className="outline-none">
                     <SummaryContent
-                      quote={quote}
+                      quote={displayQuote}
                       quoteFetching={quoteQuery.isFetching}
+                      quotePending={quotePending}
                       quoteErrorMessage={quoteErrorMessage}
                       quotePlaceholder={quotePlaceholder}
+                      isEstimate={isEstimate}
                       totalItems={totalItems}
                       onRetry={() => void quoteQuery.refetch()}
                     />
@@ -2087,15 +1963,13 @@ export default function CheckoutPage() {
                     </Button>
                     <p className="text-center text-[11px] leading-relaxed text-on-surface-faint">
                       {t(
-                        "No payment is taken yet. Your order stays unpaid until you complete payment.",
-                        "እስካሁን ምንም ክፍያ አልተወሰደም። ክፍያውን እስኪፈጽሙ ድረስ ትዕዛዝዎ ያልተከፈለ ሆኖ ይቆያል።",
-                        "Ammaaf kaffaltiin hin fudhatamne. Ajajni kee kaffaltii kee yeroo xumurtuutti hin kaffalamne ta'ee tura.",
+                        "No payment is taken yet — you'll transfer and submit your reference on the next step.",
+                        "እስካሁን ምንም ክፍያ አልተወሰደም — በሚቀጥለው ደረጃ ያስተላልፉና ማጣቀሻዎን ያስገቡ።",
+                        "Ammaaf kaffaltiin hin fudhatamne — tarkaanfii itti aanu irratti dabarsiitii wabii kee galchi.",
                       )}
                     </p>
                   </div>
                 </section>
-
-                <PostPayPreview />
               </div>
             </aside>
 
@@ -2106,10 +1980,18 @@ export default function CheckoutPage() {
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-on-surface-muted">
                     {t("Total", "ጠቅላላ", "Waliigala")}
                   </p>
-                  {quote ? (
-                    <p className="font-display text-xl font-semibold leading-tight tabular-nums text-primary">
-                      {formatCurrency(quote.total)}
-                    </p>
+                  {displayQuote ? (
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-display text-xl font-semibold leading-tight tabular-nums text-primary">
+                        {formatCurrency(displayQuote.total)}
+                      </p>
+                      {quotePending && (
+                        <RefreshCw
+                          className="h-3.5 w-3.5 animate-spin text-on-surface-muted"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
                   ) : (
                     <div className="flex items-center gap-1.5 text-xs text-on-surface-muted">
                       <RefreshCw
@@ -2137,6 +2019,24 @@ export default function CheckoutPage() {
           </form>
         )}
       </main>
+
+      {cartOpen && branch && (
+        <CartSheet
+          isOpen
+          onClose={() => setCartOpen(false)}
+          upsellFoods={[]}
+          closed={branchClosed}
+          taxRate={branch.taxRate}
+          checkoutMode
+          onOpenFood={(food) => {
+            setCartOpen(false);
+            const separator = menuHref.includes("?") ? "&" : "?";
+            router.push(
+              `${menuHref}${separator}item=${encodeURIComponent(food.id)}`,
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

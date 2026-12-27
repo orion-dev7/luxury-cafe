@@ -1,4 +1,4 @@
-import type { Food, OrderType } from "@/types";
+import type { Food, OrderQuote, OrderType } from "@/types";
 import { buildSelectedOptions, computeUnitPrice } from "@/lib/cart";
 import { isFoodSoldOut, validateOptionSelection } from "@/lib/menu";
 
@@ -183,6 +183,58 @@ export function firstInvalidCheckoutField(
     if (errors[field]) return field;
   }
   return null;
+}
+
+/* ─── Local estimate while the server quote loads ───────────────────────── */
+
+export interface LocalQuoteInput {
+  subtotal: number;
+  itemCount: number;
+  deliveryFee?: number;
+  zoneName?: string;
+  taxRate?: number;
+}
+
+const roundMoney = (value: number) =>
+  Math.round(((Number.isFinite(value) ? value : 0) + Number.EPSILON) * 100) /
+  100;
+
+/**
+ * Build an instant, VAT-inclusive estimate from the local cart. The server
+ * quote remains the source of truth when it arrives, and order creation always
+ * re-prices on the server; this only prevents blocking the UI on a refetch.
+ */
+export function calculateLocalQuote(input: LocalQuoteInput): OrderQuote {
+  const subtotal = roundMoney(input.subtotal);
+  const deliveryFee = roundMoney(
+    Math.max(
+      0,
+      typeof input.deliveryFee === "number" && Number.isFinite(input.deliveryFee)
+        ? input.deliveryFee
+        : 0,
+    ),
+  );
+  const total = roundMoney(subtotal + deliveryFee);
+  const taxRate =
+    typeof input.taxRate === "number" && Number.isFinite(input.taxRate)
+      ? Math.max(0, input.taxRate)
+      : 15;
+  const vat = roundMoney((total * taxRate) / (100 + taxRate));
+  const net = roundMoney(total - vat);
+  const itemCount =
+    typeof input.itemCount === "number" && Number.isFinite(input.itemCount)
+      ? Math.max(0, Math.round(input.itemCount))
+      : 0;
+  return {
+    subtotal,
+    vat,
+    net,
+    deliveryFee,
+    total,
+    zoneName: input.zoneName?.trim() || undefined,
+    taxRate,
+    itemCount,
+  };
 }
 
 /* ─── Server error mapping ──────────────────────────────────────────────── */

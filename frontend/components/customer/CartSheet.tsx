@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   MessageSquarePlus,
   Minus,
   PencilLine,
@@ -39,6 +40,8 @@ interface CartSheetProps {
   taxRate?: number;
   /** Open an item sheet for an upsell that has options. */
   onOpenFood: (food: Food) => void;
+  /** Opened from checkout for review/edit: show Done instead of checkout CTA. */
+  checkoutMode?: boolean;
 }
 
 export default function CartSheet({
@@ -48,6 +51,7 @@ export default function CartSheet({
   closed = false,
   taxRate,
   onOpenFood,
+  checkoutMode = false,
 }: CartSheetProps) {
   const { t } = useLanguage();
   const {
@@ -143,6 +147,20 @@ export default function CartSheet({
                   )}
                 </span>
                 <span className="tabular-nums">
+                  {formatCurrency(totalAmount)}
+                </span>
+              </button>
+            ) : checkoutMode ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-12 w-full items-center justify-between rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-all hover:bg-primary-light active:scale-[0.99]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  {t("Done", "ተከናውኗል", "Xumurame")}
+                </span>
+                <span className="font-bold tabular-nums">
                   {formatCurrency(totalAmount)}
                 </span>
               </button>
