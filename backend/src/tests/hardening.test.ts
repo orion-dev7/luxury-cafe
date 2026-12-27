@@ -100,9 +100,13 @@ describe('validation hardening', () => {
     }
   });
 
-  it('collapses blank optional phones to undefined', () => {
+  it('collapses blank optional phones to undefined on QR dine-in orders', () => {
     const parsed = createPublicOrderSchema.safeParse(
-      validOrder({ customerPhone: '   ' })
+      validOrder({
+        orderType: 'DINE_IN',
+        tableToken: 'a-very-long-table-qr-token-value',
+        customerPhone: '   ',
+      })
     );
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.customerPhone).toBeUndefined();

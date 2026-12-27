@@ -331,6 +331,18 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       }
     }
 
+    // QR dine-in orders can omit a phone; every other order needs one.
+    if (
+      !normalizedCustomerPhone &&
+      (orderType === OrderType.PICKUP ||
+        (orderType === OrderType.DINE_IN && !tableToken))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'A phone number is required for this order',
+      });
+    }
+
     // Price from the database — never trust client prices.
     let pricing;
     try {

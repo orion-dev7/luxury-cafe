@@ -53,6 +53,38 @@ describe('public order schemas', () => {
     expect(parsed.success).toBe(false);
   });
 
+  it('allows QR dine-in orders without a phone number', () => {
+    const parsed = createPublicOrderSchema.safeParse(
+      validOrder({
+        orderType: 'DINE_IN',
+        tableToken: 'a-very-long-table-qr-token-value',
+        customerPhone: undefined,
+      })
+    );
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.customerPhone).toBeUndefined();
+      expect(parsed.data.tableToken).toBe('a-very-long-table-qr-token-value');
+    }
+  });
+
+  it('requires a phone number for pickup and manually-numbered dine-in orders', () => {
+    expect(
+      createPublicOrderSchema.safeParse(
+        validOrder({ orderType: 'PICKUP', customerPhone: undefined })
+      ).success
+    ).toBe(false);
+    expect(
+      createPublicOrderSchema.safeParse(
+        validOrder({
+          orderType: 'DINE_IN',
+          tableNumber: 7,
+          customerPhone: undefined,
+        })
+      ).success
+    ).toBe(false);
+  });
+
   it('requires a phone number for delivery orders', () => {
     const base = {
       branchSlug: 'bole',

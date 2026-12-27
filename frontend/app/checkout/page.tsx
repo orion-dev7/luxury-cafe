@@ -454,6 +454,8 @@ export default function CheckoutPage() {
     setDeliveryZoneName("");
   }, [activeZones, branch, deliveryZoneName]);
 
+  const phoneOptional = orderType === "DINE_IN" && Boolean(tableToken);
+
   const localValidation = validateCheckout({
     customerName,
     customerPhone,
@@ -900,7 +902,7 @@ export default function CheckoutPage() {
       branchId,
       orderType,
       customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
+      customerPhone: customerPhone.trim() || undefined,
       items: quoteItems,
       notes: orderNote.trim() || undefined,
       clientRequestId: requestIdRef.current,
@@ -1630,11 +1632,17 @@ export default function CheckoutPage() {
                       htmlFor="customer-phone"
                       className="mb-1.5 block text-xs font-semibold text-on-surface"
                     >
-                      {t(
-                        "Phone number",
-                        "የስልክ ቁጥር",
-                        "Lakkoofsa Bilbilaa",
-                      )}
+                      {phoneOptional
+                        ? t(
+                            "Phone number (optional)",
+                            "የስልክ ቁጥር (አማራጭ)",
+                            "Lakkoofsa Bilbilaa (filannoo)",
+                          )
+                        : t(
+                            "Phone number",
+                            "የስልክ ቁጥር",
+                            "Lakkoofsa Bilbilaa",
+                          )}
                     </label>
                     <div className="relative">
                       <Phone
@@ -1669,11 +1677,17 @@ export default function CheckoutPage() {
                         id="customer-phone-hint"
                         className="mt-1.5 text-[11px] leading-relaxed text-on-surface-faint"
                       >
-                        {t(
-                          "We only use this to contact you about this order.",
-                          "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
-                          "Kana fayyadamnuu qofa waa'ee ajaja kanaa si qunnamuuf.",
-                        )}
+                        {phoneOptional
+                          ? t(
+                              "Optional for table orders — we only use it to contact you about this order.",
+                              "ለጠረጴዛ ትዕዛዞች አማራጭ ነው — ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
+                              "Ajaja minjaa irratti filannoo dha — kana waa'ee ajaja kanaa si qunnamuuf qofa fayyadamna.",
+                            )
+                          : t(
+                              "We only use this to contact you about this order.",
+                              "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
+                              "Kana fayyadamnuu qofa waa'ee ajaja kanaa si qunnamuuf.",
+                            )}
                       </p>
                     )}
                   </div>

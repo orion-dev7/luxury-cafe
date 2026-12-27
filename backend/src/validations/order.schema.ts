@@ -59,14 +59,19 @@ export const createPublicOrderSchema = z
   })
   .refine((data) => Boolean(data.branchId || data.branchSlug), requireBranchRef)
   .superRefine((data, ctx) => {
-    if (
-      data.orderType === 'DELIVERY' &&
-      !data.customerPhone &&
-      !data.deliveryAddress?.phone
-    ) {
+    // QR dine-in orders are tied to a physical table, so a phone is optional.
+    // Pickup, delivery and manually-numbered dine-in orders still need one.
+    const phoneOptional = data.orderType === 'DINE_IN' && Boolean(data.tableToken);
+    const hasPhone =
+      Boolean(data.customerPhone) ||
+      (data.orderType === 'DELIVERY' && Boolean(data.deliveryAddress?.phone));
+    if (!phoneOptional && !hasPhone) {
       ctx.addIssue({
         code: 'custom',
-        message: 'A phone number is required for delivery orders',
+        message:
+          data.orderType === 'DELIVERY'
+            ? 'A phone number is required for delivery orders'
+            : 'A phone number is required for this order',
         path: ['customerPhone'],
       });
     }

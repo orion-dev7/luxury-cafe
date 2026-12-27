@@ -144,8 +144,13 @@ export function validateCheckout(
   else if (name.length < 2) errors.customerName = "nameTooShort";
 
   const phone = input.customerPhone.trim();
-  if (!phone) errors.customerPhone = "phoneRequired";
-  else if (!isValidPhone(phone)) errors.customerPhone = "phoneInvalid";
+  const phoneOptional =
+    input.orderType === "DINE_IN" && Boolean(input.hasTableToken);
+  if (!phone) {
+    if (!phoneOptional) errors.customerPhone = "phoneRequired";
+  } else if (!isValidPhone(phone)) {
+    errors.customerPhone = "phoneInvalid";
+  }
 
   if (input.orderType === "DINE_IN") {
     const hasToken = Boolean(input.hasTableToken);

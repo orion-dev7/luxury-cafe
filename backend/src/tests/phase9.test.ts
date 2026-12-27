@@ -285,6 +285,7 @@ describe('food and order option schemas (9F)', () => {
       branchId: BRANCH_ID,
       orderType: 'PICKUP',
       customerName: 'Hana',
+      customerPhone: '+251911234567',
       items: [
         {
           foodId: FOOD_ID,

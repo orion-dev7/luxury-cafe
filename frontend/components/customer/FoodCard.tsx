@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Heart, Plus, Sparkles, Star } from "lucide-react";
+import { Heart, Minus, Plus, Sparkles, Star } from "lucide-react";
 
 import type { Food } from "@/types";
+import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { FoodBadges } from "@/components/customer/DietaryBadge";
 import HighlightedText from "@/components/customer/HighlightedText";
+import { cartLineKey } from "@/lib/cart";
 import { formatCurrency } from "@/lib/format";
 import { optimizedImageUrl, shouldOptimizeImage } from "@/lib/cloudinary";
 import {
@@ -42,6 +44,7 @@ export default function FoodCard({
   closed = false,
 }: FoodCardProps) {
   const { t } = useLanguage();
+  const { cart, updateQuantity } = useCart();
   const router = useRouter();
   const [imageLoaded, setImageLoaded] = useState(false);
 
@@ -52,6 +55,17 @@ export default function FoodCard({
   const disabled = soldOut || closed;
   const minPrice = getMinimumUnitPrice(food);
   const variablePrice = hasVariablePrice(food);
+  const foodName = t(food.name, food.nameAm, food.nameOm);
+
+  // Simple dishes merge into one no-options, no-notes cart line.
+  const simpleLineKey = cartLineKey(food.id, [], undefined);
+  const simpleLine = !hasOptions
+    ? cart.find((item) => item.lineKey === simpleLineKey)
+    : undefined;
+  const quantity = simpleLine?.quantity ?? 0;
+  const showStepper = Boolean(
+    !hasOptions && !disabled && onAddToCart && simpleLine && quantity > 0,
+  );
 
   const openItem = () => {
     if (onOpenItem) onOpenItem(food);
@@ -67,6 +81,20 @@ export default function FoodCard({
       return;
     }
     onAddToCart(food);
+  };
+
+  const handleDecrease = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled || !simpleLine) return;
+    updateQuantity(simpleLine.id, -1);
+  };
+
+  const handleIncrease = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled || !simpleLine || quantity >= 99) return;
+    onAddToCart?.(food);
   };
 
   const handleFavorite = (event: React.MouseEvent) => {
@@ -183,18 +211,55 @@ export default function FoodCard({
               {formatCurrency(minPrice)}
             </span>
 
-            <button
-              type="button"
-              data-add-cart
-              data-has-options={hasOptions ? "true" : undefined}
-              onClick={handleAdd}
-              disabled={disabled}
-              aria-label={`${addLabel} ${t(food.name, food.nameAm, food.nameOm)}`}
-              className="pointer-events-auto relative z-10 inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary transition-all hover:bg-primary-light active:scale-95 disabled:pointer-events-none disabled:bg-surface-container-high disabled:text-on-surface-muted"
-            >
-              {!disabled && <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-              <span>{addLabel}</span>
-            </button>
+            {showStepper ? (
+              <div
+                role="group"
+                aria-label={`${t("Quantity", "ብዛት", "Baay'ina")} ${foodName}`}
+                className="pointer-events-auto relative z-10 inline-flex shrink-0 items-center rounded-xl border border-outline-variant/70 bg-surface-container-lowest"
+              >
+                <button
+                  type="button"
+                  onClick={handleDecrease}
+                  aria-label={
+                    quantity <= 1
+                      ? `${t("Remove", "አስወግድ", "Balleessi")} ${foodName}`
+                      : `${t("Decrease quantity", "ቁጥር ቀንስ", "Baay'ina Hir'isi")} ${foodName}`
+                  }
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-l-[10px] text-on-surface transition-colors hover:bg-surface-container active:bg-surface-container-high"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-6 text-center text-xs font-bold tabular-nums text-on-surface"
+                >
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  data-add-cart
+                  onClick={handleIncrease}
+                  disabled={quantity >= 99}
+                  aria-label={`${t("Increase quantity", "ቁጥር ጨምር", "Baay'ina Dabali")} ${foodName}`}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-r-[10px] text-on-surface transition-colors hover:bg-surface-container active:bg-surface-container-high disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-add-cart
+                data-has-options={hasOptions ? "true" : undefined}
+                onClick={handleAdd}
+                disabled={disabled}
+                aria-label={`${addLabel} ${foodName}`}
+                className="pointer-events-auto relative z-10 inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary transition-all hover:bg-primary-light active:scale-95 disabled:pointer-events-none disabled:bg-surface-container-high disabled:text-on-surface-muted"
+              >
+                {!disabled && <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{addLabel}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

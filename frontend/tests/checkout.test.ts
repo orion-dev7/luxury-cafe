@@ -135,6 +135,45 @@ describe("validateCheckout", () => {
     ).toEqual({});
   });
 
+  it("makes phone optional only for QR dine-in orders", () => {
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "",
+        hasTableToken: true,
+        customerPhone: "",
+      }),
+    ).toEqual({});
+
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "",
+        hasTableToken: true,
+        customerPhone: "123",
+      }).customerPhone,
+    ).toBe("phoneInvalid");
+
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        tableNumber: "7",
+        customerPhone: "",
+      }).customerPhone,
+    ).toBe("phoneRequired");
+
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "PICKUP",
+        customerPhone: "",
+      }).customerPhone,
+    ).toBe("phoneRequired");
+  });
+
   it("validates delivery availability, zone and address", () => {
     expect(
       validateCheckout({
