@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   Check,
+  ChevronDown,
   Copy,
   ShieldCheck,
   Smartphone,
@@ -12,15 +13,26 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { PaymentAccount, PaymentProvider } from "@/types";
 import { formatCurrency } from "@/lib/format";
-import { normalizeProvider, sortPaymentAccounts } from "@/lib/payment";
+import {
+  normalizeProvider,
+  sortPaymentAccounts,
+  verificationBankForProvider,
+} from "@/lib/payment";
 
 interface PaymentInstructionsProps {
-  orderNumber: string;
   amount: number;
   branchName?: string;
   accounts: PaymentAccount[];
-  onPaid: () => void;
+  /** Currently selected verification bank value (e.g. "telebirr", "cbe"). */
+  selectedBank?: string;
+  /** Called when the customer selects an account card. */
+  onSelectAccount?: (account: PaymentAccount, bankValue: string) => void;
+  /** Renders the verification form right below in the same card. */
+  children?: React.ReactNode;
 }
+
+const accountKey = (account: PaymentAccount, index: number) =>
+  `account-${index}-${normalizeProvider(account.provider)}-${account.accountNumber}`;
 
 async function copyText(value: string): Promise<boolean> {
   try {
@@ -52,25 +64,72 @@ function providerIcon(provider: PaymentProvider) {
 }
 
 export default function PaymentInstructions({
-  orderNumber,
   amount,
   branchName,
   accounts,
-  onPaid,
+  selectedBank,
+  onSelectAccount,
+  children,
 }: PaymentInstructionsProps) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [selectedAccountKey, setSelectedAccountKey] = useState<string | null>(
+    null,
+  );
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopy = async (key: string, value: string) => {
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     const ok = await copyText(value);
-    if (!ok) return;
+    if (!ok) {
+      setCopied(null);
+      setCopyFailed(true);
+      copyTimerRef.current = window.setTimeout(
+        () => setCopyFailed(false),
+        3000,
+      );
+      return;
+    }
+    setCopyFailed(false);
     setCopied(key);
-    window.setTimeout(() => {
+    copyTimerRef.current = window.setTimeout(() => {
       setCopied((current) => (current === key ? null : current));
     }, 1800);
   };
 
   const sortedAccounts = sortPaymentAccounts(accounts ?? []);
+  const tappedAccount = selectedAccountKey
+    ? sortedAccounts.find(
+        (account, index) => accountKey(account, index) === selectedAccountKey,
+      )
+    : undefined;
+  const tappedBank = tappedAccount
+    ? verificationBankForProvider(tappedAccount.provider)
+    : "";
+  const firstBankMatch = sortedAccounts.find((account) => {
+    if (!selectedBank) return false;
+    return verificationBankForProvider(account.provider) === selectedBank;
+  });
+  const firstBankMatchKey = firstBankMatch
+    ? accountKey(
+        firstBankMatch,
+        sortedAccounts.findIndex((account) => account === firstBankMatch),
+      )
+    : null;
+  const activeAccountKey =
+    selectedAccountKey &&
+    tappedAccount &&
+    (!tappedBank || !selectedBank || tappedBank === selectedBank)
+      ? selectedAccountKey
+      : firstBankMatchKey;
 
   const providerLabels: Record<PaymentProvider, readonly [string, string, string]> = {
     TELEBIRR: ["Telebirr", "ቴሌብር", "Telebirr"],
@@ -83,8 +142,6 @@ export default function PaymentInstructions({
     return t(label[0], label[1], label[2]);
   };
 
-  // Only show instructions/steps for providers that are actually configured
-  // on this branch — default account's provider first.
   const configuredProviders: PaymentProvider[] = [];
   for (const account of sortedAccounts) {
     const provider = normalizeProvider(account.provider);
@@ -119,9 +176,9 @@ export default function PaymentInstructions({
           "Lakkoofsa daldalaa SMS mirkaneessaa irraa garagalchi.",
         ],
         [
-          "Tap “I’ve paid” and enter the reference below.",
-          "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።",
-          "“Kaffaleera” tuqiitii wabii jalaa galchi.",
+          "Paste it in the box below and tap Confirm payment.",
+          "ከታች ባለው ሳጥን ላይ ለጥፈው ክፍያ አረጋግጥን ይንኩ።",
+          "Saanduqa jalaa irratti maxxansiitii Kaffaltii mirkaneessi tuqi.",
         ],
       ],
     },
@@ -129,24 +186,24 @@ export default function PaymentInstructions({
       title: ["CBE / bank steps", "የCBE / ባንክ ደረጃዎች", "Tarkaanfiiwwan CBE / baankii"],
       steps: [
         [
-          "Open your CBE app or visit a branch.",
-          "የCBE አፕሊኬሽንዎን ይክፈቱ ወይም ቅርንጫፍ ይጎብኙ።",
-          "Appii CBE kee bani ykn damee daawwadhu.",
+          "Open your CBE app or transfer from your bank.",
+          "የCBE አፕሊኬሽንዎን ይክፈቱ ወይም ከባንክዎ ያስተላልፉ።",
+          "Appii CBE kee bani ykn baankii kee irraa dabarsi.",
         ],
         [
-          "Transfer the exact amount to the bank account above.",
-          "ትክክለኛውን መጠን ከላይ ወደሚገኘው የባንክ አካውንት ያስተላልፉ።",
-          "Hangii sirrii herrega baankii olii irratti dabarsi.",
+          "Transfer the exact amount to the account above.",
+          "ትክክለኛውን መጠን ከላይ ወደሚገኘው አካውንት ያስተላልፉ።",
+          "Hangii sirrii herrega olii irratti dabarsi.",
         ],
         [
-          "Keep the transaction reference from the receipt or SMS.",
-          "የግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ያስቀምጡ።",
-          "Wabii daldalaa nagahee ykn SMS irraa tursi.",
+          "Copy the FT transaction reference from your receipt or SMS.",
+          "የFT ግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ይቅዱ።",
+          "Wabii FT nagahee ykn SMS irraa garagalchi.",
         ],
         [
-          "Tap “I’ve paid” and enter the reference below.",
-          "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።",
-          "“Kaffaleera” tuqiitii wabii jalaa galchi.",
+          "Paste it in the box below and tap Confirm payment.",
+          "ከታች ባለው ሳጥን ላይ ለጥፈው ክፍያ አረጋግጥን ይንኩ።",
+          "Saanduqa jalaa irratti maxxansiitii Kaffaltii mirkaneessi tuqi.",
         ],
       ],
     },
@@ -164,120 +221,132 @@ export default function PaymentInstructions({
           "Hangii sirrii herrega olii irratti dabarsi.",
         ],
         [
-          "Keep the transaction reference from the receipt or SMS.",
-          "የግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ያስቀምጡ።",
-          "Wabii daldalaa nagahee ykn SMS irraa tursi.",
+          "Copy the transaction reference from your receipt or SMS.",
+          "የግብይት ማጣቀሻውን ከደረሰኙ ወይም SMS ይቅዱ።",
+          "Wabii daldalaa nagahee ykn SMS irraa garagalchi.",
         ],
         [
-          "Tap “I’ve paid” and enter the reference below.",
-          "“ከፍያለሁ”ን ነክተው ማጣቀሻውን ከዚህ በታች ያስገቡ።",
-          "“Kaffaleera” tuqiitii wabii jalaa galchi.",
+          "Paste it in the box below and tap Confirm payment.",
+          "ከታች ባለው ሳጥን ላይ ለጥፈው ክፍያ አረጋግጥን ይንኩ።",
+          "Saanduqa jalaa irratti maxxansiitii Kaffaltii mirkaneessi tuqi.",
         ],
       ],
     },
   };
 
-  const copyButton = (key: string, value: string, label: string) => (
-    <button
-      type="button"
-      onClick={() => handleCopy(key, value)}
-      aria-label={label}
-      title={label}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted transition-colors hover:border-primary/50 hover:text-primary"
-    >
-      {copied === key ? (
-        <Check className="h-4 w-4 text-success" aria-hidden="true" />
-      ) : (
-        <Copy className="h-4 w-4" aria-hidden="true" />
-      )}
-    </button>
-  );
+  const amountCopied = copied === "amount";
+
+  const handleAccountTap = (account: PaymentAccount, copyKey: string) => {
+    const provider = normalizeProvider(account.provider);
+    const bankValue = verificationBankForProvider(provider);
+    setSelectedAccountKey(copyKey);
+    onSelectAccount?.(account, bankValue);
+    void handleCopy(copyKey, account.accountNumber);
+  };
 
   return (
-    <section className="space-y-4 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-5 font-sans shadow-xs sm:p-6">
-      <div className="space-y-1.5">
+    <section className="space-y-5 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-5 font-sans shadow-xs sm:p-6">
+      {/* Header */}
+      <div className="space-y-1">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           {t(
-            "Secure direct transfer",
+            "Direct transfer",
             "ቀጥታ ዝውውር",
-            "Dabarsa Kallattii Nageenya Qabu",
+            "Dabarsa kallattii",
           )}
         </span>
         <h2 className="font-display text-xl font-semibold text-on-surface">
-          {t("Pay for your order", "ለትዕዛዝዎ ይክፈሉ", "Ajaja kee kaffali")}
+          {t(
+            "Pay & confirm your order",
+            "ይክፈሉ እና ትዕዛዝዎን ያረጋግጡ",
+            "Kaffaliitii ajaja kee mirkaneessi",
+          )}
         </h2>
         <p className="text-xs leading-relaxed text-on-surface-muted">
           {t(
-            "Transfer the exact amount to the branch account shown below, then submit your transaction reference. Your order only goes to the kitchen once payment is verified.",
-            "ትክክለኛውን መጠን ከዚህ በታች ወደሚገኘው የቅርንጫፍ አካውንት ያስተላልፉ፣ ከዚያ የግብይት ማጣቀሻዎን ያስገቡ። ክፍያው ከተረጋገጠ በኋላ ብቻ ትዕዛዝዎ ወደ ኩሽና ይሄዳል።",
-            "Hangii sirrii herrega damee jala jiru irratti dabarsiitii wabii daldalaa kee galchi. Ajajni kee kaffaltiin mirkanaa'e booda qofa kushinaatti deema.",
+            "Send the exact amount below, then paste the confirmation code from your SMS.",
+            "ከታች ያለውን ትክክለኛ መጠን ይላኩና ከSMSዎ የማረጋገጫ ኮዱን ይለጥፉ።",
+            "Hangii sirrii jala jiru ergiitii koodii mirkaneessaa SMS kee irraa maxxansi.",
           )}
         </p>
       </div>
 
-      {/* Exact amount + order reference */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-primary/25 bg-primary-container/40 p-4">
+      {/* Exact amount bar */}
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-container/40 px-4 py-3.5">
+        <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
-            {t("Exact amount", "ትክክለኛ መጠን", "Hangii sirrii")}
+            {t("Amount to pay", "የሚከፈል መጠን", "Hangii kaffalamu")}
           </p>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <p className="font-display text-2xl font-semibold tabular-nums text-primary">
-              {formatCurrency(amount)}
-            </p>
-            {copyButton(
-              "amount",
-              String(amount),
-              t("Copy amount", "መጠን ቅዳ", "Hangii garagalchi"),
-            )}
-          </div>
-          <p className="mt-1 text-[10px] text-on-surface-muted">
+          <p className="mt-0.5 font-display text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
+            {formatCurrency(amount)}
+          </p>
+          <p className="mt-0.5 text-[10px] text-on-surface-muted">
             {t(
-              "VAT included — no extra fees",
-              "ቫት ተካቷል — ተጨማሪ ክፍያ የለም",
-              "VAT dabaleera — kaffaltiin dabalataa hin jiru",
+              "VAT included · no extra fees",
+              "ቫት ተካቷል · ተጨማሪ ክፍያ የለም",
+              "VAT dabaleera · kaffaltiin dabalataa hin jiru",
             )}
           </p>
         </div>
 
-        <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
-            {t("Order reference", "የትዕዛዝ ማጣቀሻ", "Wabii ajajaa")}
-          </p>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <p className="font-mono text-lg font-bold tracking-tight text-on-surface">
-              #{orderNumber}
-            </p>
-            {copyButton(
-              "order",
-              orderNumber,
-              t(
-                "Copy order reference",
-                "የትዕዛዝ ማጣቀሻ ቅዳ",
-                "Wabii ajajaa garagalchi",
-              ),
-            )}
-          </div>
-          <p className="mt-1 text-[10px] text-on-surface-muted">
-            {t(
-              "Use this as the transfer remark",
-              "ይህንን እንደ ዝውውር ማስታወሻ ይጠቀሙ",
-              "Kana akka yaadannoo dabarsaatti fayyadami",
-            )}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => void handleCopy("amount", String(amount))}
+          aria-label={t("Copy amount", "መጠን ቅዳ", "Hangii garagalchi")}
+          className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+            amountCopied
+              ? "border-success/40 bg-success-container text-on-success-container"
+              : "border-outline-variant/80 bg-surface-container-lowest text-on-surface hover:border-primary/50 hover:text-primary"
+          }`}
+        >
+          {amountCopied ? (
+            <>
+              <Check className="h-4 w-4" aria-hidden="true" />
+              <span>{t("Copied", "ተቀድቷል", "Garagalfame")}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              <span>{t("Copy", "ቅዳ", "Garagalchi")}</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Branch receiving accounts */}
-      <div className="space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
+      {copyFailed && (
+        <p
+          role="alert"
+          className="rounded-xl border border-warning/35 bg-warning-container px-3.5 py-2.5 text-xs font-semibold text-on-warning-container"
+        >
           {t(
-            "Branch receiving accounts",
-            "የቅርንጫፍ መቀበያ አካውንቶች",
-            "Herrega fudhattoota damee",
+            "Couldn't copy automatically — press and hold the number to copy it manually.",
+            "በራስ-ሰር መቅዳት አልተቻለም — ቁጥሩን ተጭነው ይያዙና በእጅ ይቅዱ።",
+            "Ofumaan garagalchuu hin dandeenye — lakkoofsa dhiibii qabadhiitii harkaan garagalchi.",
           )}
         </p>
+      )}
+
+      {/* Step 1: selectable receiving account cards */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary-container text-[10px] font-bold text-on-primary-container">
+              1
+            </span>
+            {t(
+              "Tap an account to copy",
+              "ለመቅዳት አካውንት ይንኩ",
+              "Garagalchuuf herrega tuqi",
+            )}
+          </p>
+          {branchName && (
+            <span className="truncate text-[11px] text-on-surface-faint">
+              {branchName}
+            </span>
+          )}
+        </div>
+
         {sortedAccounts.length === 0 ? (
           <p className="rounded-xl border border-warning/35 bg-warning-container px-3.5 py-3 text-xs leading-relaxed text-on-warning-container">
             {t(
@@ -287,118 +356,173 @@ export default function PaymentInstructions({
             )}
           </p>
         ) : (
-          sortedAccounts.map((account, index) => {
-            const provider = normalizeProvider(account.provider);
-            const ProviderIcon = providerIcon(provider);
-            const copyKey = `account-${index}-${account.accountNumber}`;
-            return (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {sortedAccounts.map((account, index) => {
+              const provider = normalizeProvider(account.provider);
+              const ProviderIcon = providerIcon(provider);
+              const copyKey = accountKey(account, index);
+              const isCopied = copied === copyKey;
+              const isSelected = activeAccountKey === copyKey;
+
+              return (
+                <button
+                  key={copyKey}
+                  type="button"
+                  onClick={() => handleAccountTap(account, copyKey)}
+                  aria-pressed={isSelected}
+                  aria-label={t(
+                    `Copy ${providerLabel(provider)} account number ${account.accountNumber}`,
+                    `የ${providerLabel(provider)} አካውንት ቁጥር ${account.accountNumber} ቅዳ`,
+                    `Lakkoofsa herregaa ${providerLabel(provider)} ${account.accountNumber} garagalchi`,
+                  )}
+                  className={`group flex min-h-11 w-full flex-col rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] ${
+                    isSelected
+                      ? "border-primary bg-primary-container/35 ring-1 ring-primary/25"
+                      : "border-outline-variant/70 bg-surface-container-low/60 hover:border-primary/45 hover:bg-surface-container-lowest"
+                  }`}
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ProviderIcon
+                          className="h-4 w-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-bold text-on-surface">
+                          {providerLabel(provider)}
+                        </span>
+                        {account.isDefault && (
+                          <span className="rounded-full bg-primary-container px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-on-primary-container">
+                            {t("Fastest", "ፈጣን", "Saffisaa")}
+                          </span>
+                        )}
+                      </div>
+                      {account.accountName?.trim() && (
+                        <p className="mt-0.5 truncate text-[11px] text-on-surface-muted">
+                          {account.accountName}
+                        </p>
+                      )}
+                      <p className="mt-1 font-mono text-base font-bold tracking-wide text-on-surface">
+                        {account.accountNumber}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                        isCopied
+                          ? "border-success/40 bg-success-container text-on-success-container"
+                          : "border-outline-variant/70 bg-surface-container-lowest text-on-surface-muted group-hover:border-primary/50 group-hover:text-primary"
+                      }`}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only sm:not-sr-only">
+                            {t("Copied", "ተቀድቷል", "Garagalfame")}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only sm:not-sr-only">
+                            {t("Copy", "ቅዳ", "Garagalchi")}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {account.instructions && (
+                    <p className="mt-2 text-[11px] leading-relaxed text-on-surface-muted">
+                      {account.instructions}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Collapsible quick steps (hidden by default so the screen stays calm) */}
+        {configuredProviders.length > 0 && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStepsOpen((open) => !open)}
+              aria-expanded={stepsOpen}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-primary transition-colors hover:text-primary-light"
+            >
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${
+                  stepsOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                {stepsOpen
+                  ? t(
+                      "Hide payment steps",
+                      "የክፍያ ደረጃዎችን ደብቅ",
+                      "Tarkaanfiiwwan kaffaltii dhoksi",
+                    )
+                  : t(
+                      "How to pay?",
+                      "እንዴት ልክፈል?",
+                      "Akkamitti kaffala?",
+                    )}
+              </span>
+            </button>
+
+            {stepsOpen && (
               <div
-                key={copyKey}
-                className={`rounded-xl border p-3.5 ${
-                  account.isDefault
-                    ? "border-primary/35 bg-surface-container-lowest"
-                    : "border-outline-variant/60 bg-surface-container-low/60"
+                className={`mt-1 grid grid-cols-1 gap-3 ${
+                  configuredProviders.length > 1 ? "sm:grid-cols-2" : ""
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface">
-                        <ProviderIcon
+                {configuredProviders.map((provider) => {
+                  const Icon = providerIcon(provider);
+                  const details = providerSteps[provider] ?? providerSteps.OTHER;
+                  return (
+                    <div
+                      key={provider}
+                      className="rounded-xl border border-outline-variant/60 bg-surface-container/40 p-3.5"
+                    >
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-on-surface">
+                        <Icon
                           className="h-3.5 w-3.5 text-primary"
                           aria-hidden="true"
                         />
-                        {providerLabel(provider)}
-                      </span>
-                      {account.isDefault && (
-                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-on-primary-container">
-                          {t("Recommended", "የሚመከር", "Gorfame")}
-                        </span>
-                      )}
+                        {t(details.title[0], details.title[1], details.title[2])}
+                      </p>
+                      <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-on-surface-muted marker:font-bold marker:text-primary">
+                        {details.steps.map((step) => (
+                          <li key={step[0]}>{t(step[0], step[1], step[2])}</li>
+                        ))}
+                      </ol>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-on-surface-muted">
-                      {account.accountName}
-                    </p>
-                    <p className="mt-1 font-mono text-base font-bold tracking-wide text-on-surface">
-                      {account.accountNumber}
-                    </p>
-                  </div>
-                  {copyButton(
-                    copyKey,
-                    account.accountNumber,
-                    t(
-                      "Copy account number",
-                      "የአካውንት ቁጥር ቅዳ",
-                      "Lakkoofsa herregaa garagalchi",
-                    ),
-                  )}
-                </div>
-                {account.instructions && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-on-surface-muted">
-                    {account.instructions}
-                  </p>
-                )}
+                  );
+                })}
               </div>
-            );
-          })
+            )}
+          </div>
         )}
-        <span
-          role="status"
-          aria-live="polite"
-          className="sr-only"
-        >
+
+        <span role="status" aria-live="polite" className="sr-only">
           {copied
-            ? t("Copied to clipboard", "ወደ ክሊፕቦርድ ተቀድቷል", "Garagalatti irratti kuufameera")
+            ? t(
+                "Copied to clipboard",
+                "ወደ ክሊፕቦርድ ተቀድቷል",
+                "Garagalatti irratti kuufameera",
+              )
             : ""}
         </span>
       </div>
 
-      {/* Provider-specific steps — only for configured providers */}
-      {configuredProviders.length > 0 && (
-        <div
-          className={`grid grid-cols-1 gap-3 ${
-            configuredProviders.length > 1 ? "sm:grid-cols-2" : ""
-          }`}
-        >
-          {configuredProviders.map((provider) => {
-            const Icon = providerIcon(provider);
-            const details = providerSteps[provider] ?? providerSteps.OTHER;
-            return (
-              <div
-                key={provider}
-                className="rounded-xl border border-outline-variant/60 bg-surface-container/40 p-3.5"
-              >
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-on-surface">
-                  <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  {t(details.title[0], details.title[1], details.title[2])}
-                </p>
-                <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-on-surface-muted marker:font-bold marker:text-primary">
-                  {details.steps.map((step) => (
-                    <li key={step[0]}>{t(step[0], step[1], step[2])}</li>
-                  ))}
-                </ol>
-              </div>
-            );
-          })}
+      {/* Step 2: embedded verification form */}
+      {children && (
+        <div className="border-t border-outline-variant/60 pt-5">
+          {children}
         </div>
-      )}
-
-      <button
-        type="button"
-        onClick={onPaid}
-        className="w-full rounded-xl bg-primary px-5 py-3.5 text-sm font-bold text-on-primary shadow-xs transition-all hover:bg-primary-light active:scale-[0.99]"
-      >
-        {t(
-          "I’ve paid — enter transaction reference",
-          "ከፍያለሁ — የግብይት ማጣቀሻ አስገባ",
-          "Kaffaleera — wabii daldalaa galchi",
-        )}
-      </button>
-
-      {branchName && (
-        <p className="text-center text-[10px] text-on-surface-faint">
-          {t("Paying", "እየከፈሉ ያለው", "Kaffalaa")} · {branchName}
-        </p>
       )}
     </section>
   );

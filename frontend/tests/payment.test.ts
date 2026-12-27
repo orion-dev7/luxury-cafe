@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   bankOptionsForAccounts,
   defaultVerificationBank,
+  extractReferenceFromText,
+  inferBankFromReference,
   isValidPaymentReference,
   normalizePaymentReference,
   normalizeProvider,
@@ -76,6 +78,15 @@ describe("configured payment providers", () => {
     expect(
       defaultVerificationBank([{ provider: "CBE", accountNumber: "1000" }], "telebirr"),
     ).toBe("cbe");
+    expect(
+      defaultVerificationBank(
+        [
+          { provider: "TELEBIRR", accountNumber: "0911" },
+          { provider: "CBE", accountNumber: "1000", isDefault: true },
+        ],
+        "telebirr",
+      ),
+    ).toBe("cbe");
     expect(defaultVerificationBank([], "cbe")).toBe("cbe");
   });
 });
@@ -88,5 +99,71 @@ describe("payment references", () => {
     expect(isValidPaymentReference("abc")).toBe(false);
     expect(isValidPaymentReference("!".repeat(10))).toBe(false);
     expect(isValidPaymentReference("A".repeat(65))).toBe(false);
+  });
+
+  it("extracts references from pasted tokens or full confirmation SMS", () => {
+    expect(extractReferenceFromText("  TB1234567890  ")).toEqual({
+      value: "TB1234567890",
+      extracted: false,
+    });
+    expect(
+      extractReferenceFromText(
+        "Dear customer, you transferred 480.00 ETB. Your transaction number is TB9988776655.",
+      ),
+    ).toEqual({
+      value: "TB9988776655",
+      extracted: true,
+    });
+    expect(
+      extractReferenceFromText("CBE transfer completed. Ref: FT241234ABCD thank you."),
+    ).toEqual({
+      value: "FT241234ABCD",
+      extracted: true,
+    });
+    expect(
+      extractReferenceFromText("Transfer done successfully FT25001122XX."),
+    ).toEqual({
+      value: "FT25001122XX",
+      extracted: true,
+    });
+    expect(
+      extractReferenceFromText("Payment successful. Ref No. FT241234ABCD"),
+    ).toEqual({
+      value: "FT241234ABCD",
+      extracted: true,
+    });
+    expect(
+      extractReferenceFromText("Payment successful. Code AB12CD34"),
+    ).toEqual({
+      value: "AB12CD34",
+      extracted: true,
+    });
+  });
+
+  it("does not use the whole SMS as a reference when no code is found", () => {
+    expect(
+      extractReferenceFromText(
+        "Dear customer, you transferred 480.00 ETB successfully. Thank you.",
+      ),
+    ).toEqual({
+      value: "",
+      extracted: false,
+    });
+    expect(
+      extractReferenceFromText(
+        "Payment received from 0911234567. Reference number printed on receipt.",
+      ),
+    ).toEqual({
+      value: "",
+      extracted: false,
+    });
+  });
+
+  it("infers bank from unambiguous prefixes when allowed", () => {
+    expect(inferBankFromReference("FT241234ABCD", ["telebirr", "cbe"])).toBe("cbe");
+    expect(inferBankFromReference("TB1234567890", ["telebirr", "cbe"])).toBe("telebirr");
+    expect(inferBankFromReference("FT241234ABCD", ["telebirr"])).toBeNull();
+    expect(inferBankFromReference("FT12", ["cbe"])).toBeNull();
+    expect(inferBankFromReference("1234567890", ["telebirr", "cbe"])).toBeNull();
   });
 });

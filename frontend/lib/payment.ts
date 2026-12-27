@@ -105,7 +105,16 @@ export function defaultVerificationBank(
   fallback = "telebirr",
 ): string {
   const options = bankOptionsForAccounts(accounts);
-  if (options.some((option) => option.value === fallback)) return fallback;
+  const available = new Set(options.map((option) => option.value));
+  const sorted = Array.isArray(accounts) ? sortPaymentAccounts(accounts) : [];
+
+  // Prefer the branch's default (or first) concrete account provider.
+  for (const account of sorted) {
+    const value = verificationBankForProvider(account.provider);
+    if (value && available.has(value)) return value;
+  }
+
+  if (available.has(fallback)) return fallback;
   return options[0]?.value ?? fallback;
 }
 
@@ -118,4 +127,81 @@ export function normalizePaymentReference(raw: unknown): string {
 export function isValidPaymentReference(raw: unknown): boolean {
   const normalized = normalizePaymentReference(raw);
   return normalized.length >= 4 && normalized.length <= 64;
+}
+
+const REFERENCE_PATTERNS: readonly RegExp[] = [
+  /\b(?:transaction|trx|txn|transfer)\s*(?:number|no\.?|id|code|ref(?:erence)?)\s*(?:is|[:#.-])?\s*([A-Z0-9][A-Z0-9-]{3,63})\b/i,
+  /\b(?:ref(?:erence)?|receipt)\s*(?:(?:no\.?|number|id|code)\s*[:#.-]?|is\s*[:#.-]?|[:#.-])\s*([A-Z0-9][A-Z0-9-]{3,63})\b/i,
+  /\b(?:confirmation|verification)\s*(?:code|number|no\.?)\s*(?:is|[:#.-])?\s*([A-Z0-9][A-Z0-9-]{3,63})\b/i,
+  /\b(?:id|ref(?:erence)?|code)\s*(?:is|[:#.-])\s*([A-Z0-9][A-Z0-9-]{3,63})\b/i,
+  /\b(FT\d{2}[A-Z0-9]{4,30})\b/i,
+  /\b(TB[A-Z0-9]{4,30})\b/i,
+];
+
+/**
+ * Extract a transaction reference from clipboard text. If the user pasted a
+ * single token, return it trimmed. If they pasted an entire confirmation SMS,
+ * pull out the likely reference code when a clear pattern matches — never
+ * return the whole SMS as the reference.
+ */
+export function extractReferenceFromText(raw: unknown): {
+  value: string;
+  extracted: boolean;
+} {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return { value: "", extracted: false };
+
+  // Already a single token (or hyphenated reference) — keep it as-is.
+  if (!/\s/.test(trimmed)) {
+    return { value: trimmed.slice(0, 120), extracted: false };
+  }
+
+  for (const pattern of REFERENCE_PATTERNS) {
+    const match = trimmed.match(pattern);
+    const candidate = match?.[1]?.trim().replace(/^-+|-+$/g, "");
+    if (
+      candidate &&
+      /\d/.test(candidate) &&
+      isValidPaymentReference(candidate)
+    ) {
+      return { value: candidate.toUpperCase(), extracted: true };
+    }
+  }
+
+  // Fallback for unlabeled confirmation SMS: accept a plausible mixed
+  // letters+digits code, but ignore amounts, phone numbers, dates and words.
+  const tokens = trimmed.match(/[A-Za-z0-9][A-Za-z0-9-]{3,63}/g) ?? [];
+  for (const token of tokens) {
+    const candidate = token.replace(/^-+|-+$/g, "");
+    const normalized = normalizePaymentReference(candidate);
+    if (
+      normalized.length >= 4 &&
+      normalized.length <= 64 &&
+      /[A-Z]/.test(normalized) &&
+      /\d/.test(normalized)
+    ) {
+      return { value: candidate.toUpperCase(), extracted: true };
+    }
+  }
+
+  return { value: "", extracted: false };
+}
+
+/**
+ * Infer a verification bank from unambiguous reference prefixes when that
+ * provider is available for the branch.
+ */
+export function inferBankFromReference(
+  raw: unknown,
+  allowedBanks: readonly string[],
+): string | null {
+  const normalized = normalizePaymentReference(raw);
+  if (normalized.length < 6) return null;
+  if (normalized.startsWith("FT") && allowedBanks.includes("cbe")) {
+    return "cbe";
+  }
+  if (normalized.startsWith("TB") && allowedBanks.includes("telebirr")) {
+    return "telebirr";
+  }
+  return null;
 }

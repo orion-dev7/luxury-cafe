@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,7 +19,10 @@ import {
   PAYMENT_METHOD_LABELS,
   labelOf,
 } from "@/lib/labels";
-import { defaultVerificationBank } from "@/lib/payment";
+import {
+  bankOptionsForAccounts,
+  defaultVerificationBank,
+} from "@/lib/payment";
 import Button from "@/components/shared/Button";
 import PaymentInstructions from "@/components/customer/PaymentInstructions";
 import VerificationForm from "@/components/customer/VerificationForm";
@@ -139,24 +143,33 @@ export default function PaymentSection({
   const tr = (value: Triple) => t(value[0], value[1], value[2]);
 
   const accounts = order.branch?.paymentAccounts ?? [];
+  const bankOptions = bankOptionsForAccounts(accounts);
   const defaultBank = defaultVerificationBank(accounts, "telebirr");
+  const [selectedBank, setSelectedBank] = useState(defaultBank);
+  const activeBank = bankOptions.some((option) => option.value === selectedBank)
+    ? selectedBank
+    : defaultBank;
   const latestAttempt = order.latestPaymentAttempt ?? null;
   const canSubmitReference =
     order.paymentStatus === "UNPAID" || order.paymentStatus === "FAILED";
   const isExpired = order.status === "EXPIRED";
   const isAwaitingPayment = order.status === "AWAITING_PAYMENT";
   const isCancelled = order.status === "CANCELLED";
-  const showForm =
+  const showExpiredForm =
     showVerification && canSubmitReference && !isCancelled;
 
-  const renderForm = () => (
+  const renderForm = (embedded = false) => (
     <VerificationForm
       token={order.publicToken || token}
       orderNumber={order.orderNumber}
       defaultBank={defaultBank}
+      bankValue={embedded ? activeBank : undefined}
+      onBankChange={embedded ? setSelectedBank : undefined}
+      defaultPhone={order.customerPhone}
       accounts={accounts}
+      embedded={embedded}
       onSubmitted={onSubmitted}
-      onCancel={onHideVerification}
+      onCancel={embedded ? undefined : onHideVerification}
     />
   );
 
@@ -207,8 +220,9 @@ export default function PaymentSection({
           token={order.publicToken || token}
           orderNumber={order.orderNumber}
           defaultBank={defaultBank}
+          defaultPhone={order.customerPhone}
           accounts={accounts}
-          proofRequestNote={proofNote}
+          hideProofAlert
           resubmitting
           onSubmitted={onSubmitted}
         />
@@ -463,7 +477,7 @@ export default function PaymentSection({
             </div>
           </div>
           <AttemptLine order={order} />
-          {!showForm && (
+          {!showExpiredForm && (
             <Button
               variant="outline"
               size="md"
@@ -479,7 +493,7 @@ export default function PaymentSection({
             </Button>
           )}
         </section>
-        {showForm && renderForm()}
+        {showExpiredForm && renderForm(false)}
       </div>
     );
   }
@@ -531,25 +545,25 @@ export default function PaymentSection({
             <AttemptLine order={order} />
           </section>
         )}
-        {showForm ? (
-          renderForm()
-        ) : (
-          <PaymentInstructions
-            orderNumber={order.orderNumber}
-            amount={order.total}
-            branchName={
-              order.branch?.name
-                ? t(
-                    order.branch.name,
-                    order.branch.nameAm ?? order.branch.name,
-                    order.branch.nameOm ?? order.branch.name,
-                  )
-                : undefined
-            }
-            accounts={accounts}
-            onPaid={onShowVerification}
-          />
-        )}
+        <PaymentInstructions
+          amount={order.total}
+          branchName={
+            order.branch?.name
+              ? t(
+                  order.branch.name,
+                  order.branch.nameAm ?? order.branch.name,
+                  order.branch.nameOm ?? order.branch.name,
+                )
+              : undefined
+          }
+          accounts={accounts}
+          selectedBank={activeBank}
+          onSelectAccount={(_account, bankValue) => {
+            if (bankValue) setSelectedBank(bankValue);
+          }}
+        >
+          {renderForm(true)}
+        </PaymentInstructions>
       </div>
     );
   }

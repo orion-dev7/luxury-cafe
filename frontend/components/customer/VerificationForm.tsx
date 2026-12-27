@@ -4,9 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  Check,
+  ClipboardPaste,
   Image as ImageIcon,
+  Paperclip,
   ShieldCheck,
-  Upload,
   X,
 } from "lucide-react";
 
@@ -18,8 +20,11 @@ import { formatPhoneInput } from "@/lib/checkout";
 import {
   bankOptionsForAccounts,
   defaultVerificationBank,
+  extractReferenceFromText,
+  inferBankFromReference,
   isValidPaymentReference,
   normalizePaymentReference,
+  normalizeProvider,
 } from "@/lib/payment";
 import Button from "@/components/shared/Button";
 
@@ -27,11 +32,21 @@ interface VerificationFormProps {
   token: string;
   orderNumber?: string;
   defaultBank?: string;
+  /** Controlled selected bank value (used when paired with account cards). */
+  bankValue?: string;
+  /** Notify parent when bank selection changes (e.g. from pasted reference). */
+  onBankChange?: (bank: string) => void;
+  /** Customer phone from checkout, prefilled so they don't re-type it. */
+  defaultPhone?: string;
   /** Branch receiving accounts — filters the bank list to configured providers. */
   accounts?: PaymentAccount[];
   /** When the branch asked for new proof, show its note above the form. */
   proofRequestNote?: string;
+  /** Hide the built-in warning when the parent already renders the same alert. */
+  hideProofAlert?: boolean;
   resubmitting?: boolean;
+  /** Render flat inside the unified Pay & Verify card (no outer card border). */
+  embedded?: boolean;
   onSubmitted: (order: PublicOrder) => void;
   onCancel?: () => void;
 }
@@ -41,63 +56,63 @@ const BANK_HINTS: Record<
   { en: string; am: string; om: string; placeholder: string }
 > = {
   telebirr: {
-    en: "Use the transaction number from your Telebirr confirmation SMS (letters and digits).",
-    am: "ከቴሌብር ማረጋገጫ SMSዎ የግብይት ቁጥሩን ይጠቀሙ (ፊደሎችና ቁጥሮች)።",
-    om: "Lakkoofsa daldalaa SMS mirkaneessaa Telebirr kee irraa fayyadami (qubee fi lakkoofsa).",
+    en: "From your Telebirr SMS (letters & digits).",
+    am: "ከቴሌብር SMSዎ (ፊደሎችና ቁጥሮች)።",
+    om: "SMS Telebirr kee irraa (qubee fi lakkoofsa).",
     placeholder: "e.g. TB1234567890",
   },
   cbe: {
-    en: "Use the FT / transaction reference printed on your CBE receipt or SMS.",
-    am: "በCBE ደረሰኝ ወይም SMS ላይ ያለውን የFT / ግብይት ማጣቀሻ ይጠቀሙ።",
-    om: "Malaqa FT / daldalaa waraqaa qabaa CBE yookaan SMS irraa barreeffame fayyadami.",
+    en: "FT / transaction reference from your CBE receipt or SMS.",
+    am: "ከCBE ደረሰኝ ወይም SMS ያለው የFT ማጣቀሻ።",
+    om: "Wabii FT nagahee ykn SMS CBE kee irraa.",
     placeholder: "e.g. FT241234ABCD",
   },
   cbebirr: {
-    en: "Use the transaction number from your CBE Birr SMS.",
-    am: "ከCBE Birr SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
-    om: "Lakkoofsa daldalaa SMS CBE Birr kee irraa fayyadami.",
+    en: "Transaction number from your CBE Birr SMS.",
+    am: "ከCBE Birr SMSዎ የግብይት ቁጥር።",
+    om: "Lakkoofsa daldalaa SMS CBE Birr kee irraa.",
     placeholder: "e.g. 1234567890",
   },
   mpesa: {
-    en: "Use the M-Pesa transaction code from your confirmation SMS.",
-    am: "ከማረጋገጫ SMSዎ የM-Pesa የግብይት ኮድ ይጠቀሙ።",
-    om: "Koodii daldalaa M-Pesa SMS mirkaneessaa kee irraa fayyadami.",
+    en: "M-Pesa code from your confirmation SMS.",
+    am: "ከማረጋገጫ SMSዎ የM-Pesa ኮድ።",
+    om: "Koodii M-Pesa SMS mirkaneessaa kee irraa.",
     placeholder: "e.g. QK12ABC34D",
   },
   boa: {
-    en: "Use the transaction reference from your BOA receipt or SMS.",
-    am: "ከBOA ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
-    om: "Malaqa daldalaa waraqaa qabaa BOA yookaan SMS irraa fayyadami.",
+    en: "Transaction reference from your BOA receipt or SMS.",
+    am: "ከBOA ደረሰኝ ወይም SMS የግብይት ማጣቀሻ።",
+    om: "Wabii daldalaa nagahee ykn SMS BOA irraa.",
     placeholder: "e.g. FT24XXXXXX",
   },
   dashen: {
-    en: "Use the transaction reference from your Dashen Bank receipt or SMS.",
-    am: "ከዳሽን ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
-    om: "Malaqa daldalaa waraqaa qabaa Banki Dashen yookaan SMS irraa fayyadami.",
+    en: "Transaction reference from your Dashen receipt or SMS.",
+    am: "ከዳሽን ደረሰኝ ወይም SMS የግብይት ማጣቀሻ።",
+    om: "Wabii daldalaa nagahee ykn SMS Dashen irraa.",
     placeholder: "e.g. FT24XXXXXX",
   },
   awash: {
-    en: "Use the transaction reference from your Awash Bank receipt or SMS.",
-    am: "ከአዋሽ ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
-    om: "Malaqa daldalaa waraqaa qabaa Banki Awash yookaan SMS irraa fayyadami.",
+    en: "Transaction reference from your Awash receipt or SMS.",
+    am: "ከአዋሽ ደረሰኝ ወይም SMS የግብይት ማጣቀሻ።",
+    om: "Wabii daldalaa nagahee ykn SMS Awash irraa.",
     placeholder: "e.g. FT24XXXXXX",
   },
   siinqee: {
-    en: "Use the transaction reference from your Siinqee Bank receipt or SMS.",
-    am: "ከሲንቄ ባንክ ደረሰኝ ወይም SMS የግብይት ማጣቀሻውን ይጠቀሙ።",
-    om: "Malaqa daldalaa waraqaa qabaa Banki Siinqee yookaan SMS irraa fayyadami.",
+    en: "Transaction reference from your Siinqee receipt or SMS.",
+    am: "ከሲንቄ ደረሰኝ ወይም SMS የግብይት ማጣቀሻ።",
+    om: "Wabii daldalaa nagahee ykn SMS Siinqee irraa.",
     placeholder: "e.g. FT24XXXXXX",
   },
   kaafiebirr: {
-    en: "Use the transaction number from your Kaafi Birr SMS.",
-    am: "ከካፊ ብር SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
-    om: "Lakkoofsa daldalaa SMS Kaafi Birr kee irraa fayyadami.",
+    en: "Transaction number from your Kaafi Birr SMS.",
+    am: "ከካፊ ብር SMSዎ የግብይት ቁጥር።",
+    om: "Lakkoofsa daldalaa SMS Kaafi Birr kee irraa.",
     placeholder: "e.g. 1234567890",
   },
   coopayebirr: {
-    en: "Use the transaction number from your Coopay Birr SMS.",
-    am: "ከኩፓይ ብር SMSዎ የግብይት ቁጥሩን ይጠቀሙ።",
-    om: "Lakkoofsa daldalaa SMS Coopay Birr kee irraa fayyadami.",
+    en: "Transaction number from your Coopay Birr SMS.",
+    am: "ከኩፓይ ብር SMSዎ የግብይት ቁጥር።",
+    om: "Lakkoofsa daldalaa SMS Coopay Birr kee irraa.",
     placeholder: "e.g. 1234567890",
   },
 };
@@ -109,36 +124,72 @@ export default function VerificationForm({
   token,
   orderNumber,
   defaultBank = "telebirr",
+  bankValue,
+  onBankChange,
+  defaultPhone,
   accounts,
   proofRequestNote,
+  hideProofAlert = false,
   resubmitting = false,
+  embedded = false,
   onSubmitted,
   onCancel,
 }: VerificationFormProps) {
   const { t } = useLanguage();
 
   const bankOptions = useMemo(() => bankOptionsForAccounts(accounts), [accounts]);
-  const [selectedBank, setSelectedBank] = useState(() => {
-    if (defaultBank && bankOptions.some((option) => option.value === defaultBank)) {
+  const allowedBankValues = useMemo(
+    () => bankOptions.map((option) => option.value),
+    [bankOptions],
+  );
+
+  const [internalBank, setInternalBank] = useState(() => {
+    if (defaultBank && allowedBankValues.includes(defaultBank)) {
       return defaultBank;
     }
     return defaultVerificationBank(accounts, defaultBank);
   });
-  const bank = bankOptions.some((option) => option.value === selectedBank)
-    ? selectedBank
+
+  const activeBankCandidate = bankValue ?? internalBank;
+  const bank = allowedBankValues.includes(activeBankCandidate)
+    ? activeBankCandidate
     : defaultVerificationBank(accounts, defaultBank);
 
+  const setBank = (next: string) => {
+    setInternalBank(next);
+    onBankChange?.(next);
+  };
+
+  // In the embedded unified view, account cards already let customers pick
+  // Telebirr / CBE in one tap — only show the dropdown if there are no accounts
+  // or an "OTHER" account that can map to multiple providers.
+  const hasOtherOrNoAccounts = useMemo(() => {
+    const list = Array.isArray(accounts) ? accounts : [];
+    if (list.length === 0) return true;
+    return list.some((account) => normalizeProvider(account.provider) === "OTHER");
+  }, [accounts]);
+  const showBankSelect = !embedded || hasOtherOrNoAccounts;
+
+  const formattedDefaultPhone = defaultPhone ? formatPhoneInput(defaultPhone) : "";
+  const [phone, setPhone] = useState(formattedDefaultPhone);
+  const [phoneEditing, setPhoneEditing] = useState(!formattedDefaultPhone);
+  const previousDefaultPhoneRef = useRef(formattedDefaultPhone);
+
   const [reference, setReference] = useState("");
-  const [phone, setPhone] = useState("");
+  const [pasteNotice, setPasteNotice] = useState<
+    null | "pasted" | "extracted" | "denied" | "notfound"
+  >(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const pasteTimerRef = useRef<number | null>(null);
 
   const normalized = normalizePaymentReference(reference);
   const referenceValid = isValidPaymentReference(reference);
@@ -148,8 +199,87 @@ export default function VerificationForm({
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
     };
   }, []);
+
+  // Keep the prefilled phone in sync if the order data arrives or updates
+  // after mount, without overwriting a number the customer typed themselves.
+  useEffect(() => {
+    const previous = previousDefaultPhoneRef.current;
+    if (previous === formattedDefaultPhone) return;
+    previousDefaultPhoneRef.current = formattedDefaultPhone;
+    setPhone((current) =>
+      !current || current === previous ? formattedDefaultPhone : current,
+    );
+    if (!formattedDefaultPhone) setPhoneEditing(true);
+  }, [formattedDefaultPhone]);
+
+  const flashPasteNotice = (
+    notice: "pasted" | "extracted" | "denied" | "notfound",
+  ) => {
+    setPasteNotice(notice);
+    if (pasteTimerRef.current) window.clearTimeout(pasteTimerRef.current);
+    pasteTimerRef.current = window.setTimeout(() => setPasteNotice(null), 2600);
+  };
+
+  const applyReferenceValue = (raw: string, fromClipboard = false): boolean => {
+    setSubmitError(null);
+
+    if (!fromClipboard) {
+      if (pasteNotice) {
+        if (pasteTimerRef.current) {
+          window.clearTimeout(pasteTimerRef.current);
+          pasteTimerRef.current = null;
+        }
+        setPasteNotice(null);
+      }
+      const inferredManual = inferBankFromReference(raw, allowedBankValues);
+      setReference(raw);
+      if (inferredManual && inferredManual !== bank) {
+        setBank(inferredManual);
+      }
+      return true;
+    }
+
+    const result = extractReferenceFromText(raw);
+    if (!result.value) {
+      flashPasteNotice("notfound");
+      return false;
+    }
+
+    setReference(result.value);
+    const inferred = inferBankFromReference(result.value, allowedBankValues);
+    if (inferred && inferred !== bank) {
+      setBank(inferred);
+    }
+    flashPasteNotice(result.extracted ? "extracted" : "pasted");
+    return true;
+  };
+
+  const handlePaste = async () => {
+    setSubmitError(null);
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        flashPasteNotice("denied");
+        referenceInputRef.current?.focus();
+        return;
+      }
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        referenceInputRef.current?.focus();
+        return;
+      }
+      if (applyReferenceValue(text, true)) {
+        setTouched(true);
+      } else {
+        referenceInputRef.current?.focus();
+      }
+    } catch {
+      flashPasteNotice("denied");
+      referenceInputRef.current?.focus();
+    }
+  };
 
   const replacePreview = (next: File | null) => {
     if (previewUrlRef.current) {
@@ -203,6 +333,20 @@ export default function VerificationForm({
 
   const paymentErrorText = (err: unknown): string => {
     if (err instanceof ApiError) {
+      if (err.status === 429) {
+        return t(
+          "Too many attempts — wait a minute and try again.",
+          "ብዙ ሙከራዎች — አንድ ደቂቃ ጠብቀው እንደገና ይሞክሩ።",
+          "Yaaliin hedduu — daqiiqaa tokko eegii irra deebi'i yaali.",
+        );
+      }
+      if (err.status === 413) {
+        return t(
+          "Screenshot must be 8 MB or smaller.",
+          "ስክሪንሾቱ ከ8 MB መበለጥ የለበትም።",
+          "Screen shotni 8 MB ykn isaa gadi ta'uu qaba.",
+        );
+      }
       switch (err.code) {
         case "DUPLICATE_REFERENCE":
           return t(
@@ -248,7 +392,11 @@ export default function VerificationForm({
             "Baankii ykn wallet kaffaltiif fayyadame filadhi.",
           );
         default:
-          return err.message;
+          return t(
+            "Could not submit your payment reference. Please try again.",
+            "የክፍያ ማጣቀሻዎን ማስገባት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+            "Wabii kaffaltii kee galchuu hin dandeenye. Maaloo irra deebi'i yaali.",
+          );
       }
     }
     return t(
@@ -283,36 +431,63 @@ export default function VerificationForm({
     }
   };
 
-  return (
-    <section className="space-y-4 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-5 font-sans shadow-xs sm:p-6">
-      <div className="space-y-1.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("Verify your payment", "ክፍያዎን ያረጋግጡ", "Kaffaltii Kee Mirkaneessi")}
-        </span>
-        <h2 className="font-display text-xl font-semibold text-on-surface">
-          {resubmitting
-            ? t(
-                "Submit new payment proof",
-                "አዲስ የክፍያ ማስረጃ ያስገቡ",
-                "Ragaa kaffaltii haaraa galchi",
-              )
-            : t(
-                "Submit transaction reference",
-                "የግብይት ማጣቀሻ ያስገቡ",
-                "Wabii Daldalaa Galchi",
-              )}
-        </h2>
-        <p className="text-xs leading-relaxed text-on-surface-muted">
-          {t(
-            "We check your receipt automatically with Verify.ET. If automatic verification is unavailable, the branch will review it manually.",
-            "ደረሰኝዎን በVerify.ET በራስ-ሰር እናረጋግጣለን። አስተማማኝ ማረጋገጫ ካልተቻለ ቅርንጫፉ በእጅ ይመረምራል።",
-            "Nagahee kee Verify.ETn ofumaan mirkaneessina. Mirkaneessi ofumaa yoo hin argamne dameen harkaan ni gamaggama.",
-          )}
-        </p>
-      </div>
+  const selectedBankLabel =
+    bankOptions.find((option) => option.value === bank)?.label ?? bank;
 
-      {(resubmitting || proofRequestNote) && (
+  const wrapperClass = embedded
+    ? "space-y-4 font-sans"
+    : "space-y-4 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-5 font-sans shadow-xs sm:p-6";
+
+  return (
+    <div className={wrapperClass}>
+      {embedded ? (
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary-container text-[10px] font-bold text-on-primary-container">
+              2
+            </span>
+            {t(
+              "Paste your confirmation code",
+              "የማረጋገጫ ኮድዎን ይለጥፉ",
+              "Koodii mirkaneessaa maxxansi",
+            )}
+          </p>
+          {!showBankSelect && (
+            <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-muted">
+              {selectedBankLabel}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("Verify your payment", "ክፍያዎን ያረጋግጡ", "Kaffaltii Kee Mirkaneessi")}
+          </span>
+          <h2 className="font-display text-xl font-semibold text-on-surface">
+            {resubmitting
+              ? t(
+                  "Submit new payment proof",
+                  "አዲስ የክፍያ ማስረጃ ያስገቡ",
+                  "Ragaa kaffaltii haaraa galchi",
+                )
+              : t(
+                  "Submit transaction reference",
+                  "የግብይት ማጣቀሻ ያስገቡ",
+                  "Wabii Daldalaa Galchi",
+                )}
+          </h2>
+          <p className="text-xs leading-relaxed text-on-surface-muted">
+            {t(
+              "Paste the code from your confirmation SMS. We verify it automatically.",
+              "ከማረጋገጫ SMSዎ ኮዱን ይለጥፉ። በራስ-ሰር እናረጋግጣለን።",
+              "Koodii SMS mirkaneessaa kee irraa maxxansi. Ofumaan mirkaneessina.",
+            )}
+          </p>
+        </div>
+      )}
+
+      {(resubmitting || proofRequestNote) && !hideProofAlert && (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-container p-3.5 text-xs text-on-warning-container"
@@ -334,32 +509,32 @@ export default function VerificationForm({
             )}
             <p className="leading-relaxed opacity-80">
               {t(
-                "Submit the correct transaction reference below (and a clear screenshot if you have one) for the same transfer. Do not send a second payment unless the branch asks you to.",
-                "ለዚያው ዝውውር ትክክለኛውን የግብይት ማጣቀሻ ከዚህ በታች ያስገቡ (ካለዎት ግልጽ ስክሪንሾትም ያያይዙ)። ቅርንጫፉ ካልጠየቀዎት በስተቀር ሁለተኛ ክፍያ አይላኩ።",
-                "Wabii daldalaa sirrii jalaa galchi (ykn suuraa ifa qabaatte dabaladhu) dabarsa sanaaf. Dameen yoo si hin gaafanne kaffaltii lammaffaa hin ergin.",
+                "Submit the correct transaction reference for the same transfer. Do not pay twice unless asked.",
+                "ለዚያው ዝውውር ትክክለኛውን የግብይት ማጣቀሻ ያስገቡ። ካልተጠየቁ ሁለቴ አይክፈሉ።",
+                "Dabarsa sanaaf wabii daldalaa sirrii galchi. Yoo si hin gaafanne si'a lama hin kaffalin.",
               )}
             </p>
           </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+        {showBankSelect && (
           <div>
             <label
               htmlFor="payment-bank"
               className="mb-1.5 block text-xs font-semibold text-on-surface"
             >
-              {t("Bank or wallet", "ባንክ ወይም ዋሌት", "Baankii ykn wallet")}
+              {t("Bank or wallet used", "የተጠቀሙበት ባንክ ወይም ዋሌት", "Baankii ykn wallet fayyadamte")}
             </label>
             <select
               id="payment-bank"
               value={bank}
               onChange={(event) => {
-                setSelectedBank(event.target.value);
+                setBank(event.target.value);
                 setSubmitError(null);
               }}
-              className="w-full rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-3.5 py-3 text-sm font-semibold text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+              className="h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-3.5 text-sm font-semibold text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             >
               {bankOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -368,75 +543,110 @@ export default function VerificationForm({
               ))}
             </select>
           </div>
+        )}
 
-          <div>
-            <label
-              htmlFor="payment-phone"
-              className="mb-1.5 block text-xs font-semibold text-on-surface"
-            >
-              {t(
-                "Phone used to pay (optional)",
-                "ለክፍያ የተጠቀሙበት ስልክ (አማራጭ)",
-                "Bilbila kaffaltiif fayyadame (filannoo)",
-              )}
-            </label>
-            <input
-              id="payment-phone"
-              type="tel"
-              inputMode="tel"
-              maxLength={20}
-              value={phone}
-              onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
-              placeholder="0911 234 567"
-              className="w-full rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface placeholder:text-on-surface-faint transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
-        </div>
-
+        {/* Primary input: transaction reference + 1-tap Paste */}
         <div>
           <label
             htmlFor="payment-reference"
             className="mb-1.5 block text-xs font-semibold text-on-surface"
           >
-            {t("Transaction reference", "የግብይት ማጣቀሻ", "Wabii Daldalaa")}
+            {t(
+              "Transaction reference",
+              "የግብይት ማጣቀሻ",
+              "Wabii daldalaa",
+            )}
             <span className="ml-0.5 text-danger" aria-hidden="true">
               *
             </span>
           </label>
-          <input
-            ref={referenceInputRef}
-            id="payment-reference"
-            type="text"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={120}
-            value={reference}
-            aria-required="true"
-            aria-invalid={showReferenceError || undefined}
-            aria-describedby={
-              showReferenceError
-                ? "payment-reference-hint payment-reference-error"
-                : "payment-reference-hint"
-            }
-            onChange={(event) => {
-              setReference(event.target.value);
-              setSubmitError(null);
-            }}
-            onBlur={() => setTouched(true)}
-            placeholder={hint.placeholder}
-            className={`w-full rounded-xl border bg-surface-container-lowest px-3.5 py-3 font-mono text-sm font-semibold text-on-surface placeholder:text-on-surface-faint transition-colors focus:outline-none focus:ring-2 ${
-              showReferenceError
-                ? "border-danger focus:border-danger focus:ring-danger/15"
-                : "border-outline-variant/80 focus:border-primary focus:ring-primary/15"
-            }`}
-          />
+          <div className="flex items-stretch gap-2">
+            <input
+              ref={referenceInputRef}
+              id="payment-reference"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={120}
+              value={reference}
+              aria-required="true"
+              aria-invalid={showReferenceError || undefined}
+              aria-describedby={
+                showReferenceError
+                  ? "payment-reference-hint payment-reference-error"
+                  : "payment-reference-hint"
+              }
+              onChange={(event) => applyReferenceValue(event.target.value, false)}
+              onPaste={(event) => {
+                const pasted = event.clipboardData?.getData("text");
+                if (pasted?.trim()) {
+                  event.preventDefault();
+                  if (applyReferenceValue(pasted, true)) setTouched(true);
+                }
+              }}
+              onBlur={() => setTouched(true)}
+              placeholder={t(
+                hint.placeholder,
+                hint.placeholder,
+                hint.placeholder,
+              )}
+              className={`h-12 min-w-0 flex-1 rounded-xl border bg-surface-container-lowest px-3.5 font-mono text-sm font-semibold text-on-surface placeholder:text-on-surface-faint transition-colors focus:outline-none focus:ring-2 ${
+                showReferenceError
+                  ? "border-danger focus:border-danger focus:ring-danger/15"
+                  : "border-outline-variant/80 focus:border-primary focus:ring-primary/15"
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => void handlePaste()}
+              aria-label={t(
+                "Paste transaction reference",
+                "የግብይት ማጣቀሻ ለጥፍ",
+                "Wabii daldalaa maxxansi",
+              )}
+              className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl border border-primary/35 bg-primary-container/50 px-3.5 text-xs font-semibold text-on-primary-container transition-colors hover:bg-primary-container active:scale-[0.98]"
+            >
+              {pasteNotice === "pasted" || pasteNotice === "extracted" ? (
+                <>
+                  <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                  <span>{t("Pasted", "ተለጥፏል", "Maxxanfame")}</span>
+                </>
+              ) : (
+                <>
+                  <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("Paste", "ለጥፍ", "Maxxansi")}</span>
+                </>
+              )}
+            </button>
+          </div>
+
           <p
             id="payment-reference-hint"
+            aria-live="polite"
             className="mt-1.5 text-[11px] leading-relaxed text-on-surface-faint"
           >
-            {t(hint.en, hint.am, hint.om)}
+            {pasteNotice === "extracted"
+              ? t(
+                  "Extracted the code from your SMS — double-check and confirm.",
+                  "ኮዱ ከSMSዎ ተወስዷል — ያረጋግጡና ይላኩ።",
+                  "Koodiin SMS kee irraa fudhatameera — ilaaliitii mirkaneessi.",
+                )
+              : pasteNotice === "denied"
+                ? t(
+                    "Long-press the box to paste manually.",
+                    "በእጅ ለመለጠፍ ሳጥኑን ተጭነው ይያዙ።",
+                    "Harkaan maxxansuuf saanduqa dhiibii qabadhu.",
+                  )
+                : pasteNotice === "notfound"
+                  ? t(
+                      "Couldn't find a transaction code in that text. Paste only the code from your SMS.",
+                      "በተለጠፈው ጽሑፍ ውስጥ የግብይት ኮድ አልተገኘም። ከSMSዎ ኮዱን ብቻ ይለጥፉ።",
+                      "Barruu maxxanfame keessatti koodiin daldalaa hin argamne. Koodii SMS kee irraa qofa maxxansi.",
+                    )
+                  : t(hint.en, hint.am, hint.om)}
           </p>
+
           {showReferenceError && (
             <p
               id="payment-reference-error"
@@ -455,8 +665,8 @@ export default function VerificationForm({
             </p>
           )}
           {reference && reference !== normalized && normalized.length >= 4 && (
-            <p className="mt-1.5 text-[11px] text-on-surface-faint">
-              {t("We will check", "የምናረጋግጠው", "Ni Mirkaneessina")}:{" "}
+            <p className="mt-1 text-[11px] text-on-surface-faint">
+              {t("Will verify", "የምናረጋግጠው", "Ni mirkaneessina")}:{" "}
               <span className="font-mono font-bold text-on-surface-muted">
                 {normalized}
               </span>
@@ -464,44 +674,51 @@ export default function VerificationForm({
           )}
         </div>
 
-        <div>
-          <label
-            htmlFor="payment-screenshot"
-            className="mb-1.5 block text-xs font-semibold text-on-surface"
-          >
-            {t(
-              "Receipt screenshot (optional)",
-              "የደረሰኝ ስክሪንሾት (አማራጭ)",
-              "Screen shot nagahee (filannoo)",
-            )}
-          </label>
-          <input
-            ref={fileInputRef}
-            id="payment-screenshot"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            aria-describedby="payment-screenshot-hint"
-            onChange={(event) => {
-              const next = event.target.files?.[0] ?? null;
-              handleFileChange(next);
-              event.target.value = "";
-            }}
-          />
-          {!file ? (
+        {/* Compact optional screenshot + phone toggle row */}
+        <input
+          ref={fileInputRef}
+          id="payment-screenshot"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          onChange={(event) => {
+            const next = event.target.files?.[0] ?? null;
+            handleFileChange(next);
+            event.target.value = "";
+          }}
+        />
+
+        {!file ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-4 py-3.5 text-xs font-semibold text-on-surface-muted transition-colors hover:border-primary/50 hover:bg-surface-container-lowest hover:text-primary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-on-surface-muted transition-colors hover:text-primary"
             >
-              <Upload className="h-4 w-4" aria-hidden="true" />
+              <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
               {t(
-                "Upload confirmation SMS screenshot",
-                "የማረጋገጫ SMS ስክሪንሾት ይስቀሉ",
-                "Screen shot SMS mirkaneessaa fe'i",
+                "Attach screenshot (optional)",
+                "ስክሪንሾት ያያይዙ (አማራጭ)",
+                "Screen shot maxxansi (filannoo)",
               )}
             </button>
-          ) : (
+
+            {formattedDefaultPhone && !phoneEditing && (
+              <button
+                type="button"
+                onClick={() => setPhoneEditing(true)}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[11px] text-on-surface-muted transition-colors hover:text-primary"
+              >
+                <span className="tabular-nums">{phone || formattedDefaultPhone}</span>
+                <span>·</span>
+                <span className="font-semibold text-primary">
+                  {t("Change phone", "ስልክ ቀይር", "Bilbila jijjiiri")}
+                </span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
             <div className="flex items-center gap-3 rounded-xl border border-outline-variant/70 bg-surface-container-low p-2.5">
               {previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -512,10 +729,10 @@ export default function VerificationForm({
                     "የደረሰኝ ቅድመ እይታ",
                     "Dur-ilaalcha nagahee",
                   )}
-                  className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                  className="h-12 w-12 shrink-0 rounded-lg object-cover"
                 />
               ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-container">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container">
                   <ImageIcon
                     className="h-5 w-5 text-on-surface-muted"
                     aria-hidden="true"
@@ -547,30 +764,59 @@ export default function VerificationForm({
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          )}
-          {fileError && (
-            <p
-              role="alert"
-              className="mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold text-danger"
-            >
-              <AlertCircle
-                className="mt-px h-3.5 w-3.5 shrink-0"
-                aria-hidden="true"
-              />
-              {fileError}
-            </p>
-          )}
-          <p
-            id="payment-screenshot-hint"
-            className="mt-1.5 text-[11px] leading-relaxed text-on-surface-faint"
-          >
-            {t(
-              "JPG, PNG or WEBP up to 8 MB. A screenshot helps review but is not proof by itself — the transaction reference is required.",
-              "JPG፣ PNG ወይም WEBP እስከ 8 MB። ስክሪንሾት ለመመርመር ይረዳል ግን ብቻውን ማስረጃ አይደለም — የግብይት ማጣቀሻ ያስፈልጋል።",
-              "JPG, PNG ykn WEBP hanga 8 MB. Screen shot gamaggamaaf ni gargaara garuu kophaa ragaa miti — wabiin daldalaa barbaachisa.",
+            {formattedDefaultPhone && !phoneEditing && (
+              <button
+                type="button"
+                onClick={() => setPhoneEditing(true)}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[11px] text-on-surface-muted transition-colors hover:text-primary"
+              >
+                <span className="tabular-nums">{phone || formattedDefaultPhone}</span>
+                <span>·</span>
+                <span className="font-semibold text-primary">
+                  {t("Change phone", "ስልክ ቀይር", "Bilbila jijjiiri")}
+                </span>
+              </button>
             )}
+          </div>
+        )}
+
+        {fileError && (
+          <p
+            role="alert"
+            className="flex items-start gap-1.5 text-[11px] font-semibold text-danger"
+          >
+            <AlertCircle
+              className="mt-px h-3.5 w-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            {fileError}
           </p>
-        </div>
+        )}
+
+        {phoneEditing && (
+          <div>
+            <label
+              htmlFor="payment-phone"
+              className="mb-1.5 block text-xs font-semibold text-on-surface"
+            >
+              {t(
+                "Phone used to pay (optional)",
+                "ለክፍያ የተጠቀሙበት ስልክ (አማራጭ)",
+                "Bilbila kaffaltiif fayyadame (filannoo)",
+              )}
+            </label>
+            <input
+              id="payment-phone"
+              type="tel"
+              inputMode="tel"
+              maxLength={20}
+              value={phone}
+              onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
+              placeholder="0911 234 567"
+              className="h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-3.5 text-sm text-on-surface placeholder:text-on-surface-faint transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
+        )}
 
         {submitError && (
           <div
@@ -585,26 +831,21 @@ export default function VerificationForm({
           </div>
         )}
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-          {onCancel ? (
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          {onCancel && !embedded ? (
             <button
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
+              className="min-h-11 rounded-lg px-3 py-2 text-xs font-semibold text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
             >
-              {t(
-                "Back to instructions",
-                "ወደ መመሪያዎች ተመለስ",
-                "Gara qajeelfamaa deebi'i",
-              )}
+              {t("Cancel", "ሰርዝ", "Haqi")}
             </button>
-          ) : (
-            <span />
-          )}
+          ) : null}
           <Button
             type="submit"
-            size="md"
+            size="lg"
+            fullWidth={embedded || !onCancel}
             loading={submitting}
             icon={<ShieldCheck className="h-4 w-4" />}
           >
@@ -620,15 +861,19 @@ export default function VerificationForm({
                     "አዲስ ማስረጃ አስገባ",
                     "Ragaa haaraa galchi",
                   )
-                : t("Verify payment", "ክፍያ አረጋግጥ", "Kaffaltii Mirkaneessi")}
+                : t(
+                    "Confirm payment",
+                    "ክፍያ አረጋግጥ",
+                    "Kaffaltii mirkaneessi",
+                  )}
           </Button>
         </div>
-        {orderNumber && (
+        {orderNumber && !embedded && (
           <p className="text-center text-[10px] text-on-surface-faint">
             {t("Order", "ትዕዛዝ", "Ajaja")} #{orderNumber}
           </p>
         )}
       </form>
-    </section>
+    </div>
   );
 }
