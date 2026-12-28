@@ -548,6 +548,7 @@ export default function PaymentSection({
           </section>
         )}
         <PaymentInstructions
+          orderNumber={order.orderNumber}
           amount={order.total}
           branchName={
             order.branch?.name

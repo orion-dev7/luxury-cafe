@@ -134,8 +134,9 @@ The Phase 9 series is complete on `rebuild`:
   tokens (including derived branch palettes).
 - **Customer experience (9B–9C):** editorial menu with featured row, category
   rail/search/filters, persistent favorites, option/allergen/prep/pairing item
-  sheet, responsive cart sheet, trilingual checkout, payment instructions,
-  verification form, live tracking timeline, receipts and re-order flow.
+  sheet, responsive cart sheet, trilingual checkout, payment instructions with
+  copyable exact amount and order reference, verification form, live tracking
+  timeline, receipts and re-order flow.
 - **Admin command center (9D–9E):** redesigned dashboard/order board/payment
   review drawer, menu editor fast operations (crop/reorder/duplicate/inline
   sold-out), trilingual settings, reports with period comparison, peak hours,

@@ -329,6 +329,25 @@ describe("PWA manifest and localized admin 404", () => {
   });
 });
 
+describe("payment journey clarity", () => {
+  it("keeps a copyable order reference beside the exact amount", () => {
+    const instructions = read("components/customer/PaymentInstructions.tsx");
+    expect(instructions).toContain("orderNumber: string;");
+    expect(instructions).toContain('t("Order reference"');
+    expect(instructions).toContain('handleCopy("order", orderNumber)');
+    expect(instructions).toContain('"Copy order reference"');
+    expect(instructions).toContain("Use as the transfer remark");
+    expect(instructions).toContain("h-11");
+
+    const paymentSection = read(
+      "components/customer/tracking/PaymentSection.tsx",
+    );
+    expect(paymentSection).toMatch(
+      /<PaymentInstructions\s+orderNumber=\{order\.orderNumber\}/,
+    );
+  });
+});
+
 describe("Phase 9G performance audit", () => {
   it("code-splits item sheets, cart, palette and admin drawers", () => {
     const customerMenu = read("components/customer/CustomerMenu.tsx");

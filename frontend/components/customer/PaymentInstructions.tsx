@@ -20,6 +20,7 @@ import {
 } from "@/lib/payment";
 
 interface PaymentInstructionsProps {
+  orderNumber: string;
   amount: number;
   branchName?: string;
   accounts: PaymentAccount[];
@@ -64,6 +65,7 @@ function providerIcon(provider: PaymentProvider) {
 }
 
 export default function PaymentInstructions({
+  orderNumber,
   amount,
   branchName,
   accounts,
@@ -235,6 +237,7 @@ export default function PaymentInstructions({
   };
 
   const amountCopied = copied === "amount";
+  const orderRefCopied = copied === "order";
 
   const handleAccountTap = (account: PaymentAccount, copyKey: string) => {
     const provider = normalizeProvider(account.provider);
@@ -272,46 +275,93 @@ export default function PaymentInstructions({
         </p>
       </div>
 
-      {/* Exact amount bar */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-container/40 px-4 py-3.5">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
-            {t("Amount to pay", "የሚከፈል መጠን", "Hangii kaffalamu")}
-          </p>
-          <p className="mt-0.5 font-display text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
-            {formatCurrency(amount)}
-          </p>
-          <p className="mt-0.5 text-[10px] text-on-surface-muted">
-            {t(
-              "VAT included · no extra fees",
-              "ቫት ተካቷል · ተጨማሪ ክፍያ የለም",
-              "VAT dabaleera · kaffaltiin dabalataa hin jiru",
+      {/* Exact amount + order reference */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-container/40 px-4 py-3.5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
+              {t("Amount to pay", "የሚከፈል መጠን", "Hangii kaffalamu")}
+            </p>
+            <p className="mt-0.5 font-display text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
+              {formatCurrency(amount)}
+            </p>
+            <p className="mt-0.5 text-[10px] text-on-surface-muted">
+              {t(
+                "VAT included · no extra fees",
+                "ቫት ተካቷል · ተጨማሪ ክፍያ የለም",
+                "VAT dabaleera · kaffaltiin dabalataa hin jiru",
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopy("amount", String(amount))}
+            aria-label={t("Copy amount", "መጠን ቅዳ", "Hangii garagalchi")}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+              amountCopied
+                ? "border-success/40 bg-success-container text-on-success-container"
+                : "border-outline-variant/80 bg-surface-container-lowest text-on-surface hover:border-primary/50 hover:text-primary"
+            }`}
+          >
+            {amountCopied ? (
+              <>
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>{t("Copied", "ተቀድቷል", "Garagalfame")}</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                <span>{t("Copy", "ቅዳ", "Garagalchi")}</span>
+              </>
             )}
-          </p>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleCopy("amount", String(amount))}
-          aria-label={t("Copy amount", "መጠን ቅዳ", "Hangii garagalchi")}
-          className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
-            amountCopied
-              ? "border-success/40 bg-success-container text-on-success-container"
-              : "border-outline-variant/80 bg-surface-container-lowest text-on-surface hover:border-primary/50 hover:text-primary"
-          }`}
-        >
-          {amountCopied ? (
-            <>
-              <Check className="h-4 w-4" aria-hidden="true" />
-              <span>{t("Copied", "ተቀድቷል", "Garagalfame")}</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              <span>{t("Copy", "ቅዳ", "Garagalchi")}</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/70 bg-surface-container-low px-4 py-3.5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-muted">
+              {t("Order reference", "የትዕዛዝ ማጣቀሻ", "Wabii ajajaa")}
+            </p>
+            <p className="mt-0.5 font-mono text-xl font-bold tracking-wide text-on-surface">
+              #{orderNumber}
+            </p>
+            <p className="mt-0.5 text-[10px] leading-snug text-on-surface-muted">
+              {t(
+                "Use as the transfer remark if your bank asks for one",
+                "ባንኩ ካስፈለገው እንደ ዝውውር ማስታወሻ ይጠቀሙ",
+                "Baankiin yoo gaafate akka yaadannoo dabarsaatti fayyadami",
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopy("order", orderNumber)}
+            aria-label={t(
+              "Copy order reference",
+              "የትዕዛዝ ማጣቀሻ ቅዳ",
+              "Wabii ajajaa garagalchi",
+            )}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+              orderRefCopied
+                ? "border-success/40 bg-success-container text-on-success-container"
+                : "border-outline-variant/80 bg-surface-container-lowest text-on-surface hover:border-primary/50 hover:text-primary"
+            }`}
+          >
+            {orderRefCopied ? (
+              <>
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>{t("Copied", "ተቀድቷል", "Garagalfame")}</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                <span>{t("Copy", "ቅዳ", "Garagalchi")}</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {copyFailed && (

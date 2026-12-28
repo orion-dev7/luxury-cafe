@@ -19,7 +19,7 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors (2 pre-existing navigation warnings in untouched files) |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **16 files / 181 tests passed** |
+| Frontend unit tests | `cd frontend && npm test` | **16 files / 182 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 21 routes incl. dynamic `/manifest.webmanifest` and admin proxy |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
 | Backend pure Jest suites | 19 suites listed in §5 | **19 suites / 194 tests passed** |
@@ -183,7 +183,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 16 files / 181 tests):
+Frontend (Vitest, node environment, `npm test` — 16 files / 182 tests):
 
 | File | Covers |
 | --- | --- |
@@ -202,7 +202,7 @@ Frontend (Vitest, node environment, `npm test` — 16 files / 181 tests):
 | `payment.test.ts` | configured providers, payment references |
 | `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare/hour labels, palette filtering, auto-print, receipt helpers |
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
-| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
 Backend pure Jest suites (19 suites / 194 tests):
 
@@ -223,6 +223,7 @@ Backend pure Jest suites (19 suites / 194 tests):
 | **Customer cancellation request** — request on `AWAITING_PAYMENT`/`PAID` leaves status unchanged, notifies staff, idempotent repeats, 409 later stages; staff cancels from alert and tracking reflects `CANCELLED` | `cancelRequest.test.ts`, `notifications.test.ts`, `rateLimit.test.ts`, `orderSchemas.test.ts`, `phase9.test.ts`, frontend `tracking.test.ts`/`adminOperations.test.ts`, `e2eSmoke.test.ts` (CI) | pass (pure); E2E in CI |
 | **Self-service password change** — wrong current password returns `INVALID_CURRENT_PASSWORD` inline without logout; success rotates `tokenVersion`, keeps current session and revokes other sessions | `auth.test.ts` (CI Mongo), frontend `adminOperations.test.ts`, `phase9g.test.ts`; manual row in §7.3 | pure pass; DB test in CI |
 | **Reports depth** — hourly breakdown in Addis time, refunds summary excluded from paid revenue, top items ranked by quantity, hours CSV export | `reportMetrics.test.ts`, frontend `adminTools.test.ts`; manual row in §7.3 | pass |
+| **Payment clarity** — unified pay card shows copyable exact amount and order reference with transfer-remark hint next to live transfer instructions | frontend `phase9g.test.ts`, `trilingual.test.ts`; manual row in §7.2 | pass |
 | **Server pricing & VAT** — option deltas validated, 15% VAT-inclusive, no service charge, ETB | `pricing.test.ts`, `paymentService.test.ts`, `phase9.test.ts`, frontend `cart.test.ts`/`i18n.test.ts` | pass |
 | **`publicToken` scoping** — public tracking only by random token; admin routes authenticated | `tokens.test.ts`, `apiHardening.test.ts`, `orderLifecycle.test.ts` | pass |
 | **Role/branch scoping** — `OWNER`/`ADMIN` only, `User.branchIds[]`, branch-scoped admin APIs | `apiHardening.test.ts`, `hardening.test.ts`, route tests; DB-backed `auth.test.ts` pending Mongo | automated pure pass; full auth suite pending Mongo |
@@ -275,10 +276,11 @@ least once per device and language.
 - [ ] **Cart/checkout:** line options and notes persist, quantity/price update,
   cart live region announces count, validation errors associate to fields,
   delivery zone/fee, closed-branch and menu-drift guards.
-- [ ] **Payment flows:** transfer instructions, reference entry, Verify.ET
-  verified, manual approve, needs-proof request + resubmission, rejection +
-  retry, cash (admin) and refund (admin); status and timeline update on tracking
-  (online polling + SSE).
+- [ ] **Payment flows:** transfer instructions, exact amount and order
+  reference are both visible and copyable in the pay card, reference entry,
+  Verify.ET verified, manual approve, needs-proof request + resubmission,
+  rejection + retry, cash (admin) and refund (admin); status and timeline update
+  on tracking (online polling + SSE).
 - [ ] **Cancellation request:** on an awaiting-payment or paid order, request
   cancellation with/without a note; confirm the order stays active, payment form
   hides while pending, copy shows pending review in all three languages, admin
