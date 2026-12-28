@@ -138,8 +138,9 @@ The Phase 9 series is complete on `rebuild`:
   verification form, live tracking timeline, receipts and re-order flow.
 - **Admin command center (9D–9E):** redesigned dashboard/order board/payment
   review drawer, menu editor fast operations (crop/reorder/duplicate/inline
-  sold-out), trilingual settings, reports with period comparison/CSV, receipt
-  print profiles/auto-print, alert sound, and a Ctrl/Cmd+K command palette.
+  sold-out), trilingual settings, reports with period comparison, peak hours,
+  refunds summary and CSV exports, receipt print profiles/auto-print, alert
+  sound, and a Ctrl/Cmd+K command palette.
 - **Menu depth & trilingual polish (9F, 8):** option groups with live server
   pricing, allergens, prep time, pairings, re-order re-choice, full `en`/`am`/`om`
   UI and receipts, PWA offline shell, durable notification outbox + SSE replay.

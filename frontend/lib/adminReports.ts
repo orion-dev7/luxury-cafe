@@ -125,6 +125,13 @@ export function resolveReportRange(input: {
   return { from, to, valid: true };
 }
 
+/** Label for a report hour row, e.g. hour 9 → "09:00–10:00". */
+export function formatReportHour(hour: number): string {
+  const start = ((Math.trunc(hour) % 24) + 24) % 24;
+  const end = (start + 1) % 24;
+  return `${String(start).padStart(2, "0")}:00–${String(end).padStart(2, "0")}:00`;
+}
+
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /** Percent change matching the backend dashboard/report comparison helper. */

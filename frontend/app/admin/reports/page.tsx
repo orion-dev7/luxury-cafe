@@ -24,6 +24,7 @@ import { adminApi, type ReportExportType } from "@/lib/api/admin";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import {
   FIXED_REPORT_PRESETS,
+  formatReportHour,
   reportPresetRange,
   reportSummaryDeltas,
   resolveReportRange,
@@ -63,6 +64,7 @@ const EXPORT_OPTIONS: Array<{
   { type: "orders", label: ["Orders CSV", "የትዕዛዞች CSV", "CSV Ajajawwan"] },
   { type: "items", label: ["Items CSV", "የእቃዎች CSV", "CSV Meeshaalee"] },
   { type: "days", label: ["Days CSV", "የቀኖች CSV", "CSV Guyyaa"] },
+  { type: "hours", label: ["Hours CSV", "የሰዓቶች CSV", "CSV Sa'aatii"] },
   {
     type: "payments",
     label: ["Payments CSV", "የክፍያዎች CSV", "CSV Kaffaltiiwwan"],
@@ -212,6 +214,8 @@ export default function AdminReportsPage() {
     ? allDays
     : allDays.slice(-DAY_PREVIEW_LIMIT);
   const maxDayRevenue = Math.max(1, ...allDays.map((day) => day.revenue));
+  const allHours = data?.byHour ?? [];
+  const maxHourRevenue = Math.max(1, ...allHours.map((hour) => hour.revenue));
 
   const summaryCards: Array<{
     key: SummaryMetricKey;
@@ -545,6 +549,23 @@ export default function AdminReportsPage() {
             </p>
           )}
 
+          {data.refunds && (
+            <p className="text-[11px] text-on-surface-faint font-medium">
+              <span className="font-semibold text-on-surface-muted">
+                {t("Refunds in range", "በክልሉ ተመላሽ ክፍያዎች", "Deebiiwwan kaffaltii gosa kana keessatti")}
+              </span>
+              : <span className="tabular-nums">{formatNumber(data.refunds.count, 0)}</span>
+              {" · "}
+              <span className="tabular-nums">{formatCurrency(data.refunds.amount)}</span>
+              {" · "}
+              {t(
+                "excluded from paid revenue",
+                "ከተከፈለ ገቢ ውጪ",
+                "galii kaffalame keessaa baheera",
+              )}
+            </p>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Revenue by day */}
             <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
@@ -702,6 +723,77 @@ export default function AdminReportsPage() {
               )}
             </section>
           </div>
+
+          {/* Peak hours */}
+          <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">
+            <div className="flex items-center gap-2 px-5 py-4 border-b border-outline-variant/40">
+              <Clock className="w-4 h-4 text-on-surface-faint" aria-hidden="true" />
+              <div>
+                <h2 className="text-sm font-bold text-on-surface">
+                  {t("Peak Hours", "ከፍተኛ ሰዓቶች", "Sa'aatii Baay'ee")}
+                </h2>
+                <p className="text-[11px] text-on-surface-muted mt-0.5">
+                  {t(
+                    "Paid orders and revenue by hour (Addis Ababa time)",
+                    "በሰዓት የተከፈሉ ትዕዛዞችና ገቢ (የአዲስ አበባ ሰዓት)",
+                    "Ajajawwan kaffalaman fi galii sa'aatiidhaan (yeroo Finfinnee)",
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {allHours.length === 0 ? (
+              <EmptyState
+                icon={<Clock className="w-7 h-7" />}
+                title={t(
+                  "No sales in this range",
+                  "በዚህ ክልል ሽያጭ የለም",
+                  "Gosa kana keessatti gurgurtaan hin jiru",
+                )}
+                description={t(
+                  "Try a wider date range.",
+                  "ሰፋ ያለ የቀን ክልል ይሞክሩ።",
+                  "Gosa guyyaa bal'aa yaali.",
+                )}
+                className="py-10"
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-x-6 gap-y-3 p-5 sm:grid-cols-2">
+                {allHours.map((row) => (
+                  <div key={row.hour} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-on-surface tabular-nums">
+                        {formatReportHour(row.hour)}
+                      </span>
+                      <span className="text-on-surface-muted tabular-nums">
+                        {row.orders}{" "}
+                        {t(
+                          row.orders === 1 ? "order" : "orders",
+                          row.orders === 1 ? "ትዕዛዝ" : "ትዕዛዞች",
+                          row.orders === 1 ? "ajaja" : "ajajawwan",
+                        )}{" "}
+                        ·{" "}
+                        <span className="font-bold text-on-surface">
+                          {formatCurrency(row.revenue)}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-surface-container overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{
+                          width: `${Math.max(
+                            2,
+                            Math.round((row.revenue / maxHourRevenue) * 100),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           {/* By payment method */}
           <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-xs overflow-hidden">

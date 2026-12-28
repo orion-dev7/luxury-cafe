@@ -301,7 +301,12 @@ export interface ReportQueryParams {
   compare?: boolean;
 }
 
-export type ReportExportType = "orders" | "items" | "days" | "payments";
+export type ReportExportType =
+  | "orders"
+  | "items"
+  | "days"
+  | "hours"
+  | "payments";
 
 /* ─── Admin API client ──────────────────────────────────────────────── */
 

@@ -9,7 +9,7 @@ export const reportQuerySchema = branchScopedQuerySchema.extend({
 });
 
 export const reportExportParamSchema = z.object({
-  type: z.enum(['orders', 'items', 'days', 'payments']),
+  type: z.enum(['orders', 'items', 'days', 'hours', 'payments']),
 });
 
 export const reportExportQuerySchema = reportQuerySchema;

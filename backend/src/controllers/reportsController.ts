@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import Order, { OrderStatus } from '../models/Order';
+import Order, { OrderStatus, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { env } from '../config/env';
@@ -9,6 +9,11 @@ import {
   localDateKey,
 } from '../utils/time';
 import { previousPeriodRange, summarizeOrders } from '../services/reportPeriod';
+import {
+  buildHourlyBreakdown,
+  buildTopItems,
+  summarizeRefunds,
+} from '../services/reportMetrics';
 
 const PAID_STATUSES = [
   OrderStatus.PAID,
@@ -94,26 +99,15 @@ const buildReport = async (req: Request) => {
   }
   const byPaymentMethod = [...methods.values()].sort((a, b) => b.revenue - a.revenue);
 
-  const itemMap = new Map<
-    string,
-    { name: string; nameAm?: string; nameOm?: string; quantity: number; revenue: number }
-  >();
-  for (const item of items as any[]) {
-    const key = item.foodId ? String(item.foodId) : item.name;
-    const entry = itemMap.get(key) || {
-      name: item.name,
-      nameAm: item.nameAm,
-      nameOm: item.nameOm,
-      quantity: 0,
-      revenue: 0,
-    };
-    if (!entry.nameAm && item.nameAm) entry.nameAm = item.nameAm;
-    if (!entry.nameOm && item.nameOm) entry.nameOm = item.nameOm;
-    entry.quantity += item.quantity || 0;
-    entry.revenue = round2(entry.revenue + (item.subtotal || 0));
-    itemMap.set(key, entry);
-  }
-  const topItems = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
+  const topItems = buildTopItems(items as any[]);
+  const byHour = buildHourlyBreakdown(orders as any[], timeZone);
+
+  const refundedOrders = await Order.find({
+    ...scope,
+    paymentStatus: PaymentStatus.REFUNDED,
+    refundedAt: { $gte: range.start, $lt: range.end },
+  }).lean();
+  const refunds = summarizeRefunds(refundedOrders as any[]);
 
   let compare:
     | { summary: ReturnType<typeof summarizeOrders> }
@@ -132,9 +126,11 @@ const buildReport = async (req: Request) => {
     summary,
     ...(compare ? { compare } : {}),
     byDay,
+    byHour,
     byType: [...types.values()],
     byPaymentMethod,
     topItems,
+    refunds,
     orders: orders as any[],
   };
 };
@@ -190,11 +186,17 @@ export const exportReportCSV = async (req: Request, res: Response) => {
     const report = await buildReport(req);
     const type = req.params.type;
 
-    let rows: Record<string, unknown>[] = [];
+    let rows: any[] = [];
     if (type === 'items') {
       rows = report.topItems;
     } else if (type === 'days') {
       rows = report.byDay;
+    } else if (type === 'hours') {
+      rows = report.byHour.map((row) => ({
+        hour: `${String(row.hour).padStart(2, '0')}:00`,
+        orders: row.orders,
+        revenue: row.revenue,
+      }));
     } else if (type === 'payments') {
       rows = report.orders.map((o: any) => ({
         orderNumber: o.orderNumber,

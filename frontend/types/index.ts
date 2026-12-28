@@ -743,6 +743,18 @@ export interface ReportDayRow {
   revenue: number;
 }
 
+export interface ReportHourRow {
+  /** Local wall-clock hour (0–23) in Africa/Addis_Ababa. */
+  hour: number;
+  orders: number;
+  revenue: number;
+}
+
+export interface ReportRefunds {
+  count: number;
+  amount: number;
+}
+
 export interface ReportTypeRow {
   type: string;
   orders: number;
@@ -767,7 +779,9 @@ export interface ReportsData {
   summary: ReportSummary;
   compare?: { summary: ReportSummary };
   byDay: ReportDayRow[];
+  byHour: ReportHourRow[];
   byType: ReportTypeRow[];
   byPaymentMethod: ReportMethodRow[];
   topItems: ReportItemRow[];
+  refunds: ReportRefunds;
 }

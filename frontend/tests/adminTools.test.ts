@@ -17,6 +17,7 @@ import {
 import {
   addisDateKey,
   comparePercent,
+  formatReportHour,
   isValidDateKey,
   monthStartKey,
   reportPresetRange,
@@ -247,6 +248,12 @@ describe("report presets and comparison helpers", () => {
     expect(
       resolveReportRange({ preset: "custom", from: "bad", to: "2026-06-01" }).valid,
     ).toBe(false);
+  });
+
+  it("formats report hour ranges including midnight wraparound", () => {
+    expect(formatReportHour(0)).toBe("00:00–01:00");
+    expect(formatReportHour(9)).toBe("09:00–10:00");
+    expect(formatReportHour(23)).toBe("23:00–00:00");
   });
 
   it("matches backend percent comparison edge cases", () => {
