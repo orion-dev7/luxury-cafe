@@ -385,6 +385,60 @@ describe("admin settings section decomposition", () => {
   });
 });
 
+describe("admin foods editor decomposition", () => {
+  it("keeps option groups, pairings and photos as isolated sections", () => {
+    const page = read("app/admin/foods/page.tsx");
+    expect(page).toContain(
+      'import FoodOptionsEditor from "@/components/admin/foods/FoodOptionsEditor";',
+    );
+    expect(page).toContain(
+      'import FoodRelatedDishesSection from "@/components/admin/foods/FoodRelatedDishesSection";',
+    );
+    expect(page).toMatch(
+      /import FoodImagesSection, \{\s+type GalleryItem,\s+\} from "@\/components\/admin\/foods\/FoodImagesSection";/,
+    );
+    expect(page.match(/<FoodOptionsEditor\b/g)).toHaveLength(1);
+    expect(page.match(/<FoodRelatedDishesSection\b/g)).toHaveLength(1);
+    expect(page.match(/<FoodImagesSection\b/g)).toHaveLength(1);
+    expect(page).not.toContain("function FoodOptionsEditor");
+    expect(page).not.toContain("function FoodRelatedDishesSection");
+    expect(page).not.toContain("function FoodImagesSection");
+    expect(page).not.toContain("const describeOptionIssue");
+    expect(page).not.toContain("const handleImageDragStart");
+    expect(page).not.toContain("interface GalleryItem");
+
+    const options = read(
+      "components/admin/foods/FoodOptionsEditor.tsx",
+    );
+    expect(options).toContain(
+      "export default function FoodOptionsEditor(",
+    );
+    expect(options).toContain("Options & modifiers");
+    expect(options).toContain("describeOptionIssue");
+    expect(options).toContain("option-group-");
+    expect(options).toContain("onSetOptionDefault");
+
+    const related = read(
+      "components/admin/foods/FoodRelatedDishesSection.tsx",
+    );
+    expect(related).toContain(
+      "export default function FoodRelatedDishesSection(",
+    );
+    expect(related).toContain("Goes well with");
+    expect(related).toContain('id="food-related-picker"');
+
+    const images = read(
+      "components/admin/foods/FoodImagesSection.tsx",
+    );
+    expect(images).toContain(
+      "export default function FoodImagesSection(",
+    );
+    expect(images).toContain("export interface GalleryItem");
+    expect(images).toContain("handleImageDragStart");
+    expect(images).toContain("Move photo left");
+  });
+});
+
 describe("Phase 9G performance audit", () => {
   it("code-splits item sheets, cart, palette and admin drawers", () => {
     const customerMenu = read("components/customer/CustomerMenu.tsx");

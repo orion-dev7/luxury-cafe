@@ -19,7 +19,7 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors (2 pre-existing navigation warnings in untouched files) |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **16 files / 183 tests passed** |
+| Frontend unit tests | `cd frontend && npm test` | **16 files / 184 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 21 routes incl. dynamic `/manifest.webmanifest` and admin proxy |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
 | Backend pure Jest suites | 19 suites listed in §5 | **19 suites / 194 tests passed** |
@@ -183,7 +183,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 16 files / 183 tests):
+Frontend (Vitest, node environment, `npm test` — 16 files / 184 tests):
 
 | File | Covers |
 | --- | --- |
@@ -202,7 +202,7 @@ Frontend (Vitest, node environment, `npm test` — 16 files / 183 tests):
 | `payment.test.ts` | configured providers, payment references |
 | `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare/hour labels, palette filtering, auto-print, receipt helpers |
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
-| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, settings section decomposition, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, settings section decomposition, admin foods editor decomposition, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
 Backend pure Jest suites (19 suites / 194 tests):
 

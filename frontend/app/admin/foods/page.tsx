@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type DragEvent,
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,8 +19,6 @@ import {
 import {
   AlertTriangle,
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   ArrowUp,
   Check,
   Copy,
@@ -33,7 +30,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Star,
   Store,
   Trash2,
   UtensilsCrossed,
@@ -72,6 +68,11 @@ import Button from "@/components/shared/Button";
 import { Skeleton } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 import ImageCropModal from "@/components/admin/ImageCropModal";
+import FoodOptionsEditor from "@/components/admin/foods/FoodOptionsEditor";
+import FoodRelatedDishesSection from "@/components/admin/foods/FoodRelatedDishesSection";
+import FoodImagesSection, {
+  type GalleryItem,
+} from "@/components/admin/foods/FoodImagesSection";
 import {
   ALLERGEN_LABELS,
   labelOf,
@@ -213,14 +214,6 @@ const LANGUAGE_SECTIONS: Array<{
   },
 ];
 
-interface GalleryItem {
-  key: string;
-  kind: "existing" | "new";
-  /** Remote URL for existing photos, object URL preview for new files. */
-  url: string;
-  file?: File;
-}
-
 interface ToggleVariables {
   food: Food;
   next: { isAvailable?: boolean; isSoldOut?: boolean };
@@ -277,7 +270,6 @@ function AdminFoodsPageContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const galleryKeyRef = useRef(0);
   const handledEditRef = useRef<string | null>(null);
   const editParam = searchParams.get("edit");
@@ -302,10 +294,6 @@ function AdminFoodsPageContent() {
   const [deleteTarget, setDeleteTarget] = useState<Food | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [imageDragIndex, setImageDragIndex] = useState<number | null>(null);
-  const [imageDragOverIndex, setImageDragOverIndex] = useState<number | null>(
-    null,
-  );
 
   const optionIssues = useMemo(
     () => validateOptionGroups(form.optionGroups),
@@ -1063,30 +1051,6 @@ function AdminFoodsPageContent() {
     setGallery((previous) => setPrimaryArrayItem(previous, index));
   };
 
-  const handleImageDragStart = (
-    event: DragEvent<HTMLDivElement>,
-    index: number,
-  ) => {
-    setImageDragIndex(index);
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", String(index));
-  };
-
-  const handleImageDrop = (
-    event: DragEvent<HTMLDivElement>,
-    targetIndex: number,
-  ) => {
-    event.preventDefault();
-    if (imageDragIndex === null || imageDragIndex === targetIndex) {
-      setImageDragIndex(null);
-      setImageDragOverIndex(null);
-      return;
-    }
-    moveGalleryItem(imageDragIndex, targetIndex);
-    setImageDragIndex(null);
-    setImageDragOverIndex(null);
-  };
-
   const incompleteCount = useMemo(() => countIncompleteFoods(foods), [foods]);
   const visibleFoods = useMemo(() => {
     const byCompleteness = filterFoodsByCompleteness(foods, onlyIncomplete);
@@ -1143,7 +1107,6 @@ function AdminFoodsPageContent() {
     food: allFoods.find((food) => food.id === id),
   }));
 
-  const totalImages = gallery.length;
   const canCreate = Boolean(selectedBranch) && categories.length > 0;
   const submitDisabled =
     saveMutation.isPending ||
@@ -1159,107 +1122,6 @@ function AdminFoodsPageContent() {
     ? duplicateMutation.variables
     : undefined;
   const currentCropFile = cropQueue[cropIndex];
-
-  const describeOptionIssue = (issue: OptionGroupIssue): string => {
-    switch (issue.code) {
-      case "too_many_groups":
-        return t(
-          `Up to ${MAX_OPTION_GROUPS} option groups are allowed.`,
-          `እስከ ${MAX_OPTION_GROUPS} የአማራጭ ቡድኖች ይፈቀዳሉ።`,
-          `Hanga ${MAX_OPTION_GROUPS} gareewwan filannoo hayyamamu.`,
-        );
-      case "group_name_required":
-        return t(
-          "Give each option group an English name.",
-          "ለእያንዳንዱ የአማራጭ ቡድን የእንግሊዝኛ ስም ይስጡ።",
-          "Garee filannoo tokkoon tokkoon isaa maqaa Ingiliffaa kenni.",
-        );
-      case "group_description_too_long":
-        return t(
-          "Group descriptions must be 300 characters or fewer.",
-          "የቡድን መግለጫዎች ከ300 ፊደላት መብለጥ የለባቸውም።",
-          "Ibsi garee hanga arfaa 300 caaluu hin qabu.",
-        );
-      case "group_no_options":
-        return t(
-          "Add at least one option to this group.",
-          "ወደዚህ ቡድን ቢያንስ አንድ አማራጭ ይጨምሩ።",
-          "Garee kanaaf yoo xiqqaate filannoo tokko dabali.",
-        );
-      case "group_too_many_options":
-        return t(
-          `A group can have up to ${MAX_OPTIONS_PER_GROUP} options.`,
-          `አንድ ቡድን ቢበዛ ${MAX_OPTIONS_PER_GROUP} አማራጮች ሊኖሩት ይችላል።`,
-          `Gareen tokko hanga ${MAX_OPTIONS_PER_GROUP} filannoo qabaachuu danda'a.`,
-        );
-      case "group_min_out_of_range":
-        return t(
-          "Minimum selections must be between 0 and 20.",
-          "አነስተኛ ምርጫ ከ0 እስከ 20 መሆን አለበት።",
-          "Filannoon xiqqaan 0 fi 20 gidduu ta'uu qaba.",
-        );
-      case "group_max_out_of_range":
-        return t(
-          "Maximum selections must be between 1 and 20.",
-          "ከፍተኛ ምርጫ ከ1 እስከ 20 መሆን አለበት።",
-          "Filannoon guddaan 1 fi 20 gidduu ta'uu qaba.",
-        );
-      case "group_min_exceeds_max":
-        return t(
-          "Minimum selections cannot exceed maximum selections.",
-          "አነስተኛ ምርጫ ከከፍተኛ ምርጫ መብለጥ አይችልም።",
-          "Filannoon xiqqaan filannoo guddaa caaluu hin danda'u.",
-        );
-      case "group_required_min":
-        return t(
-          "Required groups must allow at least 1 selection.",
-          "አስፈላጊ ቡድኖች ቢያንስ 1 ምርጫ መፍቀድ አለባቸው።",
-          "Gareewwan barbaachisan yoo xiqqaate filannoo 1 hayyamuu qabu.",
-        );
-      case "group_required_no_available":
-        return t(
-          "Required groups need at least one available option.",
-          "አስፈላጊ ቡድኖች ቢያንስ አንድ የሚገኝ አማራጭ ያስፈልጋቸዋል።",
-          "Gareewwan barbaachisan yoo xiqqaate filannoo argamu tokko barbaadu.",
-        );
-      case "option_name_required":
-        return t(
-          "Give each option an English name.",
-          "ለእያንዳንዱ አማራጭ የእንግሊዝኛ ስም ይስጡ።",
-          "Filannoo tokkoon tokkoon isaa maqaa Ingiliffaa kenni.",
-        );
-      case "option_name_too_long":
-        return t(
-          "Option names must be 120 characters or fewer.",
-          "የአማራጭ ስሞች ከ120 ፊደላት መብለጥ የለባቸውም።",
-          "Maqaan filannoo hanga arfaa 120 caaluu hin qabu.",
-        );
-      case "option_delta_invalid":
-        return t(
-          "Price change must be between 0 and 1,000,000 ETB.",
-          "የዋጋ ለውጥ ከ0 እስከ 1,000,000 ብር መሆን አለበት።",
-          "Jijjiiramni gatii 0 fi 1,000,000 ETB gidduu ta'uu qaba.",
-        );
-      case "option_duplicate_id":
-        return t(
-          "Option ids must be unique within a group.",
-          "የአማራጭ መለያዎች በአንድ ቡድን ውስጥ ልዩ መሆን አለባቸው።",
-          "Eenyummanni filannoo garee tokko keessatti adda ta'uu qaba.",
-        );
-      case "group_defaults_exceed_max":
-        return t(
-          "Default options cannot exceed the maximum selections.",
-          "ነባሪ አማራጮች ከከፍተኛ ምርጫ መብለጥ አይችሉም።",
-          "Filannoonni durtii filannoo guddaa caaluu hin danda'an.",
-        );
-      default:
-        return t(
-          "Check the option group settings.",
-          "የአማራጭ ቡድን ቅንብሮችን ያረጋግጡ።",
-          "Qindaa'ina garee filannoo ilaali.",
-        );
-    }
-  };
 
   const missingFieldLabel = (food: Food) => {
     const completeness = foodCompleteness(food);
@@ -2072,837 +1934,41 @@ function AdminFoodsPageContent() {
           </div>
 
           {/* Option groups */}
-          <div className="space-y-3 rounded-xl border border-outline-variant/50 bg-surface-container-low/40 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-muted">
-                  {t("Options & modifiers", "አማራጮች እና ማሻሻያዎች", "Filannoo fi Jijjiirama")}{" "}
-                  <span className="font-normal text-on-surface-faint tabular-nums">
-                    ({form.optionGroups.length}/{MAX_OPTION_GROUPS})
-                  </span>
-                </h3>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-on-surface-faint">
-                  {t(
-                    "Add groups (e.g. Size, Spice level) and the options customers can choose.",
-                    "ቡድኖችን (ለምሳሌ መጠን፣ የቅመም ደረጃ) እና ደንበኞች ሊመርጡት የሚችሉ አማራጮችን ይጨምሩ።",
-                    "Gareewwan (fkn. Hanga, Sadarkaa Qaraa) fi filannoo maamiltoonni filachuu danda'an dabali.",
-                  )}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                icon={<Plus className="h-3.5 w-3.5" />}
-                disabled={form.optionGroups.length >= MAX_OPTION_GROUPS}
-                onClick={addOptionGroup}
-              >
-                {t("Add option group", "የአማራጭ ቡድን ጨምር", "Garee filannoo dabali")}
-              </Button>
-            </div>
-
-            {form.optionGroups.length > 0 && !optionTranslation.complete && (
-              <p
-                role="status"
-                className="flex items-start gap-1.5 rounded-lg border border-warning/30 bg-warning-container/60 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-on-warning-container"
-              >
-                <AlertTriangle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                {t(
-                  `Option translation hint: ${optionTranslation.groupsMissingAm + optionTranslation.optionsMissingAm} missing Amharic and ${optionTranslation.groupsMissingOm + optionTranslation.optionsMissingOm} missing Afaan Oromoo names.`,
-                  `የአማራጭ ትርጉም ማስታወሻ፦ ${optionTranslation.groupsMissingAm + optionTranslation.optionsMissingAm} የአማርኛ እና ${optionTranslation.groupsMissingOm + optionTranslation.optionsMissingOm} የአፋን ኦሮሞ ስሞች ጎድተዋል።`,
-                  `Yaadannoo hiikaa filannoo: maqaa Amaariffaa ${optionTranslation.groupsMissingAm + optionTranslation.optionsMissingAm} fi maqaa Afaan Oromoo ${optionTranslation.groupsMissingOm + optionTranslation.optionsMissingOm} hafan.`,
-                )}
-              </p>
-            )}
-
-            {optionIssues
-              .filter((issue) => issue.code === "too_many_groups")
-              .map((issue) => (
-                <p
-                  key={issue.code}
-                  role="alert"
-                  className="text-xs font-semibold text-danger"
-                >
-                  {describeOptionIssue(issue)}
-                </p>
-              ))}
-
-            {form.optionGroups.length === 0 && (
-              <p className="rounded-lg border border-dashed border-outline-variant/60 px-3 py-4 text-center text-[11px] text-on-surface-faint">
-                {t(
-                  "No options yet. Customers can add this dish directly from the menu.",
-                  "እስካሁን አማራጮች የለም። ደንበኞች ይህን ምግብ ከምናሌው ላይ በቀጥታ ማከል ይችላሉ።",
-                  "Ammaaf filannoon hin jiru. Maamiltoonni nyaata kana menyuu irraa kallattiin dabaluu danda'u.",
-                )}
-              </p>
-            )}
-
-            {form.optionGroups.map((group, groupIndex) => {
-              const groupIssues = optionIssuesByGroup.get(groupIndex) ?? [];
-              const missingGroupAm =
-                (!group.nameAm || !group.nameAm.trim() ? 1 : 0) +
-                group.options.filter(
-                  (option) => !option.nameAm || !option.nameAm.trim(),
-                ).length;
-              const missingGroupOm =
-                (!group.nameOm || !group.nameOm.trim() ? 1 : 0) +
-                group.options.filter(
-                  (option) => !option.nameOm || !option.nameOm.trim(),
-                ).length;
-              return (
-                <div
-                  key={group.id}
-                  className="space-y-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-on-surface">
-                        <span className="mr-1.5 tabular-nums text-on-surface-faint">
-                          {groupIndex + 1}.
-                        </span>
-                        {group.name.trim() ||
-                          t("Untitled group", "ርዕስ የሌለው ቡድን", "Garee mataa hin qabne")}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-muted">
-                          <input
-                            type="checkbox"
-                            checked={group.isActive !== false}
-                            onChange={(event) =>
-                              updateOptionGroup(groupIndex, {
-                                isActive: event.target.checked,
-                              })
-                            }
-                            className="rounded border-outline-variant accent-primary"
-                          />
-                          {t("Active", "ንቁ", "Sochii jira")}
-                        </label>
-                        <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-muted">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(group.required)}
-                            onChange={(event) => {
-                              const required = event.target.checked;
-                              updateOptionGroup(groupIndex, {
-                                required,
-                                ...(required
-                                  ? {
-                                      minSelections: Math.max(
-                                        1,
-                                        Number(group.minSelections) || 0,
-                                      ),
-                                    }
-                                  : {}),
-                              });
-                            }}
-                            className="rounded border-outline-variant accent-primary"
-                          />
-                          {t("Required", "ያስፈልጋል", "Barbaachisa")}
-                        </label>
-                        {missingGroupAm > 0 || missingGroupOm > 0 ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-semibold text-on-warning-container">
-                            <AlertTriangle
-                              className="h-2.5 w-2.5"
-                              aria-hidden="true"
-                            />
-                            {t(
-                              `Missing AM: ${missingGroupAm}, OM: ${missingGroupOm}`,
-                              `የጎደለ አማ: ${missingGroupAm}፣ ኦሮ: ${missingGroupOm}`,
-                              `Hafe AM: ${missingGroupAm}, OM: ${missingGroupOm}`,
-                            )}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-success">
-                            <Check className="h-3 w-3" aria-hidden="true" />
-                            {t("Translations complete", "ትርጉሞች ተሟልተዋል", "Hiikni guutameera")}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={groupIndex === 0}
-                        onClick={() => moveOptionGroup(groupIndex, -1)}
-                        aria-label={t(
-                          "Move group up",
-                          "ቡድኑን ወደ ላይ አንቀሳቅስ",
-                          "Garee ol sochoosi",
-                        )}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/60 text-on-surface-muted hover:bg-surface-container disabled:opacity-35"
-                      >
-                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={groupIndex === form.optionGroups.length - 1}
-                        onClick={() => moveOptionGroup(groupIndex, 1)}
-                        aria-label={t(
-                          "Move group down",
-                          "ቡድኑን ወደ ታች አንቀሳቅስ",
-                          "Garee gadi sochoosi",
-                        )}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/60 text-on-surface-muted hover:bg-surface-container disabled:opacity-35"
-                      >
-                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeOptionGroup(groupIndex)}
-                        aria-label={t(
-                          "Remove option group",
-                          "የአማራጭ ቡድን አስወግድ",
-                          "Garee filannoo haqi",
-                        )}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-danger hover:bg-danger-container"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {(
-                      [
-                        {
-                          key: "name",
-                          label: t("Group name (EN)", "የቡድን ስም (EN)", "Maqaa garee (EN)"),
-                        },
-                        {
-                          key: "nameAm",
-                          label: t("Group name (AM)", "የቡድን ስም (AM)", "Maqaa garee (AM)"),
-                        },
-                        {
-                          key: "nameOm",
-                          label: t("Group name (OM)", "የቡድን ስም (OM)", "Maqaa garee (OM)"),
-                        },
-                      ] as const
-                    ).map((field) => (
-                      <div key={field.key}>
-                        <label
-                          htmlFor={`option-group-${groupIndex}-${field.key}`}
-                          className="mb-1 block text-[11px] font-semibold text-on-surface"
-                        >
-                          {field.label}
-                        </label>
-                        <input
-                          id={`option-group-${groupIndex}-${field.key}`}
-                          value={group[field.key] ?? ""}
-                          maxLength={120}
-                          onChange={(event) =>
-                            updateOptionGroup(groupIndex, {
-                              [field.key]: event.target.value,
-                            })
-                          }
-                          className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <details className="rounded-lg border border-outline-variant/40 bg-surface-container-low/40 px-2.5 py-2">
-                    <summary className="cursor-pointer text-[11px] font-semibold text-on-surface-muted">
-                      {t(
-                        "Group description (optional)",
-                        "የቡድን መግለጫ (አማራጭ)",
-                        "Ibsa garee (filannoo)",
-                      )}
-                    </summary>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {(
-                        [
-                          {
-                            key: "description",
-                            label: t("Description (EN)", "መግለጫ (EN)", "Ibsa (EN)"),
-                          },
-                          {
-                            key: "descriptionAm",
-                            label: t("Description (AM)", "መግለጫ (AM)", "Ibsa (AM)"),
-                          },
-                          {
-                            key: "descriptionOm",
-                            label: t("Description (OM)", "መግለጫ (OM)", "Ibsa (OM)"),
-                          },
-                        ] as const
-                      ).map((field) => (
-                        <div key={field.key}>
-                          <label
-                            htmlFor={`option-group-${groupIndex}-${field.key}`}
-                            className="mb-1 block text-[11px] font-semibold text-on-surface"
-                          >
-                            {field.label}
-                          </label>
-                          <input
-                            id={`option-group-${groupIndex}-${field.key}`}
-                            value={group[field.key] ?? ""}
-                            maxLength={300}
-                            onChange={(event) =>
-                              updateOptionGroup(groupIndex, {
-                                [field.key]: event.target.value,
-                              })
-                            }
-                            className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-
-                  <div className="grid grid-cols-2 gap-2 sm:max-w-md">
-                    <div>
-                      <label
-                        htmlFor={`option-group-${groupIndex}-min`}
-                        className="mb-1 block text-[11px] font-semibold text-on-surface"
-                      >
-                        {t("Minimum selections", "አነስተኛ ምርጫ", "Filannoo xiqqaa")}
-                      </label>
-                      <input
-                        id={`option-group-${groupIndex}-min`}
-                        type="number"
-                        min={group.required ? 1 : 0}
-                        max={MAX_OPTIONS_PER_GROUP}
-                        value={group.minSelections ?? 0}
-                        onChange={(event) => {
-                          const next = Math.max(
-                            0,
-                            Math.min(
-                              MAX_OPTIONS_PER_GROUP,
-                              Math.floor(Number(event.target.value) || 0),
-                            ),
-                          );
-                          updateOptionGroup(groupIndex, {
-                            minSelections: group.required
-                              ? Math.max(1, next)
-                              : next,
-                          });
-                        }}
-                        className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`option-group-${groupIndex}-max`}
-                        className="mb-1 block text-[11px] font-semibold text-on-surface"
-                      >
-                        {t("Maximum selections", "ከፍተኛ ምርጫ", "Filannoo guddaa")}
-                      </label>
-                      <input
-                        id={`option-group-${groupIndex}-max`}
-                        type="number"
-                        min={1}
-                        max={MAX_OPTIONS_PER_GROUP}
-                        value={group.maxSelections ?? 1}
-                        onChange={(event) =>
-                          updateOptionGroup(groupIndex, {
-                            maxSelections: Math.max(
-                              1,
-                              Math.min(
-                                MAX_OPTIONS_PER_GROUP,
-                                Math.floor(Number(event.target.value) || 1),
-                              ),
-                            ),
-                          })
-                        }
-                        className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-on-surface-faint">
-                    {t(
-                      "Max 1 shows radio buttons; max above 1 shows checkboxes.",
-                      "ከፍተኛ 1 የራዲዮ አዝራሮችን ያሳያል፤ ከ1 በላይ ደግሞ ምልክት ሳጥኖችን ያሳያል።",
-                      "Guddaan 1 unka raadiyoo agarsiisa; 1 ol immoo saanduqa filannoo agarsiisa.",
-                    )}
-                  </p>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-muted">
-                        {t("Options", "አማራጮች", "Filannoo")}{" "}
-                        <span className="font-normal tabular-nums">
-                          ({group.options.length}/{MAX_OPTIONS_PER_GROUP})
-                        </span>
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        icon={<Plus className="h-3.5 w-3.5" />}
-                        disabled={group.options.length >= MAX_OPTIONS_PER_GROUP}
-                        onClick={() => addGroupOption(groupIndex)}
-                      >
-                        {t("Add option", "አማራጭ ጨምር", "Filannoo dabali")}
-                      </Button>
-                    </div>
-
-                    {group.options.map((option, optionIndex) => (
-                      <div
-                        key={option.id}
-                        className="space-y-2 rounded-lg border border-outline-variant/50 bg-surface-container-low/50 p-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-on-surface-muted">
-                            {t(
-                              `Option ${optionIndex + 1}`,
-                              `አማራጭ ${optionIndex + 1}`,
-                              `Filannoo ${optionIndex + 1}`,
-                            )}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={optionIndex === 0}
-                              onClick={() =>
-                                moveGroupOption(groupIndex, optionIndex, -1)
-                              }
-                              aria-label={t(
-                                "Move option up",
-                                "አማራጩን ወደ ላይ አንቀሳቅስ",
-                                "Filannoo ol sochoosi",
-                              )}
-                              className="flex h-7 w-7 items-center justify-center rounded-md border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-35"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={optionIndex === group.options.length - 1}
-                              onClick={() =>
-                                moveGroupOption(groupIndex, optionIndex, 1)
-                              }
-                              aria-label={t(
-                                "Move option down",
-                                "አማራጩን ወደ ታች አንቀሳቅስ",
-                                "Filannoo gadi sochoosi",
-                              )}
-                              className="flex h-7 w-7 items-center justify-center rounded-md border border-outline-variant/50 text-on-surface-muted hover:bg-surface-container disabled:opacity-35"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={group.options.length <= 1}
-                              onClick={() =>
-                                removeGroupOption(groupIndex, optionIndex)
-                              }
-                              aria-label={t(
-                                "Remove option",
-                                "አማራጭ አስወግድ",
-                                "Filannoo haqi",
-                              )}
-                              className="flex h-7 w-7 items-center justify-center rounded-md text-danger hover:bg-danger-container disabled:opacity-30"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                          {(
-                            [
-                              {
-                                key: "name",
-                                label: t("Option name (EN)", "የአማራጭ ስም (EN)", "Maqaa filannoo (EN)"),
-                              },
-                              {
-                                key: "nameAm",
-                                label: t("Option name (AM)", "የአማራጭ ስም (AM)", "Maqaa filannoo (AM)"),
-                              },
-                              {
-                                key: "nameOm",
-                                label: t("Option name (OM)", "የአማራጭ ስም (OM)", "Maqaa filannoo (OM)"),
-                              },
-                            ] as const
-                          ).map((field) => (
-                            <div key={field.key}>
-                              <label
-                                htmlFor={`option-${groupIndex}-${optionIndex}-${field.key}`}
-                                className="mb-1 block text-[11px] font-semibold text-on-surface"
-                              >
-                                {field.label}
-                              </label>
-                              <input
-                                id={`option-${groupIndex}-${optionIndex}-${field.key}`}
-                                value={option[field.key] ?? ""}
-                                maxLength={120}
-                                onChange={(event) =>
-                                  updateGroupOption(groupIndex, optionIndex, {
-                                    [field.key]: event.target.value,
-                                  })
-                                }
-                                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
-                              />
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                          <div className="w-32">
-                            <label
-                              htmlFor={`option-${groupIndex}-${optionIndex}-delta`}
-                              className="mb-1 block text-[11px] font-semibold text-on-surface"
-                            >
-                              {t("Extra price (ETB)", "ተጨማሪ ዋጋ (ብር)", "Gatii dabalataa (ETB)")}
-                            </label>
-                            <input
-                              id={`option-${groupIndex}-${optionIndex}-delta`}
-                              type="number"
-                              min={0}
-                              max={1_000_000}
-                              step="0.01"
-                              value={option.priceDelta ?? 0}
-                              onChange={(event) =>
-                                updateGroupOption(groupIndex, optionIndex, {
-                                  priceDelta: Math.max(
-                                    0,
-                                    Number(event.target.value) || 0,
-                                  ),
-                                })
-                              }
-                              className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
-                            />
-                          </div>
-                          <label className="inline-flex items-center gap-1.5 pb-1.5 text-xs font-semibold text-on-surface">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(option.isDefault)}
-                              onChange={(event) =>
-                                setGroupOptionDefault(
-                                  groupIndex,
-                                  optionIndex,
-                                  event.target.checked,
-                                )
-                              }
-                              className="rounded border-outline-variant accent-primary"
-                            />
-                            {t("Default", "ነባሪ", "Durtii")}
-                          </label>
-                          <label className="inline-flex items-center gap-1.5 pb-1.5 text-xs font-semibold text-on-surface">
-                            <input
-                              type="checkbox"
-                              checked={option.isAvailable !== false}
-                              onChange={(event) =>
-                                updateGroupOption(groupIndex, optionIndex, {
-                                  isAvailable: event.target.checked,
-                                })
-                              }
-                              className="rounded border-outline-variant accent-primary"
-                            />
-                            {t("Available", "ይገኛል", "Argama")}
-                          </label>
-                          {((!option.nameAm || !option.nameAm.trim()) ||
-                            (!option.nameOm || !option.nameOm.trim())) && (
-                            <span className="pb-1.5 text-[10px] font-semibold text-warning">
-                              {t(
-                                "AM/OM name missing",
-                                "የአማ/ኦሮ ስም የለም",
-                                "Maqaan AM/OM hin jiru",
-                              )}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {groupIssues.length > 0 && (
-                    <ul
-                      aria-live="polite"
-                      className="space-y-1 rounded-lg border border-danger/30 bg-danger-container/50 px-2.5 py-2 text-[11px] font-medium text-on-danger-container"
-                    >
-                      {groupIssues.map((issue, issueIndex) => (
-                        <li
-                          key={`${issue.code}-${issueIndex}`}
-                          className="flex items-start gap-1.5"
-                        >
-                          <AlertTriangle
-                            className="mt-0.5 h-3 w-3 shrink-0"
-                            aria-hidden="true"
-                          />
-                          {describeOptionIssue(issue)}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <FoodOptionsEditor
+            groups={form.optionGroups}
+            issues={optionIssues}
+            issuesByGroup={optionIssuesByGroup}
+            translation={optionTranslation}
+            onAddGroup={addOptionGroup}
+            onUpdateGroup={updateOptionGroup}
+            onRemoveGroup={removeOptionGroup}
+            onMoveGroup={moveOptionGroup}
+            onAddOption={addGroupOption}
+            onRemoveOption={removeGroupOption}
+            onMoveOption={moveGroupOption}
+            onUpdateOption={updateGroupOption}
+            onSetOptionDefault={setGroupOptionDefault}
+          />
 
           {/* Related dishes */}
-          <div className="space-y-2 rounded-xl border border-outline-variant/50 bg-surface-container-low/40 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-muted">
-                {t("Goes well with", "ከዚህ ጋር ይስማማል", "Wajjin ni walsima")}{" "}
-                <span className="font-normal text-on-surface-faint tabular-nums">
-                  ({form.relatedFoodIds.length}/{MAX_RELATED_FOODS})
-                </span>
-              </h3>
-              <p className="text-[11px] text-on-surface-faint">
-                {t(
-                  "Curated pairings from this branch. Empty falls back to popular picks.",
-                  "ከዚህ ቅርንጫፍ የተመረጡ ጥምሮች። ባዶ ከሆነ ተወዳጅ ምርጦች ይታያሉ።",
-                  "Cimoonni damee kanaa irraa filataman. Duwwaa ta'ee durtii filannoo jaallatamoo agarsiisa.",
-                )}
-              </p>
-            </div>
-
-            {form.relatedFoodIds.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {selectedPairings.map(({ id, food }) => (
-                  <span
-                    key={id}
-                    className="inline-flex items-center gap-1 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-1 text-xs font-semibold text-on-surface"
-                  >
-                    {food
-                      ? t(food.name, food.nameAm, food.nameOm)
-                      : t("Unavailable item", "የማይገኝ እቃ", "Meeshaa hin argamne")}
-                    <button
-                      type="button"
-                      onClick={() => removeRelatedFood(id)}
-                      aria-label={t(
-                        "Remove paired dish",
-                        "የተጣመረውን ምግብ አስወግድ",
-                        "Nyaata walsimsiise haqi",
-                      )}
-                      className="ml-0.5 rounded-full p-0.5 text-on-surface-muted hover:bg-surface-container hover:text-danger"
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="food-related-picker"
-                className="mb-1 block text-[11px] font-semibold text-on-surface"
-              >
-                {t("Add a paired dish", "የተጣመረ ምግብ ጨምር", "Nyaata walsimsiisu dabali")}
-              </label>
-              <select
-                id="food-related-picker"
-                value=""
-                disabled={
-                  form.relatedFoodIds.length >= MAX_RELATED_FOODS ||
-                  pairingCandidates.length === 0
-                }
-                onChange={(event) => addRelatedFood(event.target.value)}
-                className="w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-2.5 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-55"
-              >
-                <option value="">
-                  {allFoodsQuery.isLoading
-                    ? t("Loading dishes…", "ምግቦችን በመጫን ላይ…", "Nyaatota fe'aa jira…")
-                    : form.relatedFoodIds.length >= MAX_RELATED_FOODS
-                      ? t(
-                          "Maximum pairings selected",
-                          "ከፍተኛው የጥምሮች ብዛት ተመርጧል",
-                          "Baay'inni cimaa filatame ga'eera",
-                        )
-                      : pairingCandidates.length === 0
-                        ? t(
-                            "No other dishes on this branch",
-                            "በዚህ ቅርንጫፍ ሌላ ምግብ የለም",
-                            "Damee kana irratti nyaanni biraa hin jiru",
-                          )
-                        : t(
-                            "Choose a dish…",
-                            "ምግብ ይምረጡ…",
-                            "Nyaata filadhu…",
-                          )}
-                </option>
-                {pairingCandidates
-                  .filter((food) => !form.relatedFoodIds.includes(food.id))
-                  .map((food) => (
-                    <option key={food.id} value={food.id}>
-                      {t(food.name, food.nameAm, food.nameOm)}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
+          <FoodRelatedDishesSection
+            relatedFoodIds={form.relatedFoodIds}
+            selectedPairings={selectedPairings}
+            pairingCandidates={pairingCandidates}
+            loading={allFoodsQuery.isLoading}
+            onAdd={addRelatedFood}
+            onRemove={removeRelatedFood}
+          />
 
           {/* Images */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-on-surface">
-                {t("Photos", "ፎቶዎች", "Suuraawwan")}{" "}
-                <span className="font-normal text-on-surface-faint">
-                  ({totalImages}/{MAX_IMAGES})
-                </span>
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                icon={<ImageIcon className="w-3.5 h-3.5" />}
-                disabled={totalImages >= MAX_IMAGES}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {t("Add photos", "ፎቶዎች ጨምር", "Suuraawwan dabali")}
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  handleFilesSelected(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-
-            {totalImages === 0 ? (
-              <p className="text-[11px] text-on-surface-faint">
-                {t(
-                  "No photos yet. The first photo is used on the menu card.",
-                  "እስካሁን ፎቶ የለም። የመጀመሪያው ፎቶ በምናሌ ካርድ ላይ ይጠቀማል።",
-                  "Ammaaf suuraan hin jiru. Suuraan jalqabaa kaardii menyuu irratti fayyadama.",
-                )}
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {gallery.map((item, index) => {
-                  const isPrimary = index === 0;
-                  return (
-                    <div
-                      key={item.key}
-                      draggable
-                      onDragStart={(event) =>
-                        handleImageDragStart(event, index)
-                      }
-                      onDragOver={(event) => {
-                        if (imageDragIndex === null) return;
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = "move";
-                        if (imageDragOverIndex !== index) {
-                          setImageDragOverIndex(index);
-                        }
-                      }}
-                      onDrop={(event) => handleImageDrop(event, index)}
-                      onDragEnd={() => {
-                        setImageDragIndex(null);
-                        setImageDragOverIndex(null);
-                      }}
-                      className={`group relative aspect-[4/3] overflow-hidden rounded-xl border bg-surface-container ${
-                        imageDragIndex === index ? "opacity-50" : ""
-                      } ${
-                        imageDragOverIndex === index
-                          ? "border-primary ring-2 ring-primary/30"
-                          : "border-outline-variant/50"
-                      }`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                      {isPrimary && (
-                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-on-primary shadow-sm">
-                          <Star
-                            className="h-2.5 w-2.5 fill-current"
-                            aria-hidden="true"
-                          />
-                          {t("Primary", "ዋና", "Jalqabaa")}
-                        </span>
-                      )}
-                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-0.5 bg-black/65 p-1 backdrop-blur-xs">
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            disabled={index === 0}
-                            onClick={() => moveGalleryItem(index, index - 1)}
-                            aria-label={t(
-                              "Move photo left",
-                              "ፎቶውን ወደ ግራ አንቀሳቅስ",
-                              "Suuraa gara bitaatti sochoosi",
-                            )}
-                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
-                          >
-                            <ArrowLeft
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isPrimary}
-                            onClick={() => setPrimaryGalleryItem(index)}
-                            aria-label={t(
-                              "Set as primary photo",
-                              "እንደ ዋና ፎቶ አድርግ",
-                              "Akka suuraa jalqabaatti godhi",
-                            )}
-                            title={t(
-                              "Set as primary photo",
-                              "እንደ ዋና ፎቶ አድርግ",
-                              "Akka suuraa jalqabaatti godhi",
-                            )}
-                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
-                          >
-                            <Star
-                              className={`h-3.5 w-3.5 ${isPrimary ? "fill-current" : ""}`}
-                              aria-hidden="true"
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={index === gallery.length - 1}
-                            onClick={() => moveGalleryItem(index, index + 1)}
-                            aria-label={t(
-                              "Move photo right",
-                              "ፎቶውን ወደ ቀኝ አንቀሳቅስ",
-                              "Suuraa gara mirgaatti sochoosi",
-                            )}
-                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-white/20 disabled:opacity-30"
-                          >
-                            <ArrowRight
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-0.5">
-                          <GripVertical
-                            className="h-3.5 w-3.5 cursor-grab text-white/60"
-                            aria-hidden="true"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeGalleryItem(item.key)}
-                            aria-label={t(
-                              "Remove photo",
-                              "ፎቶ አስወግድ",
-                              "Suuraa haqi",
-                            )}
-                            className="flex h-6 w-6 items-center justify-center rounded text-white/90 transition-colors hover:bg-danger"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {totalImages > 0 && (
-              <p className="text-[11px] text-on-surface-faint">
-                {t(
-                  "Drag to reorder, or use the arrows. The first photo is the card cover.",
-                  "ለማደራጀት ይጎትቱ ወይም ቀስቶችን ይጠቀሙ። የመጀመሪያው ፎቶ የካርድ ሽፋን ነው።",
-                  "Tartiibessuuf harkisi yookiin xiyyaara fayyadami. Suuraan jalqabaa qaama kaardii ti.",
-                )}
-              </p>
-            )}
-          </div>
+          <FoodImagesSection
+            gallery={gallery}
+            maxImages={MAX_IMAGES}
+            onFilesSelected={handleFilesSelected}
+            onMoveItem={moveGalleryItem}
+            onSetPrimary={setPrimaryGalleryItem}
+            onRemoveItem={removeGalleryItem}
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
