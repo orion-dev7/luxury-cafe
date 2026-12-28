@@ -211,7 +211,7 @@ devices.
 ## Phase 9G — QA, accessibility and launch verification
 
 Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
-(frontend lint/types/185 tests/build, backend types/19 pure suites/194 tests/build).
+(frontend lint/types/186 tests/build, backend types/19 pure suites/194 tests/build).
 These items need a human/browser or real environment:
 
 - [ ] **Run the manual QA matrix** in `docs/rebuild/phase-9-qa.md` §7:

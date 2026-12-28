@@ -98,6 +98,9 @@ export async function fetcher<T>(
         window.location.pathname.startsWith("/admin") &&
         window.location.pathname !== "/admin/login"
       ) {
+        // Full navigation clears client state after the session expires;
+        // this fetch wrapper has no access to the Next.js router here.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = "/admin/login";
       }
     }

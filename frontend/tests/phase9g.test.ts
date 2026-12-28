@@ -368,6 +368,42 @@ describe("payment rejection flow", () => {
   });
 });
 
+describe("checkout section decomposition", () => {
+  it("keeps progress and order summary as isolated components", () => {
+    const page = read("app/checkout/page.tsx");
+    expect(page).toContain(
+      'import CheckoutProgress from "@/components/customer/checkout/CheckoutProgress";',
+    );
+    expect(page).toContain(
+      'import OrderSummaryContent from "@/components/customer/checkout/OrderSummaryContent";',
+    );
+    expect(page.match(/<CheckoutProgress\b/g)).toHaveLength(1);
+    expect(page.match(/<OrderSummaryContent\b/g)).toHaveLength(2);
+    expect(page).not.toContain("function CheckoutProgress");
+    expect(page).not.toContain("function SummaryContent");
+    expect(page).not.toContain("interface SummaryContentProps");
+
+    const progress = read(
+      "components/customer/checkout/CheckoutProgress.tsx",
+    );
+    expect(progress).toContain(
+      "export default function CheckoutProgress(",
+    );
+    expect(progress).toContain('aria-current={isCurrent ? "step" : undefined}');
+    expect(progress).toContain("Checkout progress");
+
+    const summary = read(
+      "components/customer/checkout/OrderSummaryContent.tsx",
+    );
+    expect(summary).toContain(
+      "export default function OrderSummaryContent(",
+    );
+    expect(summary).toContain("export interface SummaryContentProps");
+    expect(summary).toContain("All prices include");
+    expect(summary).toContain("onRetry");
+  });
+});
+
 describe("admin settings section decomposition", () => {
   it("keeps device preferences and telegram pairing as isolated sections", () => {
     const page = read("app/admin/settings/page.tsx");

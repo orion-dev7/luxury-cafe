@@ -257,6 +257,9 @@ export function useAdminSSE(branchId: string | undefined) {
           signal: controller.signal,
         });
         if (ticketResponse.status === 401 && typeof window !== "undefined") {
+          // Full navigation clears client state after the session expires;
+          // this hook runs outside the Next.js router context.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = "/admin/login";
           return;
         }
