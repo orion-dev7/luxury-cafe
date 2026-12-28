@@ -104,7 +104,9 @@ Environment: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:5001`).
 
 - Customer menu: `http://localhost:4000/` (branch picker when more than one
   branch exists; `/?branchId=<id>` opens a branch directly).
-- Admin: `http://localhost:4000/admin/login`.
+- Admin: `http://localhost:4000/admin/login`. Signed-in staff can change their
+  own password from the key button beside Log out in the sidebar; the current
+  device stays signed in while other sessions are revoked.
 - Payment verification UI is at `/admin/payments`; order board at `/admin/orders`.
 
 ## Checks

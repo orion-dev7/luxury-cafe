@@ -157,6 +157,32 @@ describe("Phase 9G accessibility audit", () => {
     expect(checkout).toContain("aria-describedby=");
     expect(checkout).toContain('role="alert"');
   });
+
+  it("wires the change-password dialog with inline errors and trilingual controls", () => {
+    const dialog = read("components/admin/ChangePasswordDialog.tsx");
+    expect(dialog).toContain("aria-invalid=");
+    expect(dialog).toContain("aria-describedby=");
+    expect(dialog).toContain('role="alert"');
+    expect(dialog).toContain('error.code === "INVALID_CURRENT_PASSWORD"');
+    expect(dialog).toContain('router.replace("/admin/login")');
+    expect(dialog).toContain('t("Change password"');
+    expect(dialog).toContain('t("Current password"');
+
+    const client = read("lib/api/client.ts");
+    expect(client).toContain("skipAuthRedirect?: boolean");
+    expect(client).toContain("!config?.skipAuthRedirect");
+    const adminApi = read("lib/api/admin.ts");
+    expect(adminApi).toContain("skipAuthRedirect: true");
+
+    const adminShell = read("components/admin/AdminShell.tsx");
+    expect(adminShell).toContain(
+      'dynamic(() => import("./ChangePasswordDialog")',
+    );
+    expect(adminShell).not.toMatch(/^import ChangePasswordDialog/m);
+    expect(adminShell).toContain("{passwordOpen && (");
+    expect(adminShell).toContain("h-11 w-11");
+    expect(adminShell).toContain('t(\n                  "Change password"');
+  });
 });
 
 describe("Phase 9G trilingual audit", () => {

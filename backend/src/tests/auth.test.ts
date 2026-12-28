@@ -113,4 +113,30 @@ describe('Authentication API', () => {
       .set('Cookie', newCookie);
     expect(currentSession.statusCode).toEqual(200);
   });
+
+  it('rejects an incorrect current password with an identifiable code', async () => {
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@test.com', password: 'password123' });
+    const cookie = sessionCookieOf(loginRes);
+
+    const changeRes = await request(app)
+      .patch('/api/auth/password')
+      .set('Cookie', cookie)
+      .send({ currentPassword: 'wrongpassword', newPassword: 'newpassword456' });
+
+    expect(changeRes.statusCode).toEqual(401);
+    expect(changeRes.body).toMatchObject({
+      success: false,
+      code: 'INVALID_CURRENT_PASSWORD',
+    });
+
+    // The old password must still work and the session must stay valid.
+    const loginAgain = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@test.com', password: 'password123' });
+    expect(loginAgain.statusCode).toEqual(200);
+    const meRes = await request(app).get('/api/auth/me').set('Cookie', cookie);
+    expect(meRes.statusCode).toEqual(200);
+  });
 });

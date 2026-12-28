@@ -41,10 +41,19 @@ export function mapObjectId<T>(value: T): T {
   return value;
 }
 
+export interface FetcherConfig {
+  unwrap?: boolean;
+  /**
+   * Skip the global 401 redirect. Used by calls such as change-password where
+   * a 401 may be an inline validation error rather than an expired session.
+   */
+  skipAuthRedirect?: boolean;
+}
+
 export async function fetcher<T>(
   endpoint: string,
   options: RequestInit = {},
-  config?: { unwrap?: boolean }
+  config?: FetcherConfig
 ): Promise<T> {
   const headers = new Headers(options.headers);
 
@@ -80,7 +89,11 @@ export async function fetcher<T>(
       .json()
       .catch(() => ({ message: "An error occurred" }));
 
-    if (response.status === 401 && typeof window !== "undefined") {
+    if (
+      response.status === 401 &&
+      !config?.skipAuthRedirect &&
+      typeof window !== "undefined"
+    ) {
       if (
         window.location.pathname.startsWith("/admin") &&
         window.location.pathname !== "/admin/login"

@@ -56,6 +56,11 @@ import {
   itemOptionName,
   itemOptionSummary,
 } from "@/lib/orderDisplay";
+import {
+  MIN_PASSWORD_LENGTH,
+  firstPasswordChangeErrorField,
+  validatePasswordChange,
+} from "@/lib/passwordChange";
 
 const MINUTE = 60_000;
 const NOW = new Date("2026-06-15T12:00:00.000Z");
@@ -877,6 +882,58 @@ describe("payment review helpers", () => {
     expect(
       latestAttemptOf({ latestAttempt: null, paymentAttempts: [] }),
     ).toBeNull();
+  });
+});
+
+describe("admin password change validation", () => {
+  it("mirrors backend length and confirmation rules", () => {
+    expect(MIN_PASSWORD_LENGTH).toBe(6);
+    expect(
+      validatePasswordChange({
+        currentPassword: "oldpass",
+        newPassword: "newpass",
+        confirmPassword: "newpass",
+      }),
+    ).toEqual({});
+  });
+
+  it("requires all fields and reports the first invalid field in order", () => {
+    const errors = validatePasswordChange({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    expect(errors).toEqual({
+      currentPassword: "required",
+      newPassword: "required",
+      confirmPassword: "required",
+    });
+    expect(firstPasswordChangeErrorField(errors)).toBe("currentPassword");
+  });
+
+  it("rejects short, unchanged and mismatched passwords", () => {
+    const tooShort = validatePasswordChange({
+      currentPassword: "oldpass",
+      newPassword: "short",
+      confirmPassword: "short",
+    });
+    expect(tooShort.newPassword).toBe("tooShort");
+
+    const same = validatePasswordChange({
+      currentPassword: "samepass",
+      newPassword: "samepass",
+      confirmPassword: "samepass",
+    });
+    expect(same.newPassword).toBe("sameAsCurrent");
+
+    const mismatch = validatePasswordChange({
+      currentPassword: "oldpass",
+      newPassword: "newpass1",
+      confirmPassword: "newpass2",
+    });
+    expect(mismatch).toEqual({ confirmPassword: "mismatch" });
+    expect(firstPasswordChangeErrorField(mismatch)).toBe("confirmPassword");
+    expect(firstPasswordChangeErrorField({})).toBeNull();
   });
 });
 

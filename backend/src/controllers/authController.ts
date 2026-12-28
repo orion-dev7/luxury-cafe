@@ -86,7 +86,11 @@ export const changePassword = async (req: Request, res: Response) => {
     }
 
     if (!(await user.comparePassword(currentPassword))) {
-      return res.status(401).json({ success: false, message: 'Current password incorrect' });
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_CURRENT_PASSWORD',
+        message: 'Current password incorrect',
+      });
     }
 
     user.passwordHash = newPassword;

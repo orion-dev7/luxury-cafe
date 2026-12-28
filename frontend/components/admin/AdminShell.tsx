@@ -18,7 +18,19 @@ const CommandPalette = dynamic(() => import("./CommandPalette"), {
   ssr: false,
 });
 
-import { LogOut, Menu, Search, X, Store, ShieldAlert } from "lucide-react";
+const ChangePasswordDialog = dynamic(() => import("./ChangePasswordDialog"), {
+  ssr: false,
+});
+
+import {
+  LogOut,
+  Menu,
+  Search,
+  X,
+  Store,
+  ShieldAlert,
+  KeyRound,
+} from "lucide-react";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { USER_ROLE_LABELS, labelOf } from "@/lib/labels";
 
@@ -71,6 +83,7 @@ function AdminShellInner({
   const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const isMobile = useSyncExternalStore(
     subscribeMobile,
     getMobileSnapshot,
@@ -489,15 +502,37 @@ function AdminShellInner({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex h-11 w-11 items-center justify-center text-danger hover:bg-danger-container rounded-lg transition-colors"
-              title={t("Log out", "ውጣ", "Ba'i")}
-              aria-label={t("Log out", "ውጣ", "Ba'i")}
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPasswordOpen(true);
+                  closeMobileMenu();
+                }}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                title={t(
+                  "Change password",
+                  "የይለፍ ቃል ቀይር",
+                  "Jecha darbii jijjiiri",
+                )}
+                aria-label={t(
+                  "Change password",
+                  "የይለፍ ቃል ቀይር",
+                  "Jecha darbii jijjiiri",
+                )}
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-container"
+                title={t("Log out", "ውጣ", "Ba'i")}
+                aria-label={t("Log out", "ውጣ", "Ba'i")}
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -724,6 +759,9 @@ function AdminShellInner({
       <AdminNotificationToast toast={toast} onDismiss={() => setToast(null)} />
       {paletteOpen && (
         <CommandPalette open onOpenChange={setPaletteOpen} />
+      )}
+      {passwordOpen && (
+        <ChangePasswordDialog onClose={() => setPasswordOpen(false)} />
       )}
     </div>
   );

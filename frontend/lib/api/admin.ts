@@ -318,10 +318,14 @@ export const adminApi = {
   getMe: () => fetcher<AdminUser>("/api/auth/me"),
 
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
-    fetcher<null>("/api/auth/password", {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
+    fetcher<null>(
+      "/api/auth/password",
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      },
+      { skipAuthRedirect: true },
+    ),
 
   /* Branches */
   getBranches: () => fetcher<Branch[]>("/api/admin/branches"),
