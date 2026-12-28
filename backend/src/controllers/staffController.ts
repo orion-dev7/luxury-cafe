@@ -113,8 +113,18 @@ export const updateStaff = async (req: Request, res: Response) => {
     if (req.body.branchIds !== undefined) {
       target.branchIds = idsOf(req.body.branchIds) as any;
     }
-    if (req.body.isActive !== undefined) target.isActive = req.body.isActive;
-    if (req.body.password) target.passwordHash = req.body.password;
+    let revokeSessions = false;
+    if (req.body.isActive !== undefined) {
+      if (req.body.isActive === false && target.isActive !== false) revokeSessions = true;
+      target.isActive = req.body.isActive;
+    }
+    if (req.body.password) {
+      target.passwordHash = req.body.password;
+      revokeSessions = true;
+    }
+    if (revokeSessions) {
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+    }
 
     await target.save();
 

@@ -19,7 +19,6 @@ export interface AdminUser {
 
 export interface AuthResponse {
   admin: AdminUser;
-  token: string;
 }
 
 /* ─── Branch & settings ─────────────────────────────────────────────── */

@@ -12,38 +12,18 @@ import {
   processDueDeliveries,
   startOutboxWorker,
 } from './services/notify/worker';
+import { validateProductionConfig } from './config/startupChecks';
 
 const PORT = env.PORT;
 
-const isWeakJwtSecret = (secret: string): boolean => {
-  const normalized = secret.trim().toLowerCase();
-  if (normalized.length < 32) return true;
-  if (
-    normalized === 'dev-secret-do-not-use-in-prod' ||
-    normalized === 'secret' ||
-    normalized === 'jwt-secret' ||
-    normalized === 'change-me' ||
-    normalized === 'changeme' ||
-    normalized === 'change-me-to-a-long-random-string'
-  ) {
-    return true;
-  }
-  return /change-me|dev-secret|do-not-use/.test(normalized);
-};
-
 const startServer = async () => {
-  if (env.NODE_ENV === 'production') {
-    if (isWeakJwtSecret(env.JWT_SECRET)) {
-      console.error(
-        '[server] JWT_SECRET is missing, too short (<32 chars) or a placeholder. Refusing to start in production.'
-      );
-      process.exit(1);
+  const configErrors = validateProductionConfig(env);
+  if (configErrors.length > 0) {
+    for (const message of configErrors) {
+      console.error(`[server] ${message}`);
     }
-    if (!env.CORS_ORIGINS.trim()) {
-      console.warn(
-        '[server] WARNING: CORS_ORIGINS is empty in production — all origins are allowed. Set the comma-separated allowlist.'
-      );
-    }
+    console.error('[server] Refusing to start with invalid production configuration.');
+    process.exit(1);
   }
 
   await connectDB();

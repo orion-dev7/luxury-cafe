@@ -238,8 +238,12 @@ function AdminShellInner({
           ? t("Select a branch to receive live updates", "ቀጥታ ዝማኔዎችን ለመቀበል ቅርንጫፍ ይምረጡ", "Haaromsa kallattii fudhachuuf damee filadhu")
           : t("Disconnected — reconnecting…", "ተቋርጧል — በድጋሚ በመገናኘት ላይ…", "Citemeera — irra deebi'amee wal qunnamaa jira…");
 
-  const handleLogout = () => {
-    localStorage.removeItem("admin_token");
+  const handleLogout = async () => {
+    try {
+      await adminApi.logout();
+    } catch {
+      /* session may already be expired — still leave the admin UI */
+    }
     queryClient.clear();
     router.replace("/admin/login");
   };
@@ -739,13 +743,6 @@ export default function AdminShell({ children }: AdminShellProps) {
 
   const isLoginPage = pathname === "/admin/login";
 
-  const token =
-    isMounted && typeof window !== "undefined"
-      ? localStorage.getItem("admin_token")
-      : null;
-
-  const isAuthorized = isLoginPage || Boolean(token);
-
   const {
     data: userProfile,
     isLoading: isUserLoading,
@@ -753,34 +750,25 @@ export default function AdminShell({ children }: AdminShellProps) {
   } = useQuery({
     queryKey: ["adminUser"],
     queryFn: adminApi.getMe,
-    enabled: Boolean(token) && !isLoginPage,
+    enabled: isMounted && !isLoginPage,
     retry: false,
   });
 
   const role = userProfile?.role ?? null;
 
-  /* Authentication guard. */
+  /* Authentication guard: any missing/invalid session returns to login. */
   useEffect(() => {
-    if (isMounted && !isLoginPage && !token) {
-      router.replace("/admin/login");
-    }
-  }, [isMounted, isLoginPage, token, router]);
-
-  /* Reject missing/invalid profiles. */
-  useEffect(() => {
-    if (!isMounted || isLoginPage || !token || isUserLoading) {
+    if (!isMounted || isLoginPage || isUserLoading) {
       return;
     }
 
     if (isUserError || !userProfile || !role) {
-      localStorage.removeItem("admin_token");
       queryClient.clear();
       router.replace("/admin/login");
     }
   }, [
     isMounted,
     isLoginPage,
-    token,
     isUserLoading,
     isUserError,
     userProfile,
@@ -795,7 +783,7 @@ export default function AdminShell({ children }: AdminShellProps) {
   }
 
   /* Loading/authentication state. */
-  if (!isMounted || !isAuthorized || isUserLoading) {
+  if (!isMounted || isUserLoading || isUserError) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <div
@@ -835,8 +823,12 @@ export default function AdminShell({ children }: AdminShellProps) {
           </p>
           <button
             type="button"
-            onClick={() => {
-              localStorage.removeItem("admin_token");
+            onClick={async () => {
+              try {
+                await adminApi.logout();
+              } catch {
+                /* session may already be expired */
+              }
               queryClient.clear();
               router.replace("/admin/login");
             }}

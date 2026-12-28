@@ -46,17 +46,10 @@ export async function fetcher<T>(
   options: RequestInit = {},
   config?: { unwrap?: boolean }
 ): Promise<T> {
-  const token =
-    typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
-
   const headers = new Headers(options.headers);
 
   if (!(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
-  }
-
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
   }
 
   const selectedBranchId =
@@ -67,9 +60,12 @@ export async function fetcher<T>(
 
   const baseUrl = resolveApiBaseUrl();
 
+  // Admin auth is an HttpOnly cookie set by the API origin. `include` is
+  // required because the frontend and API may run on different origins/ports.
   const fetchOptions: RequestInit = {
     ...options,
     headers,
+    credentials: options.credentials ?? "include",
   };
 
   // Prevent Next.js from caching API requests aggressively during SSR
@@ -85,8 +81,6 @@ export async function fetcher<T>(
       .catch(() => ({ message: "An error occurred" }));
 
     if (response.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("admin_token");
-
       if (
         window.location.pathname.startsWith("/admin") &&
         window.location.pathname !== "/admin/login"

@@ -87,15 +87,6 @@ export function useAdminSSE(branchId: string | undefined) {
       return;
     }
 
-    const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem("admin_token") || ""
-        : "";
-    if (!token) {
-      setConnectionStatus("idle");
-      return;
-    }
-
     const API_BASE_URL =
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
     let cancelled = false;
@@ -257,14 +248,18 @@ export function useAdminSSE(branchId: string | undefined) {
       try {
         const ticketResponse = await fetch(`${API_BASE_URL}/api/admin/sse-ticket`, {
           method: "POST",
+          credentials: "include",
           headers: {
-            Authorization: `Bearer ${token}`,
             "x-branch-id": branchId,
             "Content-Type": "application/json",
           },
           body: "{}",
           signal: controller.signal,
         });
+        if (ticketResponse.status === 401 && typeof window !== "undefined") {
+          window.location.href = "/admin/login";
+          return;
+        }
         const ticketBody = await ticketResponse.json().catch(() => null);
         const ticket = ticketBody?.data?.ticket;
         if (!ticketResponse.ok || typeof ticket !== "string" || !ticket) {
@@ -281,6 +276,7 @@ export function useAdminSSE(branchId: string | undefined) {
 
         const response = await fetch(url.toString(), {
           headers,
+          credentials: "include",
           signal: controller.signal,
         });
 

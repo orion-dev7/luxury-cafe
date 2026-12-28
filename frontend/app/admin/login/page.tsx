@@ -33,8 +33,7 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      const res = await adminApi.login({ email, password });
-      localStorage.setItem("admin_token", res.token);
+      await adminApi.login({ email, password });
       router.push("/admin");
     } catch (err: unknown) {
       console.error("Admin sign-in failed", err);

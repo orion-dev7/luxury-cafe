@@ -43,6 +43,7 @@ const allowedOrigins = (env.CORS_ORIGINS ?? '')
   .filter(Boolean);
 app.use(
   cors({
+    credentials: true,
     origin:
       allowedOrigins.length > 0
         ? (origin, callback) => {

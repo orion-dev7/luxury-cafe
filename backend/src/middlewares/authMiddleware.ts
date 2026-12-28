@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import User, { IUser, UserRole } from '../models/User';
 import Branch from '../models/Branch';
 import { env } from '../config/env';
+import { getAdminSessionToken } from '../utils/adminSession';
 
 declare global {
   namespace Express {
@@ -16,13 +17,19 @@ declare global {
 
 interface JwtPayload {
   id: string;
+  v?: number;
 }
 
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
   let token: string | undefined;
 
+  // Cookie is the primary browser session; Bearer remains supported for
+  // scripted clients/tests but is never issued to the browser UI.
   if (req.headers.authorization?.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
+  }
+  if (!token) {
+    token = getAdminSessionToken(req);
   }
 
   if (!token) {
@@ -35,6 +42,10 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
+    }
+
+    if ((decoded.v ?? 0) !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({ success: false, message: 'Not authorized, session expired' });
     }
 
     req.user = user;

@@ -74,7 +74,10 @@ Everything the code cannot do for you. Details and context live in
     make the production server refuse to boot (generate with
     `openssl rand -base64 48`)
   - `CORS_ORIGINS` — comma-separated allowed browser origins (required in
-    production; a blank value logs a warning and allows all origins)
+    production; the server refuses to boot when blank). If the admin UI and API
+    are on different sites (not just subdomains), also set
+    `ADMIN_COOKIE_SAMESITE=none` (HTTPS required); subdomain deployments work
+    with the default `lax`.
   - `PUBLIC_BASE_URL`, `ADMIN_BASE_URL` (customer/admin URLs used in QR codes and links)
   - `API_BASE_URL` (public API origin, used for the SMS DLR callback URL)
   - `AFROMESSAGE_DLR_SECRET` (optional shared secret for the SMS DLR callback)
@@ -208,7 +211,7 @@ devices.
 ## Phase 9G — QA, accessibility and launch verification
 
 Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
-(frontend lint/types/172 tests/build, backend types/16 pure suites/174 tests/build).
+(frontend lint/types/172 tests/build, backend types/17 pure suites/180 tests/build).
 These items need a human/browser or real environment:
 
 - [ ] **Run the manual QA matrix** in `docs/rebuild/phase-9-qa.md` §7:

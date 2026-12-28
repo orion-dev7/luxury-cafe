@@ -520,20 +520,17 @@ export const adminApi = {
   getTableQrSheet: () => fetcher<TableQrSheet>("/api/admin/tables/qr-sheet"),
 
   getTableQrBlob: async (id: string): Promise<Blob> => {
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
     const branchId =
       typeof window !== "undefined"
         ? localStorage.getItem("selectedBranchId")
         : null;
 
     const headers = new Headers();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
     if (branchId) headers.set("x-branch-id", branchId);
 
     const response = await fetch(
       `${resolveApiBaseUrl()}/api/admin/tables/${id}/qr`,
-      { headers, cache: "no-store" },
+      { headers, cache: "no-store", credentials: "include" },
     );
 
     if (!response.ok) {
@@ -642,15 +639,12 @@ export const adminApi = {
     type: ReportExportType,
     params?: ReportQueryParams,
   ): Promise<Blob> => {
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
     const branchId =
       typeof window !== "undefined"
         ? localStorage.getItem("selectedBranchId")
         : null;
 
     const headers = new Headers();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
     if (branchId) headers.set("x-branch-id", branchId);
 
     const response = await fetch(
@@ -659,7 +653,7 @@ export const adminApi = {
         to: params?.to,
         compare: params?.compare ? true : undefined,
       })}`,
-      { headers },
+      { headers, credentials: "include" },
     );
 
     if (!response.ok) {

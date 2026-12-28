@@ -23,6 +23,10 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5001),
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/digital_menu'),
   JWT_SECRET: z.string().min(1).default('dev-secret-do-not-use-in-prod'),
+  /** Admin session lifetime (and JWT expiry) in hours. */
+  ADMIN_SESSION_HOURS: z.coerce.number().int().positive().max(168).default(12),
+  /** SameSite policy for the admin session cookie. Use `none` only for cross-site HTTPS deployments. */
+  ADMIN_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   CORS_ORIGINS: z.string().default(''),
   CLOUDINARY_CLOUD_NAME: z.string().default(''),
   CLOUDINARY_API_KEY: z.string().default(''),

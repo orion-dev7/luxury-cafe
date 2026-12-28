@@ -42,6 +42,7 @@ describe('API boundary hardening', () => {
       .set('Origin', ALLOWED_ORIGIN);
     expect(allowed.statusCode).toBe(200);
     expect(allowed.headers['access-control-allow-origin']).toBe(ALLOWED_ORIGIN);
+    expect(allowed.headers['access-control-allow-credentials']).toBe('true');
   });
 
   it('rejects malformed public order and quote payloads with field errors', async () => {

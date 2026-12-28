@@ -9,8 +9,16 @@ beforeAll(async () => await connect());
 afterEach(async () => await clearDatabase());
 afterAll(async () => await closeDatabase());
 
+const sessionCookieOf = (res: request.Response): string => {
+  const raw = res.headers['set-cookie'] as unknown;
+  const cookies = Array.isArray(raw) ? raw : raw ? [String(raw)] : [];
+  const session = cookies.find((cookie) => cookie.startsWith('lc_admin_session='));
+  if (!session) throw new Error('Expected admin session cookie');
+  return session.split(';')[0];
+};
+
 describe('Validation & Error Handling', () => {
-  let token: string;
+  let sessionCookie: string;
   let branchId: string;
   let categoryId: string;
 
@@ -39,7 +47,7 @@ describe('Validation & Error Handling', () => {
     const res = await request(app)
       .post('/api/auth/login')
       .send({ email: 'validation@test.com', password: 'password123' });
-    token = res.body.data.token;
+    sessionCookie = sessionCookieOf(res);
   });
 
   it('rejects login with missing password', async () => {
@@ -64,7 +72,7 @@ describe('Validation & Error Handling', () => {
   it('rejects category creation with empty name', async () => {
     const res = await request(app)
       .post('/api/admin/categories')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', sessionCookie)
       .set('x-branch-id', branchId)
       .send({ name: '' });
 
@@ -76,7 +84,7 @@ describe('Validation & Error Handling', () => {
   it('rejects category creation with invalid displayOrder type', async () => {
     const res = await request(app)
       .post('/api/admin/categories')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', sessionCookie)
       .set('x-branch-id', branchId)
       .send({ name: 'Drinks', displayOrder: 'abc' });
 
@@ -87,7 +95,7 @@ describe('Validation & Error Handling', () => {
   it('rejects creating a table with non-integer tableNumber', async () => {
     const res = await request(app)
       .post('/api/admin/tables')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', sessionCookie)
       .set('x-branch-id', branchId)
       .send({ tableNumber: 1.5, capacity: 4 });
 
@@ -98,14 +106,14 @@ describe('Validation & Error Handling', () => {
   it('rejects a negative food price', async () => {
     const cat = await request(app)
       .post('/api/admin/categories')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', sessionCookie)
       .set('x-branch-id', branchId)
       .send({ name: 'Foods' });
     categoryId = cat.body.data._id;
 
     const res = await request(app)
       .post('/api/admin/foods')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', sessionCookie)
       .set('x-branch-id', branchId)
       .send({ name: 'Bad Food', price: -5, categoryId });
 

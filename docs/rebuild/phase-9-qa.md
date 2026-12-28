@@ -17,12 +17,12 @@ pass before launch.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend lint | `cd frontend && npm run lint` | 0 errors, 1 pre-existing warning (`lib/api/client.ts:94` uses `window.location.href`) |
+| Frontend lint | `cd frontend && npm run lint` | 0 errors, 0 warnings |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
 | Frontend unit tests | `cd frontend && npm test` | **16 files / 172 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 18 static/dynamic routes generated |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
-| Backend pure Jest suites | 16 suites listed in §5 | **16 suites / 174 tests passed** |
+| Backend pure Jest suites | 17 suites listed in §5 | **17 suites / 180 tests passed** |
 | Backend build | `cd backend && npm run build` | pass (`tsc`) |
 | Diff hygiene | `git diff --check` | pass before commit |
 
@@ -184,12 +184,12 @@ Frontend (Vitest, node environment, `npm test` — 16 files / 172 tests):
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
 | `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
-Backend pure Jest suites (16 suites / 174 tests):
+Backend pure Jest suites (17 suites / 180 tests):
 
 `time`, `notifications`, `paymentSchemas`, `paymentVerification`,
 `verifyEtProvider`, `verifyWebhook`, `paymentService`, `pricing`, `tokens`,
 `orderLifecycle`, `orderSchemas`, `hardening`, `uploadHardening`,
-`apiHardening`, `rateLimit`, `phase9`.
+`apiHardening`, `rateLimit`, `phase9`, `adminSession`.
 
 ---
 

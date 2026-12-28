@@ -15,6 +15,8 @@ export interface IUser extends Document {
   branchIds: Types.ObjectId[];
   /** Telegram private chat id linked via the `/start <code>` pairing flow. */
   telegramChatId?: string;
+  /** Incremented on logout/password reset to revoke previously issued JWTs. */
+  tokenVersion?: number;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -54,6 +56,10 @@ const UserSchema: Schema = new Schema(
     telegramChatId: {
       type: String,
       trim: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
     isActive: {
       type: Boolean,
