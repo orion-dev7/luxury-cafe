@@ -17,10 +17,10 @@ pass before launch.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Frontend lint | `cd frontend && npm run lint` | 0 errors, 0 warnings |
+| Frontend lint | `cd frontend && npm run lint` | 0 errors (2 pre-existing navigation warnings in untouched files) |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **16 files / 172 tests passed** |
-| Frontend production build | `cd frontend && npm run build` | pass — 18 static/dynamic routes generated |
+| Frontend unit tests | `cd frontend && npm test` | **16 files / 174 tests passed** |
+| Frontend production build | `cd frontend && npm run build` | pass — 21 routes incl. dynamic `/manifest.webmanifest` and admin proxy |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
 | Backend pure Jest suites | 17 suites listed in §5 | **17 suites / 180 tests passed** |
 | Backend build | `cd backend && npm run build` | pass (`tsc`) |
@@ -166,6 +166,11 @@ in a real browser (see §7).
   global stacks; Amharic and Afaan Oromoo names render in the serif display and
   sans body faces. Print/receipt layout resolves item names in the branch’s
   configured receipt language (`en` / `am` / `om`).
+- **PWA + admin 404:** `/manifest.webmanifest` negotiates `Accept-Language`
+  between English, Amharic and Afaan Oromoo metadata (warm `#fbf7f1` / `#8c5e24`
+  palette matching the app shell and icons). Unknown `/admin/*` URLs keep a real
+  HTTP 404 and render the fallback in the negotiated language (or `?lang=`),
+  with working language links on the page.
 - **Pending manual pass:** native-speaker read-through of every page in `am` and
   `om`, plus Ethiopic glyph check on real devices (§7).
 
@@ -173,7 +178,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 16 files / 172 tests):
+Frontend (Vitest, node environment, `npm test` — 16 files / 174 tests):
 
 | File | Covers |
 | --- | --- |
@@ -192,7 +197,7 @@ Frontend (Vitest, node environment, `npm test` — 16 files / 172 tests):
 | `payment.test.ts` | configured providers, payment references |
 | `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare, palette filtering, auto-print, receipt helpers |
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
-| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, hardcoded-attribute scan, code-split imports, image priority/sizes |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
 Backend pure Jest suites (17 suites / 180 tests):
 
@@ -216,8 +221,8 @@ Backend pure Jest suites (17 suites / 180 tests):
 | **Webhook verification** — Verify.ET HMAC/signature verification | `verifyWebhook.test.ts`, `verifyEtProvider.test.ts`, `paymentVerification.test.ts` | pass |
 | **Telegram HMAC callback + View deep link** | `notifications.test.ts`, `phase9.test.ts`, `adminOperations.test.ts` deep links | pass |
 | **Outbox** — durable notification outbox, retry/DLR handling | `notifications.test.ts`, `hardening.test.ts` | pass |
-| **PWA offline** — offline page, service worker, cached menu shell | `phase9g.test.ts` static audit; manual install/offline check pending (§7) | code audit pass; manual pending |
-| **404 routes** — trilingual customer 404 + admin not-found | `phase9g.test.ts`; route build | pass |
+| **PWA offline** — offline page, service worker, cached warm manifest/icons | `phase9g.test.ts` static audit + localized manifest route; manual install/offline check pending (§7) | code audit pass; manual pending |
+| **404 routes** — trilingual customer 404 + localized admin not-found | `phase9g.test.ts`; route/proxy build + runtime curl | pass |
 | **Print/receipt** — shared receipt layout, profile, TIN, language, 58/80 mm | `i18n.test.ts` receipt maths, `adminTools.test.ts` receipt helpers; visual print check pending (§7) | logic pass; visual pending |
 | **No KDS, no Chapa/SantimPay, no customer accounts** | route/schema/client review; no KDS components or gateway references | pass |
 
@@ -271,7 +276,8 @@ least once per device and language.
   menu read-only notice, order/payment writes blocked gracefully, reconnect
   recovers; service worker `/sw.js` active.
 - [ ] **404/error states:** unknown customer route shows trilingual editorial 404;
-  unknown admin route shows admin not-found; API failure states offer retry.
+  unknown admin route shows the localized admin not-found (en/am/om) with working
+  language links; API failure states offer retry.
 - [ ] **Reduced motion:** enable OS reduce-motion; sheets/toasts/cards transition
   without motion; spinner/shimmer respect preference.
 - [ ] **Screen reader spot check (VoiceOver or NVDA):** header/nav, cart count

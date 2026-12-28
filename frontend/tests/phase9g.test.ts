@@ -2,6 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { LOCALES, resolveAcceptLanguage } from "@/lib/i18n";
+import {
+  ADMIN_NOT_FOUND_COPY,
+  adminNotFoundLocale,
+  renderAdminNotFoundHtml,
+} from "@/lib/adminNotFound";
+import { PWA_MANIFEST_COPY, buildWebManifest } from "@/lib/pwaManifest";
+
 const ROOT = process.cwd();
 const SOURCE_EXT = /\.(ts|tsx)$/;
 
@@ -195,6 +203,103 @@ describe("Phase 9G trilingual audit", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("PWA manifest and localized admin 404", () => {
+  it("serves a warm-palette manifest with trilingual metadata", () => {
+    for (const locale of LOCALES) {
+      const copy = PWA_MANIFEST_COPY[locale];
+      expect(copy.name.trim().length).toBeGreaterThan(0);
+      expect(copy.description.trim().length).toBeGreaterThan(0);
+      expect(copy.lang).toBe(locale);
+    }
+
+    const en = buildWebManifest("en");
+    expect(en.theme_color).toBe("#8c5e24");
+    expect(en.background_color).toBe("#fbf7f1");
+    expect(en.id).toBe("/");
+    expect(en.icons.map((icon) => icon.sizes)).toEqual(
+      expect.arrayContaining(["192x192", "512x512"]),
+    );
+
+    const am = buildWebManifest("am");
+    const om = buildWebManifest("om");
+    expect(am.lang).toBe("am");
+    expect(om.lang).toBe("om");
+    expect(am.description).not.toBe(en.description);
+    expect(om.description).not.toBe(en.description);
+
+    expect(resolveAcceptLanguage("am-ET,am;q=0.9,en;q=0.8")).toBe("am");
+    expect(resolveAcceptLanguage("fr-FR, om;q=0.7, en;q=0.5")).toBe("om");
+    expect(resolveAcceptLanguage("en;q=0.4, am;q=0.9")).toBe("am");
+    expect(resolveAcceptLanguage("fr-FR, de;q=0.8")).toBe("en");
+    expect(resolveAcceptLanguage(null)).toBe("en");
+
+    const route = read("app/manifest.webmanifest/route.ts");
+    expect(route).toContain("buildWebManifest");
+    expect(route).toContain("Accept-Language");
+    expect(fs.existsSync(path.join(ROOT, "public/manifest.webmanifest"))).toBe(
+      false,
+    );
+
+    const icon = read("public/icon.svg");
+    expect(icon).toContain("#8c5e24");
+    expect(icon).not.toContain("#1E3A8A");
+    expect(read("public/sw.js")).toContain('CACHE_VERSION = "v3"');
+  });
+
+  it("renders the hard-404 admin page in en, am and om", () => {
+    for (const locale of LOCALES) {
+      const copy = ADMIN_NOT_FOUND_COPY[locale];
+      for (const value of [
+        copy.title,
+        copy.heading,
+        copy.body,
+        copy.action,
+      ]) {
+        expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
+
+    const en = renderAdminNotFoundHtml({
+      locale: "en",
+      pathname: "/admin/old-page",
+    });
+    expect(en).toContain('<html lang="en" dir="ltr">');
+    expect(en).toContain(ADMIN_NOT_FOUND_COPY.en.heading);
+    expect(en).toContain('href="/admin/old-page?lang=am"');
+    expect(en).toContain('href="/admin/old-page?lang=om"');
+
+    const amLocale = adminNotFoundLocale("am-ET,en;q=0.8", null);
+    expect(amLocale).toBe("am");
+    const am = renderAdminNotFoundHtml({
+      locale: amLocale,
+      pathname: "/admin/old-page",
+    });
+    expect(am).toContain('<html lang="am" dir="ltr">');
+    expect(am).toContain(ADMIN_NOT_FOUND_COPY.am.heading);
+    expect(am).toContain('aria-current="true"');
+    expect(am).not.toContain(ADMIN_NOT_FOUND_COPY.en.body);
+
+    const om = renderAdminNotFoundHtml({
+      locale: adminNotFoundLocale("am-ET", "om"),
+      pathname: "/admin/old-page",
+    });
+    expect(om).toContain('<html lang="om" dir="ltr">');
+    expect(om).toContain(ADMIN_NOT_FOUND_COPY.om.heading);
+
+    const escaped = renderAdminNotFoundHtml({
+      locale: "en",
+      pathname: '/admin/"<x>',
+    });
+    expect(escaped).toContain("/admin/&quot;&lt;x&gt;?lang=am");
+    expect(escaped).not.toContain('"/admin/"<x>');
+
+    const proxy = read("proxy.ts");
+    expect(proxy).toContain("renderAdminNotFoundHtml");
+    expect(proxy).toContain("adminNotFoundLocale");
+    expect(proxy).not.toContain("Page not found");
   });
 });
 

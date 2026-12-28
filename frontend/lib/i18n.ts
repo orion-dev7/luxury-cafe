@@ -33,6 +33,35 @@ export function resolveLocale(raw: string | null | undefined): Locale | null {
   return null;
 }
 
+/**
+ * Resolve an HTTP `Accept-Language` header to a supported locale, honouring
+ * q-values and falling back to English when nothing matches.
+ */
+export function resolveAcceptLanguage(raw: string | null | undefined): Locale {
+  if (!raw) return "en";
+  const candidates = raw
+    .split(",")
+    .map((part, index) => {
+      const [tag, ...params] = part.trim().split(";");
+      let q = 1;
+      for (const param of params) {
+        const [key, value] = param.trim().split("=");
+        if (key?.toLowerCase() === "q") {
+          const parsed = Number(value);
+          if (!Number.isNaN(parsed)) q = parsed;
+        }
+      }
+      return { tag: tag?.trim() ?? "", q, index };
+    })
+    .filter((entry) => entry.tag.length > 0 && entry.q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+  for (const candidate of candidates) {
+    const locale = resolveLocale(candidate.tag);
+    if (locale) return locale;
+  }
+  return "en";
+}
+
 /* ─── Detection ───
  * Stored preference first, then the browser locale. SSR always renders "en"
  * to avoid hydration mismatch — the client reconciles afterwards. */
