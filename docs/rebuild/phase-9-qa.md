@@ -134,6 +134,9 @@ in a real browser (see §7).
   - `PaymentReviewDrawer` in `/admin/payments`
 - **Layout stability:** fixed aspect-ratio media frames, skeleton placeholders
   and reserved sheet/drawer containers avoid hero/row shift.
+- **Dependencies:** removed unused frontend packages (`recharts`,
+  `html-to-image`, `html2canvas`, `jspdf`, `qrcode`, `@types/qrcode`); the
+  runtime bundle only carries app/framework/Lucide/Framer Motion packages.
 - **Build footprint (local production build):** total `.next/static/chunks`
   ≈ **2.2 MB** (66 chunks); largest JS chunk **224 KB**; CSS chunk **88 KB**.
   Split chunks measured by content: `CartSheet` ≈ 52 KB, `CommandPalette`
