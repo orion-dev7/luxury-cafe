@@ -348,6 +348,43 @@ describe("payment journey clarity", () => {
   });
 });
 
+describe("admin settings section decomposition", () => {
+  it("keeps device preferences and telegram pairing as isolated sections", () => {
+    const page = read("app/admin/settings/page.tsx");
+    expect(page).toContain(
+      'import DevicePreferencesSection from "@/components/admin/settings/DevicePreferencesSection";',
+    );
+    expect(page).toContain(
+      'import TelegramPairingSection from "@/components/admin/settings/TelegramPairingSection";',
+    );
+    expect(page.match(/<DevicePreferencesSection \/>/g)).toHaveLength(2);
+    expect(page.match(/<TelegramPairingSection \/>/g)).toHaveLength(1);
+    expect(page).not.toContain("function DevicePreferencesSection");
+    expect(page).not.toContain("function TelegramPairingSection");
+    expect(page).not.toContain("function PreferenceSwitch");
+
+    const device = read(
+      "components/admin/settings/DevicePreferencesSection.tsx",
+    );
+    expect(device).toContain(
+      "export default function DevicePreferencesSection()",
+    );
+    expect(device).toContain('id="device-preferences"');
+    expect(device).toContain("PreferenceSwitch");
+    expect(device).toContain("playAdminChime");
+    expect(device).toContain("setAdminAutoPrintEnabled");
+
+    const telegram = read(
+      "components/admin/settings/TelegramPairingSection.tsx",
+    );
+    expect(telegram).toContain(
+      "export default function TelegramPairingSection()",
+    );
+    expect(telegram).toContain('id="telegram-pairing"');
+    expect(telegram).toContain("createTelegramPairing");
+  });
+});
+
 describe("Phase 9G performance audit", () => {
   it("code-splits item sheets, cart, palette and admin drawers", () => {
     const customerMenu = read("components/customer/CustomerMenu.tsx");
