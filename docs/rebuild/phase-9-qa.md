@@ -19,18 +19,21 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors, 1 pre-existing warning (`lib/api/client.ts:94` uses `window.location.href`) |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **15 files / 160 tests passed** |
+| Frontend unit tests | `cd frontend && npm test` | **16 files / 172 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 18 static/dynamic routes generated |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
-| Backend pure Jest suites | 16 suites listed in §5 | **16 suites / 172 tests passed** |
+| Backend pure Jest suites | 16 suites listed in §5 | **16 suites / 174 tests passed** |
 | Backend build | `cd backend && npm run build` | pass (`tsc`) |
 | Diff hygiene | `git diff --check` | pass before commit |
 
 ### Backend suites requiring MongoDB
 
 `src/tests/auth.test.ts` and `src/tests/validation.test.ts` are DB-backed and need
-a running MongoDB at `127.0.0.1:27017`. They could not be run in this environment;
-run `npm test` against a local database before release.
+a reachable test MongoDB. The Jest config now transpiles `web-push` v4's ESM
+dependencies so these suites load and run; they still require a database (a local
+Mongo test container in CI, or a reachable Atlas cluster with the runner IP
+allowlisted and a `digital_menu_test` database). Run `npm test` against a
+reachable test database before release.
 
 ---
 
@@ -160,7 +163,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 15 files / 160 tests):
+Frontend (Vitest, node environment, `npm test` — 16 files / 172 tests):
 
 | File | Covers |
 | --- | --- |
@@ -171,6 +174,7 @@ Frontend (Vitest, node environment, `npm test` — 15 files / 160 tests):
 | `cart.test.ts` | line keys/notes, option snapshots & pricing, persisted cart normalization |
 | `foodOptions.test.ts` | option validation, payload normalization, translation completeness, pairings, allergens/prep |
 | `checkout.test.ts` | phone mask, validation, server error mapping, menu drift analysis |
+| `checkoutMemory.test.ts` | remembered customer details normalization, storage round-trip and delivery-zone filtering |
 | `tracking.test.ts` | adaptive polling policy, tracking timeline, order-again planning |
 | `i18n.test.ts` | locale files, locale-aware formatting, receipt maths, localized labels, low-bandwidth images |
 | `menu.test.ts` | menu option helpers, opening hours |
@@ -180,7 +184,7 @@ Frontend (Vitest, node environment, `npm test` — 15 files / 160 tests):
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
 | `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
-Backend pure Jest suites (16 suites / 172 tests):
+Backend pure Jest suites (16 suites / 174 tests):
 
 `time`, `notifications`, `paymentSchemas`, `paymentVerification`,
 `verifyEtProvider`, `verifyWebhook`, `paymentService`, `pricing`, `tokens`,
