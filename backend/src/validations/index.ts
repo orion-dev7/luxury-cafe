@@ -15,6 +15,7 @@ export {
   quotePublicOrderSchema,
   updateOrderStatusSchema,
   cancelOrderSchema,
+  cancelRequestSchema,
   adminOrdersQuerySchema,
   publicOrderTokenParamSchema,
 } from './order.schema';

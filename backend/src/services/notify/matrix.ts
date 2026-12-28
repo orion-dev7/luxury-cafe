@@ -69,6 +69,13 @@ export const channelsForEvent = (
       if (context.customerPhone) channels.push(NotificationChannel.SMS);
       return channels;
     }
+    case 'ORDER_CANCEL_REQUESTED':
+      return [
+        NotificationChannel.SSE,
+        NotificationChannel.PUSH,
+        NotificationChannel.TELEGRAM_OWNER,
+        NotificationChannel.TELEGRAM_BRANCH,
+      ];
     case 'ORDER_CANCELLED': {
       const channels: NotificationChannel[] = [
         NotificationChannel.SSE,

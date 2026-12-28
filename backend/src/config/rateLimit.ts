@@ -41,6 +41,9 @@ export const screenshotUploadLimiter = createLimiter(15 * 60 * 1000, 20);
 /** Public order tracking lookups by opaque token (per IP). */
 export const trackingLookupLimiter = createLimiter(60 * 1000, 60);
 
+/** Public customer cancellation requests by opaque order token (per IP). */
+export const cancelRequestLimiter = createLimiter(15 * 60 * 1000, 10);
+
 /** Provider webhooks: loose ceiling to survive bursts while blocking abuse. */
 export const webhookLimiter = createLimiter(60 * 1000, 300);
 

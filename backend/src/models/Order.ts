@@ -70,6 +70,9 @@ export interface IOrder extends Document {
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
   expiresAt?: Date;
+  /** Set when the customer asks the branch to cancel; status stays unchanged until staff confirm. */
+  cancelRequestedAt?: Date;
+  cancelRequestNote?: string;
   cancelledAt?: Date;
   cancelReason?: string;
   statusHistory: {
@@ -139,6 +142,8 @@ const orderSchema: Schema = new Schema(
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },
     expiresAt: { type: Date },
+    cancelRequestedAt: { type: Date },
+    cancelRequestNote: { type: String, trim: true, maxlength: 300 },
     cancelledAt: { type: Date },
     cancelReason: { type: String },
     statusHistory: [

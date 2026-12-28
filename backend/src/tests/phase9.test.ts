@@ -315,6 +315,8 @@ describe('public order serializer (9F)', () => {
         deliveryFee: 0,
         total: 400,
         reviewNote: 'Receipt is unreadable',
+        cancelRequestedAt: at,
+        cancelRequestNote: 'Ordered by mistake',
         createdAt: at,
         updatedAt: at,
         statusHistory: [
@@ -347,6 +349,8 @@ describe('public order serializer (9F)', () => {
     );
 
     expect(payload.proofRequestNote).toBe('Receipt is unreadable');
+    expect(payload.cancelRequestedAt).toEqual(at);
+    expect(payload.cancelRequestNote).toBe('Ordered by mistake');
     expect(payload.statusHistory).toEqual([
       { status: OrderStatus.AWAITING_PAYMENT, at, note: 'created' },
     ]);

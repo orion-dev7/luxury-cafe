@@ -276,5 +276,70 @@ describe('Critical-path E2E smoke', () => {
         OrderStatus.COMPLETED,
       ])
     );
+
+    // ── 10. Customer cancellation request → staff confirmation ────────────
+    const cancelCreate = await request(app).post('/api/public/orders').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      customerName: 'Smoke Canceller',
+      customerPhone: '0911223355',
+      items: [{ foodId, quantity: 1 }],
+      clientRequestId: 'smoke-request-0002',
+    });
+    expect(cancelCreate.statusCode).toBe(201);
+    const cancelOrderId = String(cancelCreate.body.data.id);
+    const cancelToken = String(cancelCreate.body.data.publicToken);
+    expect(cancelCreate.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+
+    const cancelReq = await request(app)
+      .post(`/api/public/orders/${cancelToken}/cancel-request`)
+      .send({ note: 'Ordered by mistake' });
+    expect(cancelReq.statusCode).toBe(200);
+    expect(cancelReq.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(cancelReq.body.data.cancelRequestedAt).toBeTruthy();
+    expect(cancelReq.body.data.cancelRequestNote).toBe('Ordered by mistake');
+
+    // Repeating the request is idempotent and leaves the original timestamp.
+    const repeatReq = await request(app)
+      .post(`/api/public/orders/${cancelToken}/cancel-request`)
+      .send({});
+    expect(repeatReq.statusCode).toBe(200);
+    expect(repeatReq.body.data.cancelRequestedAt).toBe(
+      cancelReq.body.data.cancelRequestedAt
+    );
+
+    // Staff can open the otherwise-hidden unpaid order from the request alert.
+    const requestedOrder = await request(app)
+      .get(`/api/admin/orders/${cancelOrderId}`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(requestedOrder.statusCode).toBe(200);
+    expect(requestedOrder.body.data.cancelRequestedAt).toBe(
+      cancelReq.body.data.cancelRequestedAt
+    );
+    expect(requestedOrder.body.data.cancelRequestNote).toBe('Ordered by mistake');
+
+    const staffCancel = await request(app)
+      .post(`/api/admin/orders/${cancelOrderId}/cancel`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({ reason: 'Customer requested cancellation' });
+    expect(staffCancel.statusCode).toBe(200);
+    expect(staffCancel.body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(staffCancel.body.data.cancelReason).toBe(
+      'Customer requested cancellation'
+    );
+
+    const cancelTracking = await request(app).get(
+      `/api/public/orders/${cancelToken}`
+    );
+    expect(cancelTracking.statusCode).toBe(200);
+    expect(cancelTracking.body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(cancelTracking.body.data.cancelRequestedAt).toBe(
+      cancelReq.body.data.cancelRequestedAt
+    );
+    expect(cancelTracking.body.data.cancelRequestNote).toBe(
+      'Ordered by mistake'
+    );
   });
 });

@@ -19,10 +19,10 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors (2 pre-existing navigation warnings in untouched files) |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **16 files / 174 tests passed** |
+| Frontend unit tests | `cd frontend && npm test` | **16 files / 176 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 21 routes incl. dynamic `/manifest.webmanifest` and admin proxy |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
-| Backend pure Jest suites | 17 suites listed in §5 | **17 suites / 180 tests passed** |
+| Backend pure Jest suites | 18 suites listed in §5 | **18 suites / 190 tests passed** |
 | Backend build | `cd backend && npm run build` | pass (`tsc`) |
 | Diff hygiene | `git diff --check` | pass before commit |
 
@@ -41,9 +41,11 @@ Express app against the test database through public menu → quote → order
 creation (`AWAITING_PAYMENT`) → payment reference submission (Verify.ET mocked
 as unconfigured, so it deterministically enters `NEEDS_REVIEW`) → payment review
 queue → manual approve (`PAID`) → kitchen board → `PREPARING` → `READY` →
-`COMPLETED` → public tracking. It also asserts the pay-first invariant (unpaid
-orders never appear on the kitchen board). CI runs it in the backend job against
-the `mongo:7` service via `npm test`.
+`COMPLETED` → public tracking, then a customer cancellation-request on a second
+unpaid order → idempotent repeat → staff opens the hidden unpaid order from the
+alert → staff cancel → tracking shows `CANCELLED`. It also asserts the pay-first
+invariant (unpaid orders never appear on the kitchen board). CI runs it in the
+backend job against the `mongo:7` service via `npm test`.
 
 ---
 
@@ -181,19 +183,19 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 16 files / 174 tests):
+Frontend (Vitest, node environment, `npm test` — 16 files / 176 tests):
 
 | File | Covers |
 | --- | --- |
 | `theme.test.ts` | hex maths, branch palette derivation, token integrity, full AA contrast matrix |
 | `labels.test.ts` | unified order/payment/user status metadata, labels |
 | `favorites.test.ts` | persistent favorites store |
-| `adminOperations.test.ts` | order urgency, attention queue, transitions, alert store, sound preference, SSE invalidation/deep links, payment review helpers, localized order items |
+| `adminOperations.test.ts` | order urgency, attention queue, transitions, alert store, sound preference, SSE invalidation/deep links incl. cancellation requests, payment review helpers, localized order items |
 | `cart.test.ts` | line keys/notes, option snapshots & pricing, persisted cart normalization |
 | `foodOptions.test.ts` | option validation, payload normalization, translation completeness, pairings, allergens/prep |
 | `checkout.test.ts` | phone mask, validation, server error mapping, menu drift analysis |
 | `checkoutMemory.test.ts` | remembered customer details normalization, storage round-trip and delivery-zone filtering |
-| `tracking.test.ts` | adaptive polling policy, tracking timeline, order-again planning |
+| `tracking.test.ts` | adaptive polling policy, tracking timeline, cancellation-request next-step copy, order-again planning |
 | `i18n.test.ts` | locale files, locale-aware formatting, receipt maths, localized labels, low-bandwidth images |
 | `menu.test.ts` | menu option helpers, opening hours |
 | `search.test.ts` | trilingual search normalization, matching, highlighting |
@@ -202,12 +204,12 @@ Frontend (Vitest, node environment, `npm test` — 16 files / 174 tests):
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
 | `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
-Backend pure Jest suites (17 suites / 180 tests):
+Backend pure Jest suites (18 suites / 190 tests):
 
 `time`, `notifications`, `paymentSchemas`, `paymentVerification`,
 `verifyEtProvider`, `verifyWebhook`, `paymentService`, `pricing`, `tokens`,
-`orderLifecycle`, `orderSchemas`, `hardening`, `uploadHardening`,
-`apiHardening`, `rateLimit`, `phase9`, `adminSession`.
+`orderLifecycle`, `orderSchemas`, `cancelRequest`, `hardening`,
+`uploadHardening`, `apiHardening`, `rateLimit`, `phase9`, `adminSession`.
 
 ---
 
@@ -217,6 +219,7 @@ Backend pure Jest suites (17 suites / 180 tests):
 | --- | --- | --- |
 | **Pay-first** — unpaid orders never reach kitchen/board lists or preparation | `orderLifecycle.test.ts`, `phase9.test.ts`, admin order filtering; UI queries paid/allowed statuses; `e2eSmoke.test.ts` (CI Mongo) | pass (pure); E2E in CI |
 | **Critical-path order journey** — menu → order → payment submit → manual approve → kitchen board → tracking updates | `e2eSmoke.test.ts` (CI `mongo:7`, Verify.ET mocked unconfigured) | wired in CI; needs reachable test DB locally |
+| **Customer cancellation request** — request on `AWAITING_PAYMENT`/`PAID` leaves status unchanged, notifies staff, idempotent repeats, 409 later stages; staff cancels from alert and tracking reflects `CANCELLED` | `cancelRequest.test.ts`, `notifications.test.ts`, `rateLimit.test.ts`, `orderSchemas.test.ts`, `phase9.test.ts`, frontend `tracking.test.ts`/`adminOperations.test.ts`, `e2eSmoke.test.ts` (CI) | pass (pure); E2E in CI |
 | **Server pricing & VAT** — option deltas validated, 15% VAT-inclusive, no service charge, ETB | `pricing.test.ts`, `paymentService.test.ts`, `phase9.test.ts`, frontend `cart.test.ts`/`i18n.test.ts` | pass |
 | **`publicToken` scoping** — public tracking only by random token; admin routes authenticated | `tokens.test.ts`, `apiHardening.test.ts`, `orderLifecycle.test.ts` | pass |
 | **Role/branch scoping** — `OWNER`/`ADMIN` only, `User.branchIds[]`, branch-scoped admin APIs | `apiHardening.test.ts`, `hardening.test.ts`, route tests; DB-backed `auth.test.ts` pending Mongo | automated pure pass; full auth suite pending Mongo |
@@ -273,6 +276,11 @@ least once per device and language.
   verified, manual approve, needs-proof request + resubmission, rejection +
   retry, cash (admin) and refund (admin); status and timeline update on tracking
   (online polling + SSE).
+- [ ] **Cancellation request:** on an awaiting-payment or paid order, request
+  cancellation with/without a note; confirm the order stays active, payment form
+  hides while pending, copy shows pending review in all three languages, admin
+  gets the alert/badge/note, staff can open an unpaid requested order and cancel
+  it, and tracking shows `CANCELLED`; later-stage orders hide the action.
 - [ ] **Closed branch:** customer sees closed state, ordering blocked, existing
   tracking still readable; admin toggle updates customer view.
 - [ ] **Offline/PWA:** install prompt on HTTPS/localhost, offline page, cached

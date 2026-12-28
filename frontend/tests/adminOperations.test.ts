@@ -604,14 +604,30 @@ describe("SSE invalidation and deep links", () => {
   it("classifies notification types and toast tones", () => {
     expect(isOrderOrPaymentNotification("ORDER_PAID")).toBe(true);
     expect(isOrderOrPaymentNotification("PAYMENT_FAILED")).toBe(true);
+    expect(isOrderOrPaymentNotification("ORDER_CANCEL_REQUESTED")).toBe(true);
     expect(isOrderOrPaymentNotification("SYSTEM")).toBe(false);
     expect(isPaymentNotification("PAYMENT_NEEDS_REVIEW")).toBe(true);
     expect(isPaymentNotification("ORDER_PAID")).toBe(false);
     expect(sseToastType("ORDER_PAID")).toBe("success");
     expect(sseToastType("ORDER_DELIVERED")).toBe("success");
     expect(sseToastType("PAYMENT_NEEDS_REVIEW")).toBe("warning");
+    expect(sseToastType("ORDER_CANCEL_REQUESTED")).toBe("warning");
     expect(sseToastType("ORDER_CANCELLED")).toBe("warning");
     expect(sseToastType("ORDER_PREPARING")).toBe("info");
+
+    const cancelRequestKeys = invalidationKeysForEvent("notification", {
+      type: "notification",
+      notificationType: "ORDER_CANCEL_REQUESTED",
+    }).map((key) => key[0]);
+    expect(cancelRequestKeys).toEqual(
+      expect.arrayContaining(["adminOrders", "adminOrder", "adminNotifications"]),
+    );
+    expect(
+      adminAlertHref({
+        notificationType: "ORDER_CANCEL_REQUESTED",
+        data: { orderId: "order-10" },
+      }),
+    ).toBe("/admin/orders?order=order-10");
   });
 
   it("extracts order refs and builds deep links", () => {

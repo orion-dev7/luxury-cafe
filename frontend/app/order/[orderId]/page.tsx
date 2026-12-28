@@ -42,6 +42,7 @@ import StatusBadge from "@/components/shared/StatusBadge";
 import { useToast } from "@/components/shared/Toast";
 import { useOnline } from "@/hooks/useOnline";
 import PaymentSection from "@/components/customer/tracking/PaymentSection";
+import CancelRequestSection from "@/components/customer/tracking/CancelRequestSection";
 import ReorderSheet from "@/components/customer/tracking/ReorderSheet";
 import {
   FulfilmentSection,
@@ -577,6 +578,8 @@ export default function OrderTrackingPage({
           onHideVerification={() => setShowVerification(false)}
           onSubmitted={handlePaymentSubmitted}
         />
+
+        <CancelRequestSection order={order} token={token} />
 
         <OrderProgress order={order} />
 

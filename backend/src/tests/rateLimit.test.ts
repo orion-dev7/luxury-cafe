@@ -15,6 +15,7 @@ import {
   paymentSubmitLimiter,
   screenshotUploadLimiter,
   trackingLookupLimiter,
+  cancelRequestLimiter,
   webhookLimiter,
 } from '../config/rateLimit';
 
@@ -61,6 +62,16 @@ describe('rate limiters', () => {
     const limited = await hitUntilLimited(buildApp(paymentSubmitLimiter), 10);
     expect(limited.statusCode).toBe(429);
     expect(limited.body.retryAfterSeconds).toBe(60);
+  });
+
+  it('allows 10 customer cancel requests per 15 minutes then returns 429', async () => {
+    const limited = await hitUntilLimited(buildApp(cancelRequestLimiter), 10);
+    expect(limited.statusCode).toBe(429);
+    expect(limited.body).toMatchObject({
+      success: false,
+      message: 'Too many requests, please try again later',
+      retryAfterSeconds: 900,
+    });
   });
 
   it('allows 300 webhook posts per minute then returns 429', async () => {

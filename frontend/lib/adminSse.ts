@@ -18,6 +18,7 @@ const ORDER_NOTIFICATION_TYPES = new Set([
   "ORDER_READY",
   "ORDER_OUT_FOR_DELIVERY",
   "ORDER_DELIVERED",
+  "ORDER_CANCEL_REQUESTED",
   "ORDER_CANCELLED",
 ]);
 
@@ -120,6 +121,7 @@ export function sseToastType(
   if (
     notificationType === "PAYMENT_NEEDS_REVIEW" ||
     notificationType === "PAYMENT_FAILED" ||
+    notificationType === "ORDER_CANCEL_REQUESTED" ||
     notificationType === "ORDER_CANCELLED"
   ) {
     return "warning";

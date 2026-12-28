@@ -1,4 +1,5 @@
 import {
+  cancelRequestSchema,
   createPublicOrderSchema,
   quotePublicOrderSchema,
 } from '../validations/order.schema';
@@ -108,6 +109,16 @@ describe('public order schemas', () => {
         deliveryAddress: { line1: 'Bole Road, Building 4', phone: '+251911234567' },
       }).success
     ).toBe(true);
+  });
+
+  it('trims and caps the optional customer cancellation note', () => {
+    expect(cancelRequestSchema.parse({}).note).toBeUndefined();
+    expect(cancelRequestSchema.parse({ note: '  Ordered by mistake  ' }).note).toBe(
+      'Ordered by mistake'
+    );
+    expect(cancelRequestSchema.safeParse({ note: 'x'.repeat(301) }).success).toBe(
+      false
+    );
   });
 
   it('validates quote payloads the same way as order items', () => {

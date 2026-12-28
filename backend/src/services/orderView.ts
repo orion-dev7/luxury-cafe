@@ -50,6 +50,8 @@ export const serializePublicOrder = (
   createdAt: order.createdAt,
   updatedAt: order.updatedAt,
   paidAt: order.paidAt,
+  cancelRequestedAt: order.cancelRequestedAt,
+  cancelRequestNote: order.cancelRequestNote,
   cancelledAt: order.cancelledAt,
   refundedAt: order.refundedAt,
   paymentMethod: order.paymentMethod,

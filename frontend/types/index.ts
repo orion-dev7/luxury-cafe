@@ -396,6 +396,8 @@ export interface AdminOrder {
   reviewedByName?: string;
   reviewedAt?: string;
   expiresAt?: string;
+  cancelRequestedAt?: string;
+  cancelRequestNote?: string;
   cancelledAt?: string;
   cancelReason?: string;
   statusHistory?: OrderStatusEvent[];
@@ -474,6 +476,8 @@ export interface PublicOrder {
   createdAt: string;
   updatedAt?: string;
   paidAt?: string;
+  cancelRequestedAt?: string;
+  cancelRequestNote?: string;
   cancelledAt?: string;
   refundedAt?: string;
   paymentMethod?: string;
@@ -552,6 +556,7 @@ export type NotificationType =
   | "ORDER_READY"
   | "ORDER_OUT_FOR_DELIVERY"
   | "ORDER_DELIVERED"
+  | "ORDER_CANCEL_REQUESTED"
   | "ORDER_CANCELLED"
   | "DAILY_SUMMARY"
   | "SYSTEM";

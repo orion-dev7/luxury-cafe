@@ -11,6 +11,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   BellRing,
   CheckCircle2,
   ChefHat,
@@ -259,6 +260,12 @@ function BoardCard({
         >
           {t(...statusMetaOf(PAYMENT_STATUS_META, item.paymentStatus).label)}
         </StatusBadge>
+        {item.cancelRequestedAt && item.status !== "CANCELLED" && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+            {t("Cancel requested", "ስረዛ ተጠይቋል", "Haquu gaafatameera")}
+          </span>
+        )}
         {branchLabel && (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
             <Store className="h-3 w-3" aria-hidden="true" />
@@ -924,6 +931,16 @@ function AdminOrdersPageInner() {
                       <span className="rounded-full border border-outline-variant/50 bg-surface-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
                         {t(...labelOf(ORDER_TYPE_LABELS, item.orderType))}
                       </span>
+                      {item.cancelRequestedAt && item.status !== "CANCELLED" && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          {t(
+                            "Cancel requested",
+                            "ስረዛ ተጠይቋል",
+                            "Haquu gaafatameera",
+                          )}
+                        </span>
+                      )}
                       {!selectedBranch && branchName(item.branchId) && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
                           <Store className="h-3 w-3" aria-hidden="true" />

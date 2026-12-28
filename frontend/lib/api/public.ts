@@ -176,6 +176,16 @@ export const publicApi = {
   getOrder: (token: string) =>
     fetcher<PublicOrder>(`/api/public/orders/${encodeURIComponent(token)}`),
 
+  /** Ask the branch to cancel an unpaid or paid order (status stays unchanged until staff confirm). */
+  requestCancel: (token: string, note?: string) =>
+    fetcher<PublicOrder>(
+      `/api/public/orders/${encodeURIComponent(token)}/cancel-request`,
+      {
+        method: "POST",
+        body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+      },
+    ),
+
   /** Submit a transaction reference (+ optional receipt screenshot) for verification. */
   submitPayment: (token: string, input: SubmitPaymentInput) => {
     const form = new FormData();

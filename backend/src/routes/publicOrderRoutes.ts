@@ -3,6 +3,7 @@ import {
   createPublicOrder,
   quotePublicOrder,
   getPublicOrder,
+  requestCancelPublicOrder,
 } from '../controllers/orderController';
 import { submitPublicPayment } from '../controllers/paymentController';
 import { validate } from '../middlewares/validate';
@@ -12,12 +13,14 @@ import {
   paymentSubmitLimiter,
   screenshotUploadLimiter,
   trackingLookupLimiter,
+  cancelRequestLimiter,
 } from '../config/rateLimit';
 import {
   createPublicOrderSchema,
   quotePublicOrderSchema,
   submitPaymentSchema,
   publicOrderTokenParamSchema,
+  cancelRequestSchema,
 } from '../validations';
 
 const router = express.Router();
@@ -42,6 +45,13 @@ router.post(
   paymentUpload.single('screenshot'),
   validate(submitPaymentSchema),
   submitPublicPayment
+);
+router.post(
+  '/:token/cancel-request',
+  cancelRequestLimiter,
+  validate(publicOrderTokenParamSchema, 'params'),
+  validate(cancelRequestSchema),
+  requestCancelPublicOrder
 );
 router.get(
   '/:token',

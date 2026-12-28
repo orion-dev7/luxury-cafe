@@ -25,6 +25,7 @@ const TYPE_ICON_COLORS: Record<string, string> = {
   ORDER_READY: "bg-info-container text-info",
   ORDER_OUT_FOR_DELIVERY: "bg-info-container text-info",
   ORDER_DELIVERED: "bg-success-container text-success",
+  ORDER_CANCEL_REQUESTED: "bg-warning-container text-warning",
   ORDER_CANCELLED: "bg-danger-container text-danger",
   SYSTEM: "bg-surface-container-high text-on-surface-muted",
 };

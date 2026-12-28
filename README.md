@@ -28,7 +28,8 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
 - **Notifications:** owner DM + one Telegram group per branch + in-dashboard
   notifications (SSE), with a durable outbox, SMS and Web Push.
 - **No KDS and no customer accounts:** staff use the paid-order board; guests
-  order with a tracking token, not a login.
+  order with a tracking token, not a login. Guests can request cancellation of
+  an awaiting-payment or paid order from tracking; staff review and confirm it.
 - **Trilingual everywhere:** English, Amharic and Afaan Oromoo for the customer
   menu, checkout/tracking/receipts, admin UI, labels and dates/numbers.
 

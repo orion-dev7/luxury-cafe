@@ -29,6 +29,26 @@ export interface NextStepCopy {
 export function nextStepFor(order: PublicOrder): NextStepCopy {
   const type: OrderType = order.orderType;
 
+  if (
+    order.cancelRequestedAt &&
+    (order.status === "AWAITING_PAYMENT" || order.status === "PAID")
+  ) {
+    return {
+      tone: "warning",
+      icon: "clock",
+      title: [
+        "Cancellation requested",
+        "ስረዛ ተጠይቋል",
+        "Haquun gaafatameera",
+      ],
+      body: [
+        "The branch is reviewing your request to cancel this order. It is not cancelled until they confirm — this page will update automatically.",
+        "ቅርንጫፉ ይህን ትዕዛዝ ስለማሰረዝ ያቀረቡትን ጥያቄ በመመርመር ላይ ነው። እስኪያረጋግጥ ድረስ አልተሰረዘም — ይህ ገጽ በራሱ ይታደሳል።",
+        "Dameen gaaffii ajaja kana haquuf dhiyeessitan gamaggamaa jira. Yeroo mirkaneessu qofa haqama — fuulli kun ofumaan ni haaroma.",
+      ],
+    };
+  }
+
   if (order.status === "AWAITING_PAYMENT") {
     switch (order.paymentStatus) {
       case "SUBMITTED":

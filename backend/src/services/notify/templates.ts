@@ -38,6 +38,8 @@ const EN: Record<string, (c: TemplateContext) => string> = {
     c.refundedAmount
       ? `Luxury Café: Order ${c.orderNumber} was cancelled and refunded (${c.refundedAmount} ETB).`
       : `Luxury Café: Order ${c.orderNumber} was cancelled.${c.reason ? ` ${c.reason}` : ''}`,
+  ORDER_CANCEL_REQUESTED: (c) =>
+    `Luxury Café: We received your request to cancel order ${c.orderNumber}. The branch will confirm shortly.`,
   DAILY_SUMMARY: (c) => `Luxury Café daily summary: ${c.reason || 'See dashboard for details.'}`,
   SYSTEM: (c) => `Luxury Café: ${c.reason || 'Notification test.'}`,
 };
@@ -60,6 +62,8 @@ const AM: Record<string, (c: TemplateContext) => string> = {
     c.refundedAmount
       ? `ሉክሸሪ ካፌ፦ ትዕዛዝ ${c.orderNumber} ተሰርዟል፤ ክፍያው (${c.refundedAmount} ብር) ተመላሽ ሆኗል።`
       : `ሉክሸሪ ካፌ፦ ትዕዛዝ ${c.orderNumber} ተሰርዟል።${c.reason ? ` ${c.reason}` : ''}`,
+  ORDER_CANCEL_REQUESTED: (c) =>
+    `ሉክሸሪ ካፌ፦ የትዕዛዝ ${c.orderNumber} የስረዛ ጥያቄዎን ተቀብለናል። ቅርንጫፉ በቅርቡ ያረጋግጣል።`,
   DAILY_SUMMARY: (c) => `ሉክሸሪ ካፌ፦ የዕለቱ ማጠቃለያ፦ ${c.reason || 'ዝርዝሩን በዳሽቦርድ ይመልከቱ።'}`,
   SYSTEM: (c) => `ሉክሸሪ ካፌ፦ ${c.reason || 'የማሳወቂያ ሙከራ።'}`,
 };
@@ -82,6 +86,8 @@ const OM: Record<string, (c: TemplateContext) => string> = {
     c.refundedAmount
       ? `Luxury Café: Ajajni ${c.orderNumber} haqame; kaffaltiin (${c.refundedAmount} ETB) deebi'e.`
       : `Luxury Café: Ajajni ${c.orderNumber} haqame.${c.reason ? ` ${c.reason}` : ''}`,
+  ORDER_CANCEL_REQUESTED: (c) =>
+    `Luxury Café: Gaaffii ajaja ${c.orderNumber} haquu fudhanne. Dameen dhiyootti mirkaneessa.`,
   DAILY_SUMMARY: (c) =>
     `Luxury Café: Cuunfaa guyyaa: ${c.reason || "Bal'ina dashboard irratti ilaalaa."}`,
   SYSTEM: (c) => `Luxury Café: ${c.reason || 'Qormaata beeksisaa.'}`,
@@ -115,6 +121,7 @@ interface TelegramCopy {
   outForDelivery: (num: string, zone: string, branch: string) => string;
   delivered: (num: string, branch: string) => string;
   cancelled: (num: string, refund: string, reason: string, branch: string) => string;
+  cancelRequested: (num: string, reason: string, branch: string) => string;
   dailySummary: (title: string, branch: string, body: string) => string;
   fallback: (title: string, branch: string, body: string) => string;
 }
@@ -133,6 +140,8 @@ const TELEGRAM_COPY: Record<TemplateLanguage, TelegramCopy> = {
     delivered: (num, branch) => `📦 Order #${num} completed/delivered${branch}`,
     cancelled: (num, refund, reason, branch) =>
       `🚫 Order #${num} cancelled${refund ? ` (refund ${refund} ETB)` : ''}${reason ? `\n${reason}` : ''}${branch}`,
+    cancelRequested: (num, reason, branch) =>
+      `🚫 Cancellation requested — Order #${num}${reason ? `\n${reason}` : ''}${branch}`,
     dailySummary: (title, branch, body) => `📊 ${title}${branch}\n${body}`,
     fallback: (title, branch, body) => `🔔 ${title}${branch}${body ? `\n${body}` : ''}`,
   },
@@ -149,6 +158,8 @@ const TELEGRAM_COPY: Record<TemplateLanguage, TelegramCopy> = {
     delivered: (num, branch) => `📦 ትዕዛዝ #${num} ተጠናቋል/ደርሷል${branch}`,
     cancelled: (num, refund, reason, branch) =>
       `🚫 ትዕዛዝ #${num} ተሰርዟል${refund ? ` (ተመላሽ ${refund} ብር)` : ''}${reason ? `\n${reason}` : ''}${branch}`,
+    cancelRequested: (num, reason, branch) =>
+      `🚫 የስረዛ ጥያቄ — ትዕዛዝ #${num}${reason ? `\n${reason}` : ''}${branch}`,
     dailySummary: (title, branch, body) => `📊 ${title}${branch}\n${body}`,
     fallback: (title, branch, body) => `🔔 ${title}${branch}${body ? `\n${body}` : ''}`,
   },
@@ -165,6 +176,8 @@ const TELEGRAM_COPY: Record<TemplateLanguage, TelegramCopy> = {
     delivered: (num, branch) => `📦 Ajajni #${num} xumurame/geeyame${branch}`,
     cancelled: (num, refund, reason, branch) =>
       `🚫 Ajajni #${num} haqame${refund ? ` (deebii ${refund} ETB)` : ''}${reason ? `\n${reason}` : ''}${branch}`,
+    cancelRequested: (num, reason, branch) =>
+      `🚫 Gaaffii haquu — Ajaja #${num}${reason ? `\n${reason}` : ''}${branch}`,
     dailySummary: (title, branch, body) => `📊 ${title}${branch}\n${body}`,
     fallback: (title, branch, body) => `🔔 ${title}${branch}${body ? `\n${body}` : ''}`,
   },
@@ -247,6 +260,9 @@ export const renderTelegramMessage = (
         payload.reason || '',
         branch
       );
+      break;
+    case 'ORDER_CANCEL_REQUESTED':
+      message = copy.cancelRequested(orderNumber, payload.reason || '', branch);
       break;
     case 'DAILY_SUMMARY':
       message = copy.dailySummary(

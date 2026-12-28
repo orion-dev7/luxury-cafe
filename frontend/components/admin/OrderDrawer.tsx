@@ -215,6 +215,9 @@ function OrderDrawerContent({
   const canCancel =
     !["CANCELLED", "COMPLETED"].includes(order.status) &&
     order.paymentStatus !== "REFUNDED";
+  const cancelRequestReason = order.cancelRequestNote
+    ? `Customer requested cancellation: ${order.cancelRequestNote}`.slice(0, 300)
+    : "Customer requested cancellation";
   const canRefund = order.paymentStatus === "PAID";
   const canRecordCash =
     order.status === "AWAITING_PAYMENT" &&
@@ -377,6 +380,32 @@ function OrderDrawerContent({
             {t("Order notes", "የትዕዛዝ ማስታወሻ", "Yaada Ajajaa")}
           </p>
           <p className="text-on-surface-muted">{order.notes}</p>
+        </div>
+      )}
+
+      {order.cancelRequestedAt && order.status !== "CANCELLED" && (
+        <div
+          role="status"
+          className="space-y-1 rounded-xl border border-warning/35 bg-warning-container/60 p-3.5 text-xs"
+        >
+          <p className="flex items-center gap-1.5 font-bold text-on-warning-container">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {t(
+              "Customer requested cancellation",
+              "ደንበኛው ስረዛ ጠይቋል",
+              "Maamilli haquu gaafateera",
+            )}
+          </p>
+          {order.cancelRequestNote && (
+            <p className="text-on-surface">
+              {t("Customer note", "የደንበኛ ማስታወሻ", "Yaadannoo maamilaa")}:{" "}
+              {order.cancelRequestNote}
+            </p>
+          )}
+          <p className="text-[11px] text-on-surface-muted">
+            {t("Requested at", "የተጠየቀበት", "Yeroo gaafatame")}:{" "}
+            {formatDateTime(order.cancelRequestedAt)}
+          </p>
         </div>
       )}
 
@@ -922,6 +951,9 @@ function OrderDrawerContent({
                 onClick={() => {
                   setShowRefund(false);
                   setShowCash(false);
+                  setCancelReason(
+                    order.cancelRequestedAt ? cancelRequestReason : "",
+                  );
                   setShowCancel(true);
                 }}
               >

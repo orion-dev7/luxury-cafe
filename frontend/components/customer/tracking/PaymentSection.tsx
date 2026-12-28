@@ -155,6 +155,7 @@ export default function PaymentSection({
   const isExpired = order.status === "EXPIRED";
   const isAwaitingPayment = order.status === "AWAITING_PAYMENT";
   const isCancelled = order.status === "CANCELLED";
+  const cancelRequested = Boolean(order.cancelRequestedAt);
   const showExpiredForm =
     showVerification && canSubmitReference && !isCancelled;
 
@@ -175,7 +176,7 @@ export default function PaymentSection({
 
   /* ─── NEEDS_PROOF: the branch asked for a corrected reference ─────────── */
 
-  if (order.paymentStatus === "NEEDS_PROOF" && !isCancelled) {
+  if (order.paymentStatus === "NEEDS_PROOF" && !isCancelled && !cancelRequested) {
     const proofNote =
       order.proofRequestNote ?? latestAttempt?.reason ?? undefined;
     return (
@@ -503,6 +504,7 @@ export default function PaymentSection({
   if (
     canSubmitReference &&
     !isCancelled &&
+    !cancelRequested &&
     (isAwaitingPayment || order.paymentStatus === "FAILED")
   ) {
     const failureReason = localizePaymentReason(latestAttempt?.reason, tr);

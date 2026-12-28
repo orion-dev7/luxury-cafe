@@ -473,6 +473,75 @@ export const getPublicOrder = async (req: Request, res: Response) => {
   }
 };
 
+// @desc    Customer requests cancellation of an unpaid or paid order
+// @route   POST /api/public/orders/:token/cancel-request (legacy alias: POST /api/orders/:token/cancel-request)
+// @access  Public (token-scoped)
+export const requestCancelPublicOrder = async (req: Request, res: Response) => {
+  try {
+    const order = await Order.findOne({ publicToken: req.params.token });
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    // Lazily reflect expiry before deciding whether a request is allowed.
+    if (markOrderExpired(order)) {
+      await order.save();
+    }
+
+    const branch = await Branch.findById(order.branchId).lean();
+
+    // Idempotent: repeated requests return the current order without creating
+    // a second audit notification.
+    if (order.cancelRequestedAt) {
+      return sendPublicOrder(res, order, branch);
+    }
+
+    if (
+      order.status !== OrderStatus.AWAITING_PAYMENT &&
+      order.status !== OrderStatus.PAID
+    ) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'This order can no longer be cancelled online. Please contact the branch.',
+        code: 'CANCEL_REQUEST_NOT_ALLOWED',
+      });
+    }
+
+    const note =
+      typeof req.body?.note === 'string' && req.body.note.trim()
+        ? req.body.note.trim().slice(0, 300)
+        : undefined;
+
+    order.cancelRequestedAt = new Date();
+    order.cancelRequestNote = note;
+    await order.save();
+
+    try {
+      await createNotification({
+        branchId: order.branchId,
+        type: NotificationType.ORDER_CANCEL_REQUESTED,
+        title: 'Customer requested cancellation',
+        message: `Order ${order.orderNumber} cancellation requested${note ? `: ${note}` : ''}`,
+        data: {
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          reason: note,
+          cancelRequestNote: note,
+          source: 'customer',
+        },
+      });
+    } catch (error) {
+      console.error('[order] Cancel request notification failed:', error);
+    }
+
+    return sendPublicOrder(res, order, branch);
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
 // ─── Admin: paid order board ─────────────────────────────────────────────────
 
 // @desc    List paid orders (never unpaid orders)
@@ -685,7 +754,9 @@ export const cancelOrder = async (req: Request, res: Response) => {
     const order = await Order.findOne({
       _id: req.params.id,
       ...(await branchFilter(req)),
-      status: { $in: PUBLIC_STATUSES },
+      // Unpaid orders normally never appear on the board, but staff may open
+      // one from a customer cancellation-request notification and cancel it.
+      status: { $in: [...PUBLIC_STATUSES, OrderStatus.AWAITING_PAYMENT] },
     });
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });

@@ -87,6 +87,10 @@ const TYPE_COLORS: Record<string, { dot: string; badge: string }> = {
     dot: "bg-success",
     badge: "bg-success-container text-on-success-container border-success/25",
   },
+  ORDER_CANCEL_REQUESTED: {
+    dot: "bg-warning",
+    badge: "bg-warning-container text-on-warning-container border-warning/25",
+  },
   ORDER_CANCELLED: {
     dot: "bg-danger",
     badge: "bg-danger-container text-on-danger-container border-danger/25",

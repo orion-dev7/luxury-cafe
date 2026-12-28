@@ -90,6 +90,11 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, LocalizedLabel> = {
     "Gara Keessanii Deemaa Jira",
   ],
   ORDER_DELIVERED: ["Delivered", "ተደርሷል", "Ga'eera"],
+  ORDER_CANCEL_REQUESTED: [
+    "Cancellation requested",
+    "ስረዛ ተጠይቋል",
+    "Haquun Gaafatameera",
+  ],
   ORDER_CANCELLED: ["Order cancelled", "ትዕዛዝ ተሰርዟል", "Ajajni Haqameera"],
   DAILY_SUMMARY: ["Daily summary", "የቀን ማጠቃለያ", "Cuunfaa Guyyaa"],
   SYSTEM: ["System", "ሲስተም", "Sisteemii"],

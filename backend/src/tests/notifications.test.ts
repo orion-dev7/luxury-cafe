@@ -121,6 +121,15 @@ describe('notification channel matrix', () => {
     ).not.toContain(NotificationChannel.SMS);
   });
 
+  it('routes customer cancellation requests to dashboard, push and both Telegram targets', () => {
+    expect(channelsForEvent('ORDER_CANCEL_REQUESTED')).toEqual([
+      NotificationChannel.SSE,
+      NotificationChannel.PUSH,
+      NotificationChannel.TELEGRAM_OWNER,
+      NotificationChannel.TELEGRAM_BRANCH,
+    ]);
+  });
+
   it('allows explicit channel overrides and labels channels', () => {
     expect(
       channelsForEvent('SYSTEM', { channels: [NotificationChannel.SSE, NotificationChannel.SSE] })
@@ -142,6 +151,7 @@ describe('notification templates', () => {
       'ORDER_READY',
       'ORDER_OUT_FOR_DELIVERY',
       'ORDER_DELIVERED',
+      'ORDER_CANCEL_REQUESTED',
       'ORDER_CANCELLED',
       'DAILY_SUMMARY',
       'SYSTEM',
@@ -259,6 +269,29 @@ describe('notification templates', () => {
     );
     expect(omCancelled).toContain('haqame');
     expect(omCancelled).toContain('deebii 120 ETB');
+
+    const enRequest = renderTelegramMessage(
+      'ORDER_CANCEL_REQUESTED',
+      { orderNumber: '1004', reason: 'Ordered by mistake', branchName: 'Bole' },
+      'en'
+    );
+    expect(enRequest).toContain('Cancellation requested');
+    expect(enRequest).toContain('#1004');
+    expect(enRequest).toContain('Ordered by mistake');
+
+    const amRequest = renderTelegramMessage(
+      'ORDER_CANCEL_REQUESTED',
+      { orderNumber: '1004', reason: 'በስህተት ታዝዟል' },
+      'am'
+    );
+    expect(amRequest).toContain('የስረዛ ጥያቄ');
+
+    const omRequest = renderTelegramMessage(
+      'ORDER_CANCEL_REQUESTED',
+      { orderNumber: '1004' },
+      'om'
+    );
+    expect(omRequest).toContain('Gaaffii haquu');
   });
 });
 

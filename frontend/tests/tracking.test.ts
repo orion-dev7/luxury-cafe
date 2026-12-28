@@ -9,6 +9,7 @@ import {
   POLL_MID_MS,
   POLL_SLOW_MS,
 } from "@/lib/tracking";
+import { nextStepFor } from "@/components/customer/tracking/copy";
 
 const baseFood = (overrides: Partial<Food> = {}): Food =>
   ({
@@ -157,6 +158,64 @@ describe("tracking timeline", () => {
       statusHistory: [],
     });
     expect(unpaid.every((step) => step.state === "upcoming")).toBe(true);
+  });
+});
+
+describe("customer cancellation request copy", () => {
+  const order = (overrides: Partial<PublicOrder> = {}): PublicOrder =>
+    ({
+      id: "o1",
+      orderNumber: "1001",
+      publicToken: "token",
+      orderType: "PICKUP",
+      status: "AWAITING_PAYMENT",
+      paymentStatus: "UNPAID",
+      customerName: "Hana",
+      subtotal: 100,
+      vat: 15,
+      deliveryFee: 0,
+      total: 115,
+      createdAt: "2026-01-01T10:00:00.000Z",
+      branch: { id: "b1", name: "Bole", paymentAccounts: [] },
+      items: [],
+      ...overrides,
+    }) as PublicOrder;
+
+  it("shows a pending-cancellation next step for unpaid and paid orders", () => {
+    for (const status of ["AWAITING_PAYMENT", "PAID"] as const) {
+      const step = nextStepFor(
+        order({
+          status,
+          paymentStatus: status === "PAID" ? "PAID" : "UNPAID",
+          cancelRequestedAt: "2026-01-01T10:05:00.000Z",
+        }),
+      );
+      expect(step.tone).toBe("warning");
+      expect(step.title[0]).toBe("Cancellation requested");
+      for (const value of [...step.title, ...step.body]) {
+        expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("keeps later-stage and closed-order copy authoritative", () => {
+    const preparing = nextStepFor(
+      order({
+        status: "PREPARING",
+        paymentStatus: "PAID",
+        cancelRequestedAt: "2026-01-01T10:05:00.000Z",
+      }),
+    );
+    expect(preparing.title[0]).toBe("Your order is being prepared");
+
+    const cancelled = nextStepFor(
+      order({
+        status: "CANCELLED",
+        paymentStatus: "PAID",
+        cancelRequestedAt: "2026-01-01T10:05:00.000Z",
+      }),
+    );
+    expect(cancelled.title[0]).toBe("This order was cancelled");
   });
 });
 
