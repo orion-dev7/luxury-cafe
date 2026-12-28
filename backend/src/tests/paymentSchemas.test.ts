@@ -36,8 +36,9 @@ describe('payment validation schemas', () => {
     ).toBe(true);
   });
 
-  it('requires a rejection note and caps its length', () => {
-    expect(rejectPaymentSchema.safeParse({ note: '   ' }).success).toBe(false);
+  it('accepts a rejection without a note and caps an optional note', () => {
+    expect(rejectPaymentSchema.safeParse({}).success).toBe(true);
+    expect(rejectPaymentSchema.safeParse({ note: '   ' }).success).toBe(true);
     expect(rejectPaymentSchema.safeParse({ note: 'Not found' }).success).toBe(true);
     expect(
       rejectPaymentSchema.safeParse({ note: 'x'.repeat(301) }).success

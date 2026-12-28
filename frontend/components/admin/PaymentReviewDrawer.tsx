@@ -45,7 +45,6 @@ import {
 } from "@/lib/paymentReview";
 
 export type PaymentActionMode =
-  | "reject"
   | "request_proof"
   | "refund"
   | "cash"
@@ -116,17 +115,14 @@ function ReviewContent({
       ? "refund"
       : initialMode === "cash" && canRecordCash
         ? "cash"
-        : initialMode === "reject" && canReject
-          ? "reject"
-          : initialMode === "request_proof" && canRequestProof
-            ? "request_proof"
-            : null;
+        : initialMode === "request_proof" && canRequestProof
+          ? "request_proof"
+          : null;
 
   const [mode, setMode] = useState<PaymentActionMode>(initialSafeMode);
   const [approveNote, setApproveNote] = useState("");
   const [approveReference, setApproveReference] = useState("");
   const [approveAccount, setApproveAccount] = useState("");
-  const [rejectNote, setRejectNote] = useState("");
   const [proofNote, setProofNote] = useState("");
   const [refundNote, setRefundNote] = useState("");
   const [refundAmount, setRefundAmount] = useState(() =>
@@ -187,16 +183,16 @@ function ReviewContent({
   });
 
   const rejectMutation = useMutation({
-    mutationFn: () => adminApi.rejectPayment(order.id, rejectNote.trim()),
+    mutationFn: () => adminApi.rejectPayment(order.id),
     onSuccess: () => {
       invalidate();
       onClose();
       toast({
         title: t("Payment rejected", "ክፍያ ተቀባይነት አላገኘም", "Kaffaltiin kufeera"),
         description: t(
-          "The decision and reason were recorded.",
-          "ውሳኔውና ምክንያቱ ተመዝግበዋል።",
-          "Murtiin fi sababni galmeeffamaniiru.",
+          "The decision was recorded. The order stays unpaid.",
+          "ውሳኔው ተመዝግቧል። ትዕዛዙ ያልተከፈለ ሆኖ ይቆያል።",
+          "Murtiin galmeeffameera. Ajajni osoo hin kaffalamne tura.",
         ),
         type: "success",
       });
@@ -657,11 +653,12 @@ function ReviewContent({
           )}
           {canReject && (
             <Button
-              variant={mode === "reject" ? "danger" : "ghost"}
+              variant="danger"
               size="sm"
               icon={<XCircle className="min-h-11 h-4 w-4" />}
+              loading={rejectMutation.isPending}
               disabled={isBusy}
-              onClick={() => setMode(mode === "reject" ? null : "reject")}
+              onClick={() => rejectMutation.mutate()}
             >
               {t("Reject payment", "ክፍያ አትቀበል", "Kaffaltii kufi")}
             </Button>
@@ -834,67 +831,6 @@ function ReviewContent({
               onClick={() => requestProofMutation.mutate()}
             >
               {t("Request new proof", "አዲስ ማስረጃ ጠይቅ", "Ragaa haaraa gaafadhu")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Reject form */}
-      {mode === "reject" && canReject && (
-        <div className="space-y-3 rounded-xl border border-danger/25 bg-danger-container/30 p-3.5">
-          <p className="text-xs font-bold text-on-surface">
-            {t("Reject this payment", "ይህን ክፍያ አትቀበል", "Kaffaltii kana kufi")}
-          </p>
-          <div>
-            <label
-              htmlFor="drawer-reject-note"
-              className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-            >
-              {t("Reason (required)", "ምክንያት (ያስፈልጋል)", "Sababa (barbaachisa)")}
-            </label>
-            <textarea
-              id="drawer-reject-note"
-              rows={2}
-              value={rejectNote}
-              onChange={(e) => setRejectNote(e.target.value)}
-              placeholder={t(
-                "e.g. Transaction reference not found",
-                "ለምሳሌ የግብይት ማጣቀሻ አልተገኘም",
-                "fkn wabii daldalaa hin argamne",
-              )}
-              className={`w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none ${
-                rejectNote.trim()
-                  ? "border-outline-variant/60 focus:border-primary"
-                  : "border-danger/50 focus:border-danger"
-              }`}
-            />
-            {!rejectNote.trim() && (
-              <p className="mt-1 text-[10px] font-semibold text-danger">
-                {t(
-                  "A rejection reason is required.",
-                  "የአለመቀበል ምክንያት ያስፈልጋል።",
-                  "Sababni kufuu barbaachisa.",
-                )}
-              </p>
-            )}
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm" className="min-h-11"
-              disabled={isBusy}
-              onClick={() => setMode(null)}
-            >
-              {t("Cancel", "ሰርዝ", "Haqi")}
-            </Button>
-            <Button
-              variant="danger"
-              size="sm" className="min-h-11"
-              loading={rejectMutation.isPending}
-              disabled={isBusy || !rejectNote.trim()}
-              onClick={() => rejectMutation.mutate()}
-            >
-              {t("Confirm rejection", "አለመቀበልን አረጋግጥ", "Kufuu mirkaneessi")}
             </Button>
           </div>
         </div>

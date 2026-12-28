@@ -45,6 +45,10 @@ import Food from '../models/Food';
 import User, { UserRole } from '../models/User';
 import { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
 
+// The smoke journey makes many sequential round trips. Local/CI Mongo finishes
+// in a few seconds, but a remote Atlas test database can take around a minute.
+jest.setTimeout(120_000);
+
 beforeAll(async () => await connect());
 afterEach(async () => await clearDatabase());
 afterAll(async () => await closeDatabase());
@@ -341,5 +345,59 @@ describe('Critical-path E2E smoke', () => {
     expect(cancelTracking.body.data.cancelRequestNote).toBe(
       'Ordered by mistake'
     );
+
+    // ── 11. One-click payment rejection (no reason required) ──────────────
+    const rejectCreate = await request(app).post('/api/public/orders').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      customerName: 'Smoke Rejectee',
+      customerPhone: '0911223366',
+      items: [{ foodId, quantity: 1 }],
+      clientRequestId: 'smoke-request-0003',
+    });
+    expect(rejectCreate.statusCode).toBe(201);
+    const rejectOrderId = String(rejectCreate.body.data.id);
+    const rejectToken = String(rejectCreate.body.data.publicToken);
+
+    const rejectPay = await request(app)
+      .post(`/api/public/orders/${rejectToken}/payment`)
+      .send({
+        bank: 'telebirr',
+        reference: 'SMOKE-REJECT-9002',
+        phone: '0911223366',
+      });
+    expect(rejectPay.statusCode).toBe(200);
+    expect(rejectPay.body.data.paymentStatus).toBe(PaymentStatus.NEEDS_REVIEW);
+
+    const rejectRes = await request(app)
+      .post(`/api/admin/payments/${rejectOrderId}/reject`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({});
+    expect(rejectRes.statusCode).toBe(200);
+    expect(rejectRes.body.data.paymentStatus).toBe(PaymentStatus.FAILED);
+    expect(rejectRes.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(rejectRes.body.data.reviewNote).toBeUndefined();
+    expect(
+      rejectRes.body.data.statusHistory.some(
+        (entry: any) => entry.note === 'Payment rejected'
+      )
+    ).toBe(true);
+
+    const queueAfterReject = await request(app)
+      .get('/api/admin/payments')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(queueAfterReject.statusCode).toBe(200);
+    expect(
+      queueAfterReject.body.data.queue.map((order: any) => idOf(order))
+    ).not.toContain(rejectOrderId);
+
+    const rejectTracking = await request(app).get(
+      `/api/public/orders/${rejectToken}`
+    );
+    expect(rejectTracking.statusCode).toBe(200);
+    expect(rejectTracking.body.data.paymentStatus).toBe(PaymentStatus.FAILED);
+    expect(rejectTracking.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
   });
 });

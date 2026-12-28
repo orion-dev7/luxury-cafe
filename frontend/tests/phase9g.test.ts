@@ -348,6 +348,26 @@ describe("payment journey clarity", () => {
   });
 });
 
+describe("payment rejection flow", () => {
+  it("rejects in one click without asking for a reason", () => {
+    const drawer = read("components/admin/PaymentReviewDrawer.tsx");
+    expect(drawer).not.toContain("drawer-reject-note");
+    expect(drawer).not.toContain("A rejection reason is required");
+    expect(drawer).not.toContain('t("Reason (required)"');
+    expect(drawer).toContain(
+      "mutationFn: () => adminApi.rejectPayment(order.id)",
+    );
+    expect(drawer).toContain("onClick={() => rejectMutation.mutate()}");
+    expect(drawer).toContain("loading={rejectMutation.isPending}");
+
+    const api = read("lib/api/admin.ts");
+    expect(api).toContain("rejectPayment: (orderId: string, note?: string)");
+    expect(api).toContain(
+      "JSON.stringify(note?.trim() ? { note: note.trim() } : {})",
+    );
+  });
+});
+
 describe("admin settings section decomposition", () => {
   it("keeps device preferences and telegram pairing as isolated sections", () => {
     const page = read("app/admin/settings/page.tsx");

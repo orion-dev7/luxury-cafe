@@ -379,15 +379,12 @@ export const approvePayment = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Manually reject a payment — note required, audited
+// @desc    Manually reject a payment — one-click; optional note kept for audit
 // @route   POST /api/admin/payments/:orderId/reject
 // @access  Private
 export const rejectPayment = async (req: Request, res: Response) => {
   try {
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
-    if (!note) {
-      return res.status(400).json({ success: false, message: 'A rejection reason is required' });
-    }
 
     const order = await loadOrder(req);
     if (!order) {
@@ -410,13 +407,13 @@ export const rejectPayment = async (req: Request, res: Response) => {
     order.paymentStatus = PaymentStatus.FAILED;
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
-    order.reviewNote = note;
+    order.reviewNote = note || undefined;
     order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: order.status,
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
-      note: `Payment rejected: ${note}`,
+      note: note ? `Payment rejected: ${note}` : 'Payment rejected',
     });
 
     const attempt = await loadLatestAttemptDoc(order._id);
@@ -424,7 +421,7 @@ export const rejectPayment = async (req: Request, res: Response) => {
       attempt.reviewDecision = PaymentAttemptDecision.REJECTED;
       attempt.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
       attempt.reviewedAt = now;
-      attempt.reviewNote = note;
+      attempt.reviewNote = note || undefined;
       await attempt.save();
     }
     await order.save();
@@ -434,11 +431,17 @@ export const rejectPayment = async (req: Request, res: Response) => {
       type: NotificationType.PAYMENT_FAILED,
       title: 'Payment rejected',
       message: `Payment for order ${order.orderNumber} was rejected`,
-      data: { orderId: order._id, orderNumber: order.orderNumber, note, status: order.status },
+      data: {
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        note: note || undefined,
+        status: order.status,
+      },
     });
 
     res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
-  } catch {
+  } catch (error) {
+    console.error('Reject payment error:', error);
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };

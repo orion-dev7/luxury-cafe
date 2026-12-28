@@ -25,8 +25,8 @@ export const rejectPaymentSchema = z.object({
   note: z
     .string()
     .trim()
-    .min(1, 'A rejection reason is required')
-    .max(300, 'Rejection reason is too long'),
+    .max(300, 'Rejection reason is too long')
+    .optional(),
 });
 
 export const refundPaymentSchema = z.object({

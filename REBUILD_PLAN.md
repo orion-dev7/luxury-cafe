@@ -515,7 +515,7 @@ ORDER_EXPIRY_MINUTES=30
 4. `verifyEt.ts`: handle `200` (verified/not found), `202` (store `requestId` → `VERIFYING`), `402`/`429`/`503` (→ `NEEDS_REVIEW` with a reason). Compare amount, currency, settlement match. For screenshots, send multipart `image` with the same idempotency key; if the image add-on is disabled, fall back to the typed reference.
 5. `POST /api/webhooks/verify-et`: raw body, HMAC over `timestamp.body`, event-id dedupe, respond 204, process async (update attempt → order).
 6. `jobs/verificationPoller.ts`: poll `GET /api/verify/:requestId` for `VERIFYING` attempts (2s, ≤125s).
-7. `POST /api/admin/orders/:id/payment/approve|reject` (OWNER/ADMIN): note required on reject; audit fields set; approve → `PAID`.
+7. `POST /api/admin/orders/:id/payment/approve|reject` (OWNER/ADMIN): one-click reject (optional note); audit fields set; approve → `PAID`.
 8. `/admin/payments`: review queue with attempt evidence, screenshot, Verify.ET payload, amount comparison, one-click approve/reject; badge count in the sidebar.
 9. Refund record: admin marks `REFUNDED` with amount, method, reference, note (money is returned manually).
 10. Tests: duplicate reference, amount mismatch, receiver mismatch, expired-order payment, webhook replay, provider outage.

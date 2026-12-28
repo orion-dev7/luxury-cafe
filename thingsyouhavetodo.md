@@ -211,7 +211,7 @@ devices.
 ## Phase 9G — QA, accessibility and launch verification
 
 Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
-(frontend lint/types/184 tests/build, backend types/19 pure suites/194 tests/build).
+(frontend lint/types/185 tests/build, backend types/19 pure suites/194 tests/build).
 These items need a human/browser or real environment:
 
 - [ ] **Run the manual QA matrix** in `docs/rebuild/phase-9-qa.md` §7:
@@ -238,7 +238,8 @@ These items need a human/browser or real environment:
 - [ ] **Print/receipt pass** — verify customer receipt and admin auto-print/print
       preview at 58 mm and 80 mm (header/footer, logo, TIN, item language, VAT
       breakdown).
-- [ ] **Backend DB-backed suites** — start MongoDB at `127.0.0.1:27017` (or use
-      a reachable test database) and run the full `cd backend && npm test`
-      (includes `auth.test.ts`, `validation.test.ts` and the critical-path
-      `e2eSmoke.test.ts`); record the result. CI runs these against `mongo:7`.
+- [x] **Backend DB-backed suites** — run the full `cd backend && npm test`
+      against a reachable test database (Atlas `digital_menu_test` passed on
+      2026-12-28: 22 suites / 211 tests, including `auth.test.ts`,
+      `validation.test.ts` and `e2eSmoke.test.ts`). CI runs them against
+      `mongo:7`.

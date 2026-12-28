@@ -266,7 +266,7 @@ and what happens next; order again works; polling backs off and stops when hidde
    - Plain-language Verify.ET result: verified / amount mismatch / receiver mismatch /
      not found / provider error & timeout.
    - One primary action "Approve & send to kitchen"; secondary "Request new proof"
-     and destructive "Reject" (note required on reject).
+     and destructive one-click "Reject" (no reason prompt; decision audited).
    - Backend: additive `NEEDS_PROOF` payment status + `POST /api/admin/orders/:id/payment/request-proof`
      transition (attempt marked rejected with reason code; customer can resubmit from
      tracking; unpaid/not-kitchen invariant preserved; notifications/analytics treat as

@@ -605,10 +605,10 @@ export const adminApi = {
       body: JSON.stringify(data ?? {}),
     }),
 
-  rejectPayment: (orderId: string, note: string) =>
+  rejectPayment: (orderId: string, note?: string) =>
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/reject`, {
       method: "POST",
-      body: JSON.stringify({ note }),
+      body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
     }),
 
   requestPaymentProof: (orderId: string, note?: string) =>
