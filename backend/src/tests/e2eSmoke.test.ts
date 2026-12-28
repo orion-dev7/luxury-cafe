@@ -1,0 +1,280 @@
+/**
+ * Critical-path E2E smoke test.
+ *
+ * Drives the real Express app against a real MongoDB instance through the
+ * customer + staff journey:
+ *
+ *   public menu → quote → create order (AWAITING_PAYMENT)
+ *   → submit payment reference (Verify.ET unavailable → NEEDS_REVIEW)
+ *   → payment queue → manual approve (PAID)
+ *   → kitchen board → PREPARING → READY → COMPLETED
+ *   → public tracking reflects every step
+ *
+ * Requires a reachable test database (CI runs it against the mongo:7 service).
+ * Verify.ET is mocked as unconfigured so the smoke test never depends on an
+ * external network call and deterministically exercises manual review.
+ */
+jest.mock('../services/verify/verifyEt', () => ({
+  verifyEtProvider: {
+    isConfigured: () => false,
+    submit: jest.fn(async () => {
+      throw new Error('Verify.ET must not be called by the offline smoke test');
+    }),
+    getRequest: jest.fn(async () => {
+      throw new Error('Verify.ET must not be called by the offline smoke test');
+    }),
+  },
+}));
+
+jest.mock('../services/notify/push', () => ({
+  isPushConfigured: jest.fn(() => false),
+  getVapidPublicKey: jest.fn(() => ''),
+  sendWebPush: jest.fn(async () => ({
+    ok: false,
+    skipped: true,
+    error: 'Web Push is not configured',
+  })),
+}));
+
+import request from 'supertest';
+import app from '../app';
+import { connect, closeDatabase, clearDatabase } from './setup';
+import Branch from '../models/Branch';
+import Category from '../models/Category';
+import Food from '../models/Food';
+import User, { UserRole } from '../models/User';
+import { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
+
+beforeAll(async () => await connect());
+afterEach(async () => await clearDatabase());
+afterAll(async () => await closeDatabase());
+
+const sessionCookieOf = (res: request.Response): string => {
+  const raw = res.headers['set-cookie'] as unknown;
+  const cookies = Array.isArray(raw) ? raw : raw ? [String(raw)] : [];
+  const session = cookies.find((cookie) => cookie.startsWith('lc_admin_session='));
+  if (!session) throw new Error('Expected admin session cookie');
+  return session.split(';')[0];
+};
+
+const idOf = (record: { id?: unknown; _id?: unknown }): string =>
+  String(record.id ?? record._id);
+
+describe('Critical-path E2E smoke', () => {
+  it('runs menu → order → payment submit → manual approve → kitchen board → tracking', async () => {
+    // ── Seed a minimal branch, menu, and branch admin ─────────────────────
+    const branch = await Branch.create({
+      name: 'Luxury Café — Smoke',
+      slug: 'smoke-bole',
+      taxRate: 15,
+      isOpen: true,
+      isAcceptingOrders: true,
+      isActive: true,
+      paymentAccounts: [
+        {
+          provider: 'TELEBIRR',
+          accountName: 'Luxury Café Smoke',
+          accountNumber: '0911000101',
+          isDefault: true,
+          instructions: 'Send the exact total, then submit the transaction reference.',
+        },
+      ],
+    });
+    const branchId = String(branch._id);
+
+    const category = await Category.create({
+      branchId: branch._id,
+      name: 'Main Dishes',
+      displayOrder: 0,
+      isActive: true,
+    });
+    await Food.create({
+      branchId: branch._id,
+      categoryId: category._id,
+      name: 'Doro Wat',
+      price: 420,
+      isAvailable: true,
+      isSoldOut: false,
+    });
+
+    await User.create({
+      name: 'Smoke Branch Admin',
+      email: 'smoke-admin@example.com',
+      passwordHash: 'SmokePass123!',
+      role: UserRole.ADMIN,
+      branchIds: [branch._id],
+    });
+
+    // ── 1. Customer menu is public and exposes the branch's dishes ────────
+    const branchesRes = await request(app).get('/api/menu/branches');
+    expect(branchesRes.statusCode).toBe(200);
+    expect(branchesRes.body.data.map((b: any) => b.slug)).toContain('smoke-bole');
+
+    const menuRes = await request(app).get('/api/menu?slug=smoke-bole');
+    expect(menuRes.statusCode).toBe(200);
+    const menuFood = menuRes.body.data.foods.find((f: any) => f.name === 'Doro Wat');
+    expect(menuFood).toBeDefined();
+    expect(menuFood.price).toBe(420);
+    const foodId = idOf(menuFood);
+
+    // ── 2. Server-priced quote matches the menu price ─────────────────────
+    const quoteRes = await request(app).post('/api/public/orders/quote').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      items: [{ foodId, quantity: 2 }],
+    });
+    expect(quoteRes.statusCode).toBe(200);
+    expect(quoteRes.body.data.total).toBe(840);
+    expect(quoteRes.body.data.subtotal).toBe(840);
+    expect(quoteRes.body.data.itemCount).toBe(2);
+
+    // ── 3. Create a pay-first order (AWAITING_PAYMENT, never on board yet) ─
+    const createRes = await request(app).post('/api/public/orders').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      customerName: 'Smoke Tester',
+      customerPhone: '0911223344',
+      items: [{ foodId, quantity: 2 }],
+      notes: 'Critical-path smoke test',
+      clientRequestId: 'smoke-request-0001',
+    });
+    expect(createRes.statusCode).toBe(201);
+    const created = createRes.body.data;
+    expect(created.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(created.paymentStatus).toBe(PaymentStatus.UNPAID);
+    expect(created.total).toBe(840);
+    expect(created.items).toHaveLength(1);
+    expect(created.branch.paymentAccounts[0].accountNumber).toBe('0911000101');
+
+    const orderId = String(created.id);
+    const publicToken = String(created.publicToken);
+
+    // ── 4. Staff login uses the HttpOnly session cookie ───────────────────
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'smoke-admin@example.com', password: 'SmokePass123!' });
+    expect(loginRes.statusCode).toBe(200);
+    const cookie = sessionCookieOf(loginRes);
+
+    const boardBeforePay = await request(app)
+      .get('/api/admin/orders')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(boardBeforePay.statusCode).toBe(200);
+    expect(boardBeforePay.body.data.orders.map(idOf)).not.toContain(orderId);
+
+    // ── 5. Customer submits a payment reference ───────────────────────────
+    const payRes = await request(app)
+      .post(`/api/public/orders/${publicToken}/payment`)
+      .send({
+        bank: 'telebirr',
+        reference: 'SMOKE-REF-9001',
+        phone: '0911223344',
+      });
+    expect(payRes.statusCode).toBe(200);
+    expect(payRes.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(payRes.body.data.paymentStatus).toBe(PaymentStatus.NEEDS_REVIEW);
+    expect(payRes.body.data.latestPaymentAttempt).toMatchObject({
+      bank: 'telebirr',
+      reference: 'SMOKE-REF-9001',
+      verifyStatus: 'ERROR',
+    });
+
+    // Still unpaid: never exposed on the kitchen board.
+    const boardStillUnpaid = await request(app)
+      .get('/api/admin/orders')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(boardStillUnpaid.body.data.orders.map(idOf)).not.toContain(orderId);
+
+    // ── 6. Payment appears in the review queue ────────────────────────────
+    const queueRes = await request(app)
+      .get('/api/admin/payments')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(queueRes.statusCode).toBe(200);
+    const queued = queueRes.body.data.queue.find(
+      (order: any) => idOf(order) === orderId
+    );
+    expect(queued).toBeDefined();
+    expect(queued.latestAttempt.referenceRaw).toBe('SMOKE-REF-9001');
+
+    // ── 7. Staff manually approves the payment ────────────────────────────
+    const approveRes = await request(app)
+      .post(`/api/admin/payments/${orderId}/approve`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({ note: 'Smoke test manual approval' });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.body.data.status).toBe(OrderStatus.PAID);
+    expect(approveRes.body.data.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(approveRes.body.data.paymentReference).toBe('SMOKE-REF-9001');
+    expect(approveRes.body.data.paymentMethod).toBe('TELEBIRR');
+
+    // ── 8. Paid order appears on the kitchen board ────────────────────────
+    const boardAfterPay = await request(app)
+      .get('/api/admin/orders')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(boardAfterPay.statusCode).toBe(200);
+    const boardOrder = boardAfterPay.body.data.orders.find(
+      (order: any) => idOf(order) === orderId
+    );
+    expect(boardOrder).toBeDefined();
+    expect(boardOrder.status).toBe(OrderStatus.PAID);
+    expect(boardOrder.items).toHaveLength(1);
+
+    // ── 9. Kitchen moves the order through preparation → ready → completed ─
+    const setStatus = async (status: OrderStatus) => {
+      const res = await request(app)
+        .patch(`/api/admin/orders/${orderId}/status`)
+        .set('Cookie', cookie)
+        .set('x-branch-id', branchId)
+        .send({ status, note: `Smoke test: ${status}` });
+      expect(res.statusCode).toBe(200);
+      expect(res.body.data.status).toBe(status);
+    };
+
+    await setStatus(OrderStatus.PREPARING);
+    const trackingPreparing = await request(app).get(
+      `/api/public/orders/${publicToken}`
+    );
+    expect(trackingPreparing.statusCode).toBe(200);
+    expect(trackingPreparing.body.data.status).toBe(OrderStatus.PREPARING);
+    expect(trackingPreparing.body.data.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(
+      trackingPreparing.body.data.statusHistory.map((entry: any) => entry.status)
+    ).toEqual(
+      expect.arrayContaining([
+        OrderStatus.AWAITING_PAYMENT,
+        OrderStatus.PAID,
+        OrderStatus.PREPARING,
+      ])
+    );
+
+    await setStatus(OrderStatus.READY);
+    const trackingReady = await request(app).get(
+      `/api/public/orders/${publicToken}`
+    );
+    expect(trackingReady.statusCode).toBe(200);
+    expect(trackingReady.body.data.status).toBe(OrderStatus.READY);
+
+    await setStatus(OrderStatus.COMPLETED);
+    const trackingDone = await request(app).get(
+      `/api/public/orders/${publicToken}`
+    );
+    expect(trackingDone.statusCode).toBe(200);
+    expect(trackingDone.body.data.status).toBe(OrderStatus.COMPLETED);
+    expect(trackingDone.body.data.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(trackingDone.body.data.paymentReference).toBe('SMOKE-REF-9001');
+    expect(
+      trackingDone.body.data.statusHistory.map((entry: any) => entry.status)
+    ).toEqual(
+      expect.arrayContaining([
+        OrderStatus.PREPARING,
+        OrderStatus.READY,
+        OrderStatus.COMPLETED,
+      ])
+    );
+  });
+});

@@ -28,12 +28,22 @@ pass before launch.
 
 ### Backend suites requiring MongoDB
 
-`src/tests/auth.test.ts` and `src/tests/validation.test.ts` are DB-backed and need
-a reachable test MongoDB. The Jest config now transpiles `web-push` v4's ESM
-dependencies so these suites load and run; they still require a database (a local
-Mongo test container in CI, or a reachable Atlas cluster with the runner IP
-allowlisted and a `digital_menu_test` database). Run `npm test` against a
-reachable test database before release.
+`src/tests/auth.test.ts`, `src/tests/validation.test.ts` and
+`src/tests/e2eSmoke.test.ts` are DB-backed and need a reachable test MongoDB.
+The Jest config now transpiles `web-push` v4's ESM dependencies so these suites
+load and run; they still require a database (a local Mongo test container in CI,
+or a reachable Atlas cluster with the runner IP allowlisted and a
+`digital_menu_test` database). Run `npm test` against a reachable test database
+before release.
+
+`e2eSmoke.test.ts` is the critical-path E2E smoke test: it drives the real
+Express app against the test database through public menu → quote → order
+creation (`AWAITING_PAYMENT`) → payment reference submission (Verify.ET mocked
+as unconfigured, so it deterministically enters `NEEDS_REVIEW`) → payment review
+queue → manual approve (`PAID`) → kitchen board → `PREPARING` → `READY` →
+`COMPLETED` → public tracking. It also asserts the pay-first invariant (unpaid
+orders never appear on the kitchen board). CI runs it in the backend job against
+the `mongo:7` service via `npm test`.
 
 ---
 
@@ -197,7 +207,8 @@ Backend pure Jest suites (17 suites / 180 tests):
 
 | Invariant / flow | Automated evidence | Status |
 | --- | --- | --- |
-| **Pay-first** — unpaid orders never reach kitchen/board lists or preparation | `orderLifecycle.test.ts`, `phase9.test.ts`, admin order filtering; UI queries paid/allowed statuses | pass |
+| **Pay-first** — unpaid orders never reach kitchen/board lists or preparation | `orderLifecycle.test.ts`, `phase9.test.ts`, admin order filtering; UI queries paid/allowed statuses; `e2eSmoke.test.ts` (CI Mongo) | pass (pure); E2E in CI |
+| **Critical-path order journey** — menu → order → payment submit → manual approve → kitchen board → tracking updates | `e2eSmoke.test.ts` (CI `mongo:7`, Verify.ET mocked unconfigured) | wired in CI; needs reachable test DB locally |
 | **Server pricing & VAT** — option deltas validated, 15% VAT-inclusive, no service charge, ETB | `pricing.test.ts`, `paymentService.test.ts`, `phase9.test.ts`, frontend `cart.test.ts`/`i18n.test.ts` | pass |
 | **`publicToken` scoping** — public tracking only by random token; admin routes authenticated | `tokens.test.ts`, `apiHardening.test.ts`, `orderLifecycle.test.ts` | pass |
 | **Role/branch scoping** — `OWNER`/`ADMIN` only, `User.branchIds[]`, branch-scoped admin APIs | `apiHardening.test.ts`, `hardening.test.ts`, route tests; DB-backed `auth.test.ts` pending Mongo | automated pure pass; full auth suite pending Mongo |
@@ -296,6 +307,7 @@ least once per device and language.
 
 ### 7.4 Release sign-off
 
-- [ ] DB-backed backend suites run with MongoDB (`npm test` in `backend/`).
+- [ ] DB-backed backend suites run with MongoDB (`npm test` in `backend/`),
+      including the critical-path `e2eSmoke.test.ts`.
 - [ ] `thingsyouhavetodo.md` external accounts/environment items checked off.
 - [ ] Any failed row fixed and re-run; final build SHA recorded.

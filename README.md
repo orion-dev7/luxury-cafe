@@ -117,7 +117,9 @@ cd backend && npx tsc --noEmit && npm run build && npm test
 ```
 
 The pure backend suites that run without MongoDB are listed in
-`docs/rebuild/phase-9-qa.md` §5.
+`docs/rebuild/phase-9-qa.md` §5. CI also runs the DB-backed suites — including
+the critical-path E2E smoke (`backend/src/tests/e2eSmoke.test.ts`) — against a
+`mongo:7` service container.
 
 ## Phase 9 — warm editorial rebuild
 

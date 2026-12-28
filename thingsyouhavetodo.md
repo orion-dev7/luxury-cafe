@@ -238,6 +238,7 @@ These items need a human/browser or real environment:
 - [ ] **Print/receipt pass** — verify customer receipt and admin auto-print/print
       preview at 58 mm and 80 mm (header/footer, logo, TIN, item language, VAT
       breakdown).
-- [ ] **Backend DB-backed suites** — start MongoDB at `127.0.0.1:27017` and run
-      the full `cd backend && npm test` (includes `auth.test.ts` and
-      `validation.test.ts`); record the result.
+- [ ] **Backend DB-backed suites** — start MongoDB at `127.0.0.1:27017` (or use
+      a reachable test database) and run the full `cd backend && npm test`
+      (includes `auth.test.ts`, `validation.test.ts` and the critical-path
+      `e2eSmoke.test.ts`); record the result. CI runs these against `mongo:7`.
