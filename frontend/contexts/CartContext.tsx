@@ -75,9 +75,6 @@ interface CartContextType {
   totalItems: number;
   tableNumber: string;
   setTableNumber: (table: string) => void;
-  /** Raw QR token for the scanned table (empty when entered manually). */
-  tableToken: string;
-  setTableToken: (token: string) => void;
   branchId: string;
   setBranchId: (branch: string) => void;
   lastAddedItem: LastAddedItem | null;
@@ -114,15 +111,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     try {
       return localStorage.getItem("digital_menu_table") || "";
-    } catch {
-      return "";
-    }
-  });
-
-  const [tableToken, setTableTokenState] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      return localStorage.getItem("digital_menu_table_token") || "";
     } catch {
       return "";
     }
@@ -194,19 +182,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [branchId]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      if (tableToken) {
-        localStorage.setItem("digital_menu_table_token", tableToken);
-      } else {
-        localStorage.removeItem("digital_menu_table_token");
-      }
-    } catch {
-      // ignore storage failures
-    }
-  }, [tableToken]);
-
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -229,34 +204,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setTableToken = useCallback((token: string) => {
-    setTableTokenState(token);
-    if (typeof window !== "undefined") {
-      try {
-        if (token) {
-          localStorage.setItem("digital_menu_table_token", token);
-        } else {
-          localStorage.removeItem("digital_menu_table_token");
-        }
-      } catch {
-        // ignore storage failures
-      }
-    }
-  }, []);
-
   const setBranchId = useCallback(
     (branch: string) => {
-      // A table QR token belongs to one branch's tables; drop it when switching.
-      if (branch && branchId && branch !== branchId) {
-        setTableTokenState("");
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.removeItem("digital_menu_table_token");
-          } catch {
-            // ignore storage failures
-          }
-        }
-      }
       setBranchIdState(branch);
       if (typeof window !== "undefined") {
         try {
@@ -270,7 +219,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [branchId],
+    [],
   );
 
   const showToast = useCallback((item: Omit<LastAddedItem, "id" | "timestamp">) => {
@@ -460,8 +409,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       totalItems,
       tableNumber,
       setTableNumber,
-      tableToken,
-      setTableToken,
       branchId,
       setBranchId,
       lastAddedItem,
@@ -479,8 +426,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       totalItems,
       tableNumber,
       setTableNumber,
-      tableToken,
-      setTableToken,
       branchId,
       setBranchId,
       lastAddedItem,

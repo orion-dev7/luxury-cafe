@@ -20,7 +20,7 @@ const orderItemInput = z.object({
 });
 
 export const createOrderSchema = z.object({
-  tableId: mongoId,
+  tableNumber: z.number().int().min(1).optional(),
   notes: z.string().max(500).optional(),
 });
 
@@ -40,10 +40,8 @@ export const createPublicOrderSchema = z
     orderType: z.enum(['DINE_IN', 'PICKUP', 'DELIVERY']).default('DINE_IN'),
     customerName: z.string().trim().min(1, 'Name is required').max(120),
     customerPhone: optionalPhoneSchema,
-    tableId: mongoId.optional(),
+    /** Optional dine-in table number; free-form, not tied to a table collection. */
     tableNumber: z.number().int().min(1).optional(),
-    /** Raw table QR token from /b/<slug>?t=...; resolved server-side. */
-    tableToken: z.string().trim().min(8).max(500).optional(),
     deliveryAddress: z
       .object({
         line1: z.string().trim().min(1, 'Address is required').max(300),
@@ -59,13 +57,12 @@ export const createPublicOrderSchema = z
   })
   .refine((data) => Boolean(data.branchId || data.branchSlug), requireBranchRef)
   .superRefine((data, ctx) => {
-    // QR dine-in orders are tied to a physical table, so a phone is optional.
-    // Pickup, delivery and manually-numbered dine-in orders still need one.
-    const phoneOptional = data.orderType === 'DINE_IN' && Boolean(data.tableToken);
+    // Delivery can use the phone entered with the address; all other orders
+    // (including dine-in with or without a table number) need a phone.
     const hasPhone =
       Boolean(data.customerPhone) ||
       (data.orderType === 'DELIVERY' && Boolean(data.deliveryAddress?.phone));
-    if (!phoneOptional && !hasPhone) {
+    if (!hasPhone) {
       ctx.addIssue({
         code: 'custom',
         message:

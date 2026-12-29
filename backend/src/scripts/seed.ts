@@ -3,7 +3,7 @@
  *   - 2 branches (Bole, Kazanchis)
  *   - 1 OWNER + 2 branch ADMINs
  *   - 4 categories + 12 foods per branch
- *   - 6 tables per branch
+ *   - optional dine-in table numbers on demo orders
  *   - test payment accounts + delivery zones per branch
  *   - a few paid orders + one NEEDS_REVIEW payment to demo the dashboard
  *
@@ -15,7 +15,6 @@ import Branch from '../models/Branch';
 import User, { UserRole } from '../models/User';
 import Category from '../models/Category';
 import Food from '../models/Food';
-import Table from '../models/Table';
 import Order, { OrderStatus, OrderType, PaymentStatus } from '../models/Order';
 import OrderItem from '../models/OrderItem';
 import Notification, { NotificationType } from '../models/Notification';
@@ -24,7 +23,6 @@ import PushSubscription from '../models/PushSubscription';
 import TelegramPairing from '../models/TelegramPairing';
 import PaymentAttempt from '../models/PaymentAttempt';
 import WebhookEvent from '../models/WebhookEvent';
-import { buildTableUrl, createTableToken } from '../services/tokens';
 
 const IMG = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
@@ -167,7 +165,6 @@ const seed = async () => {
     User.deleteMany({}),
     Category.deleteMany({}),
     Food.deleteMany({}),
-    Table.deleteMany({}),
     Order.deleteMany({}),
     OrderItem.deleteMany({}),
     Notification.deleteMany({}),
@@ -209,7 +206,6 @@ const seed = async () => {
   );
 
   let foodCounter = 0;
-  let demoBoleTableUrl = '';
   for (const branch of branches) {
     for (let c = 0; c < CATEGORY_TEMPLATES.length; c++) {
       const template = CATEGORY_TEMPLATES[c];
@@ -250,22 +246,6 @@ const seed = async () => {
       );
     }
 
-    const tableBundles = Array.from({ length: 6 }, () => createTableToken());
-    const tableTokens = tableBundles.map((bundle, i) => ({
-      branchId: branch._id,
-      tableNumber: i + 1,
-      label: `Table ${i + 1}`,
-      capacity: i < 2 ? 2 : 4,
-      isActive: true,
-      tokenHash: bundle.tokenHash,
-      tokenCipher: bundle.tokenCipher,
-      lastTokenRotatedAt: new Date(),
-    }));
-    await Table.insertMany(tableTokens);
-
-    if (String(branch.slug) === 'bole') {
-      demoBoleTableUrl = buildTableUrl(branch.slug, tableBundles[0].token);
-    }
   }
 
   // Demo orders: one paid + active per branch, and one needing payment review.
@@ -273,12 +253,9 @@ const seed = async () => {
   const kazanchis = branches[1];
   const boleFoods = await Food.find({ branchId: bole._id }).lean();
   const kazFoods = await Food.find({ branchId: kazanchis._id }).lean();
-  const boleTable = await Table.findOne({ branchId: bole._id, tableNumber: 1 }).lean();
-  const kazTable = await Table.findOne({ branchId: kazanchis._id, tableNumber: 2 }).lean();
-
   const createDemoOrder = async (opts: {
     branch: any;
-    table: any;
+    tableNumber?: number;
     food: any;
     qty: number;
     status: OrderStatus;
@@ -299,8 +276,7 @@ const seed = async () => {
       orderNumber: `${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
       publicToken: `demo-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
       orderType: opts.orderType,
-      tableId: opts.orderType === OrderType.DINE_IN ? opts.table._id : undefined,
-      tableNumber: opts.orderType === OrderType.DINE_IN ? opts.table.tableNumber : undefined,
+      tableNumber: opts.orderType === OrderType.DINE_IN ? opts.tableNumber : undefined,
       customerName: opts.customerName,
       customerPhone: opts.phone,
       status: opts.status,
@@ -337,7 +313,7 @@ const seed = async () => {
 
   await createDemoOrder({
     branch: bole,
-    table: boleTable,
+    tableNumber: 1,
     food: boleFood,
     qty: 2,
     status: OrderStatus.PREPARING,
@@ -351,7 +327,6 @@ const seed = async () => {
 
   await createDemoOrder({
     branch: kazanchis,
-    table: kazTable,
     food: kazFood,
     qty: 1,
     status: OrderStatus.READY,
@@ -365,7 +340,7 @@ const seed = async () => {
 
   await createDemoOrder({
     branch: bole,
-    table: boleTable,
+    tableNumber: 1,
     food: boleFoods.find((f) => f.name === 'Chechebsa') || boleFoods[1],
     qty: 1,
     status: OrderStatus.AWAITING_PAYMENT,
@@ -407,9 +382,9 @@ const seed = async () => {
   console.log(`  users: ${1 + admins.length} (1 owner, ${admins.length} branch admins)`);
   console.log(`  categories: ${CATEGORY_TEMPLATES.length * branches.length}`);
   console.log(`  foods: ${foodCounter}`);
-  console.log(`  tables: ${6 * branches.length}`);
-  if (demoBoleTableUrl) {
-    console.log(`  Demo QR URL (Bole table 1): ${demoBoleTableUrl}`);
+  const publicBase = (env.PUBLIC_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '');
+  for (const branch of branches) {
+    console.log(`  Branch QR URL (${branch.name}): ${publicBase}/b/${branch.slug}`);
   }
   console.log('\nLogin credentials:');
   console.log('  OWNER    owner@luxurycafe.et / Owner123!');

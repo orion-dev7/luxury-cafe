@@ -17,7 +17,6 @@ import {
   publicFoodDetailParamSchema,
   publicFoodsQuerySchema,
   publicOrderTokenParamSchema,
-  publicTableQuerySchema,
   pushSubscribeSchema,
   pushUnsubscribeSchema,
   reportExportParamSchema,
@@ -30,7 +29,6 @@ import {
 import Order from '../models/Order';
 import PaymentAttempt from '../models/PaymentAttempt';
 import NotificationEvent from '../models/NotificationEvent';
-import Table from '../models/Table';
 import Category from '../models/Category';
 import WebhookEvent from '../models/WebhookEvent';
 import { errorHandler } from '../middlewares/errorHandler';
@@ -100,16 +98,16 @@ describe('validation hardening', () => {
     }
   });
 
-  it('collapses blank optional phones to undefined on QR dine-in orders', () => {
-    const parsed = createPublicOrderSchema.safeParse(
-      validOrder({
-        orderType: 'DINE_IN',
-        tableToken: 'a-very-long-table-qr-token-value',
-        customerPhone: '   ',
-      })
-    );
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.customerPhone).toBeUndefined();
+  it('requires a phone for dine-in even with an optional table number', () => {
+    expect(
+      createPublicOrderSchema.safeParse(
+        validOrder({
+          orderType: 'DINE_IN',
+          tableNumber: 7,
+          customerPhone: '   ',
+        })
+      ).success
+    ).toBe(false);
   });
 
   it('caps note lengths and item counts', () => {
@@ -228,13 +226,6 @@ describe('validation hardening', () => {
   });
 
   it('validates public menu query and param schemas', () => {
-    expect(
-      publicTableQuerySchema.safeParse({ slug: 'bole', t: BASE64URL_43 }).success
-    ).toBe(true);
-    expect(publicTableQuerySchema.safeParse({ slug: 'bole' }).success).toBe(false);
-    expect(
-      publicTableQuerySchema.safeParse({ slug: 'bole', t: '<script>' }).success
-    ).toBe(false);
     expect(
       publicFoodsQuerySchema.safeParse({
         branchId: BRANCH_ID,
@@ -380,11 +371,8 @@ describe('index declarations', () => {
     ).toBe(true);
   });
 
-  it('declares dedupe, table token and supporting indexes', () => {
+  it('declares dedupe and supporting indexes', () => {
     expect(hasIndex(NotificationEvent, { dedupeKey: 1 }, (o) => o.unique === true)).toBe(true);
-    expect(
-      hasIndex(Table, { tokenHash: 1 }, (o) => o.unique === true && o.sparse === true)
-    ).toBe(true);
     expect(hasIndex(Category, { branchId: 1, displayOrder: 1, name: 1 })).toBe(true);
     expect(hasIndex(Category, { branchId: 1, isActive: 1, displayOrder: 1 })).toBe(true);
     expect(hasIndex(WebhookEvent, { receivedAt: -1 })).toBe(true);

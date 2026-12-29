@@ -1,5 +1,5 @@
 import express from 'express';
-import { getCompleteMenu, getPublicBranches, resolvePublicTable } from '../controllers/menuController';
+import { getCompleteMenu, getPublicBranches } from '../controllers/menuController';
 import { getPublicCategories } from '../controllers/categoryController';
 import { getPublicFoods, getPublicFoodDetail } from '../controllers/foodController';
 import { getPublicRestaurantInfo } from '../controllers/restaurantController';
@@ -8,7 +8,6 @@ import {
   publicMenuQuerySchema,
   publicRestaurantQuerySchema,
   publicBranchQuerySchema,
-  publicTableQuerySchema,
   publicFoodsQuerySchema,
   publicFoodDetailParamSchema,
   publicFoodDetailQuerySchema,
@@ -17,7 +16,6 @@ import {
 const router = express.Router();
 
 router.get('/branches', getPublicBranches);
-router.get('/table', validate(publicTableQuerySchema, 'query'), resolvePublicTable);
 router.get('/', validate(publicMenuQuerySchema, 'query'), getCompleteMenu);
 router.get('/categories', validate(publicBranchQuerySchema, 'query'), getPublicCategories);
 router.get('/foods', validate(publicFoodsQuerySchema, 'query'), getPublicFoods);

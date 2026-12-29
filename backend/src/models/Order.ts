@@ -49,7 +49,7 @@ export interface IOrder extends Document {
   /** Client-generated idempotency key; retries with the same key return the same order. */
   clientRequestId?: string;
   orderType: OrderType;
-  tableId?: mongoose.Types.ObjectId;
+  /** Optional dine-in table number entered by the customer. */
   tableNumber?: number;
   customerName: string;
   customerPhone?: string;
@@ -121,7 +121,6 @@ const orderSchema: Schema = new Schema(
       default: OrderType.DINE_IN,
       required: true,
     },
-    tableId: { type: Schema.Types.ObjectId, ref: 'Table' },
     tableNumber: { type: Number },
     customerName: { type: String, required: true, trim: true, maxlength: 120 },
     customerPhone: { type: String, trim: true },

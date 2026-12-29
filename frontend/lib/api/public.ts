@@ -7,7 +7,6 @@ import type {
   OrderType,
   PublicBranch,
   PublicOrder,
-  ResolvedTable,
   RestaurantSettings,
 } from "@/types";
 
@@ -42,10 +41,8 @@ export interface QuoteOrderInput {
 export interface CreateOrderInput extends QuoteOrderInput {
   customerName: string;
   customerPhone?: string;
-  tableId?: string;
+  /** Optional dine-in table number. */
   tableNumber?: number;
-  /** Raw table QR token resolved server-side (preferred over tableNumber). */
-  tableToken?: string;
   deliveryAddress?: {
     line1: string;
     landmark?: string;
@@ -123,12 +120,6 @@ export const publicApi = {
     const result = await fetchMenu(params);
     return result.menu as CompleteMenuResponse;
   },
-
-  /** Resolve a table QR token (from /b/<slug>?t=<token>) to a branch table. */
-  resolveTable: (slug: string, token: string) =>
-    fetcher<ResolvedTable>(
-      `/api/menu/table${toQuery({ slug, t: token })}`,
-    ),
 
   getRestaurant: (branchId?: string) =>
     fetcher<RestaurantSettings>(

@@ -1,15 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Clock,
   Copy,
+  Download,
   MapPin,
   Pencil,
   Phone,
   Plus,
+  Printer,
+  QrCode,
   Trash2,
   Truck,
 } from "lucide-react";
@@ -18,7 +22,7 @@ import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type BranchInput } from "@/lib/api/admin";
 import { adminErrorMessage } from "@/lib/adminErrors";
-import type { Branch } from "@/types";
+import type { Branch, BranchQr } from "@/types";
 import EmptyState from "@/components/shared/EmptyState";
 import Modal from "@/components/shared/Modal";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -78,6 +82,8 @@ export default function AdminBranchesPage() {
   const [copyTarget, setCopyTarget] = useState<Branch | null>(null);
   const [copySourceId, setCopySourceId] = useState("");
   const [copyReplace, setCopyReplace] = useState(false);
+  const [qrTarget, setQrTarget] = useState<Branch | null>(null);
+  const [qrData, setQrData] = useState<BranchQr | null>(null);
 
   const openCreate = () => {
     setEditing(null);
@@ -114,7 +120,6 @@ export default function AdminBranchesPage() {
     queryClient.invalidateQueries({ queryKey: ["adminSettings"] });
     queryClient.invalidateQueries({ queryKey: ["adminCategories"] });
     queryClient.invalidateQueries({ queryKey: ["adminFoods"] });
-    queryClient.invalidateQueries({ queryKey: ["adminTables"] });
   };
 
   const saveMutation = useMutation({
@@ -164,6 +169,65 @@ export default function AdminBranchesPage() {
     setCopyTarget(branch);
     setCopySourceId(other?.id ?? "");
     setCopyReplace(false);
+  };
+
+  const qrMutation = useMutation({
+    mutationFn: (branchId: string) => adminApi.getBranchQr(branchId),
+    onSuccess: (data) => setQrData(data),
+    onError: (err: Error) => {
+      setQrTarget(null);
+      setQrData(null);
+      toast({
+        title: t(
+          "Could not generate QR code",
+          "QR ኮድ መፍጠር አልተቻለም",
+          "QR koodii uumuu hin dandeenye",
+        ),
+        description: adminErrorMessage(err, t),
+        type: "error",
+      });
+    },
+  });
+
+  const openQr = (branch: Branch) => {
+    setQrTarget(branch);
+    setQrData(null);
+    qrMutation.mutate(branch.id);
+  };
+
+  const closeQr = () => {
+    setQrTarget(null);
+    setQrData(null);
+  };
+
+  const copyQrUrl = async () => {
+    if (!qrData) return;
+    try {
+      await navigator.clipboard.writeText(qrData.url);
+      toast({
+        title: t("Link copied", "አገናኙ ተቀድቷል", "Liinkiin garagalfameera"),
+        type: "success",
+      });
+    } catch {
+      toast({
+        title: t(
+          "Could not copy link",
+          "አገናኙን መቅዳት አልተቻለም",
+          "Liinkii garagalchuu hin dandeenye",
+        ),
+        type: "error",
+      });
+    }
+  };
+
+  const downloadQr = () => {
+    if (!qrData) return;
+    const link = document.createElement("a");
+    link.href = qrData.qrDataUrl;
+    link.download = `${qrData.slug}-menu-qr.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
 
   const copyMutation = useMutation({
@@ -220,7 +284,7 @@ export default function AdminBranchesPage() {
             {t("Branches", "ቅርንጫፎች", "Dameewwan")}
           </h1>
           <p className="text-xs text-on-surface-muted font-medium mt-1">
-            {t("Each branch has its own menu, tables, payment accounts and delivery zones.", "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ፣ ጠረጴዛዎች፣ የክፍያ መለያዎች እና የማድረሻ ዞኖች አሉት።", "Damee tokkoon tokkoon isaa menyuu mataa isaa, miniiwwan, herrega kaffaltii fi zoonota geessuu qaba.")}
+            {t("Each branch has its own menu, one QR code, payment accounts and delivery zones.", "እያንዳንዱ ቅርንጫፍ የራሱ ምናሌ፣ አንድ QR ኮድ፣ የክፍያ መለያዎች እና የማድረሻ ዞኖች አሉት።", "Damee tokkoon tokkoon isaa menyuu mataa isaa, QR koodii tokko, herrega kaffaltii fi zoonota geessuu qaba.")}
           </p>
         </div>
         {isOwner && (
@@ -327,8 +391,17 @@ export default function AdminBranchesPage() {
                 </div>
               </div>
 
-              {branch.isActive && (isOwner || branches.length > 1) && (
+              {branch.isActive && (
                 <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-outline-variant/40 bg-surface-container/30">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => openQr(branch)}
+                    icon={<QrCode className="w-3.5 h-3.5" />}
+                  >
+                    {t("Branch QR", "የቅርንጫፍ QR", "QR Damee")}
+                  </Button>
                   {branches.some((b) => b.id !== branch.id && b.isActive) && (
                     <Button
                       variant="ghost"
@@ -667,7 +740,7 @@ export default function AdminBranchesPage() {
 
           {copyReplace && (
             <p className="rounded-xl border border-warning/30 bg-warning-container px-3 py-2 text-[11px] text-on-warning-container">
-              {t("Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Tables and settings are not changed.", "በዒላማው ቅርንጫፍ ያሉ ምድቦችና እቃዎች ተሰርዘው በምንጩ ቅርንጫፍ ምናሌ ይተካሉ። ጠረጴዛዎችና ቅንብሮች አይለወጡም።", "Ramaddiiwwan fi meeshaaleen damee galtee keessa jiran haqamanii menyuu damee maddaan bakka bu'u. Miniiwwan fi qindaa'ini hin jijjiiramu.")}
+              {t("Existing categories and items in the target branch will be deleted and replaced by the source branch's menu. Settings are not changed.", "በዒላማው ቅርንጫፍ ያሉ ምድቦችና እቃዎች ተሰርዘው በምንጩ ቅርንጫፍ ምናሌ ይተካሉ። ቅንብሮች አይለወጡም።", "Ramaddiiwwan fi meeshaaleen damee galtee keessa jiran haqamanii menyuu damee maddaan bakka bu'u. Qindaa'inni hin jijjiiramu.")}
             </p>
           )}
 
@@ -692,6 +765,128 @@ export default function AdminBranchesPage() {
           </div>
         </form>
       </Modal>
+
+      <Modal
+        isOpen={Boolean(qrTarget)}
+        onClose={closeQr}
+        title={`${t("Branch QR code", "የቅርንጫፍ QR ኮድ", "QR koodii damee")}${
+          qrTarget ? ` — ${t(qrTarget.name, qrTarget.nameAm, qrTarget.nameOm)}` : ""
+        }`}
+        description={t(
+          "One QR code for this branch. Print it on tables, posters or the counter — customers scan it to open the menu and order dine-in, pickup or delivery.",
+          "አንድ QR ኮድ ለዚህ ቅርንጫፍ። በጠረጴዛዎች፣ በፖስተሮች ወይም በቆጣሪው ላይ ያትሙት — ደንበኞች ቃኝተው ምናሌውን ከፍተው በቦታው፣ በመውሰድ ወይም በማድረስ ማዘዝ ይችላሉ።",
+          "QR koodii tokko damee kanaaf. Minjiiwwan, maxxansa ykn kaawaa irratti maxxansi — maamiltoonni scan gootanii menyuu bananii asitti nyaachuu, fudhachuu ykn geessuun ajajuu danda'u.",
+        )}
+        size="sm"
+      >
+        {qrMutation.isPending || !qrData ? (
+          <div
+            className="flex min-h-56 items-center justify-center text-sm text-on-surface-muted"
+            role="status"
+          >
+            {t(
+              "Generating QR code…",
+              "QR ኮድ በመፍጠር ላይ…",
+              "QR koodii uumaa jira…",
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="qr-sheet-card rounded-2xl border border-outline-variant/50 bg-white p-6 text-center text-black">
+              <Image
+                src={qrData.qrDataUrl}
+                alt={`${t("Menu QR code for", "የምናሌ QR ኮድ ለ", "QR koodii menyuu")} ${qrData.branchName}`}
+                width={224}
+                height={224}
+                unoptimized
+                className="mx-auto h-56 w-56"
+              />
+              <p className="mt-3 font-display text-lg font-semibold">
+                {qrData.branchName}
+              </p>
+              {qrData.branchNameAm && (
+                <p className="text-sm">{qrData.branchNameAm}</p>
+              )}
+              <p className="mt-2 text-xs text-neutral-600">
+                {t(
+                  "Scan to view the menu & order",
+                  "ምናሌውን ለማየትና ለማዘዝ ይቃኙ",
+                  "Menyuu ilaaluuf fi ajajuu scan godhi",
+                )}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container/40 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-on-surface-faint">
+                {t("Menu link", "የምናሌ አገናኝ", "Liinkii menyuu")}
+              </p>
+              <p className="mt-0.5 break-all text-xs text-on-surface">
+                {qrData.url}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={copyQrUrl}
+                icon={<Copy className="w-3.5 h-3.5" />}
+              >
+                {t("Copy link", "አገናኝ ቅዳ", "Liinkii garagalchi")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={downloadQr}
+                icon={<Download className="w-3.5 h-3.5" />}
+              >
+                {t("Download PNG", "PNG አውርድ", "PNG buufadhu")}
+              </Button>
+              <Button
+                size="sm"
+                className="min-h-11"
+                onClick={() => window.print()}
+                icon={<Printer className="w-3.5 h-3.5" />}
+              >
+                {t("Print", "አትም", "Maxxansi")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {qrData && (
+        <div className="qr-sheet-print print-isolated hidden print:block">
+          <div className="mx-auto max-w-sm rounded-2xl border border-neutral-300 p-10 text-center text-black">
+            <Image
+              src={qrData.qrDataUrl}
+              alt=""
+              width={288}
+              height={288}
+              unoptimized
+              className="mx-auto h-72 w-72"
+            />
+            <p className="mt-4 font-display text-2xl font-semibold">
+              {qrData.branchName}
+            </p>
+            {qrData.branchNameAm && (
+              <p className="mt-1 text-lg">{qrData.branchNameAm}</p>
+            )}
+            <p className="mt-3 text-sm">
+              {t(
+                "Scan to view the menu & order",
+                "ምናሌውን ለማየትና ለማዘዝ ይቃኙ",
+                "Menyuu ilaaluuf fi ajajuu scan godhi",
+              )}
+            </p>
+            <p className="mt-2 break-all text-xs text-neutral-600">
+              {qrData.url}
+            </p>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(deactivateTarget)}

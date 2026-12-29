@@ -17,7 +17,6 @@ const KNOWN_ADMIN_ROUTES = new Set([
   "/admin/login",
   "/admin/orders",
   "/admin/payments",
-  "/admin/tables",
   "/admin/notifications",
   "/admin/categories",
   "/admin/foods",

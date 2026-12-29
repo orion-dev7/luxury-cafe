@@ -5,7 +5,6 @@ import {
   Settings,
   ClipboardList,
   Building2,
-  LayoutGrid,
   Receipt,
   Users,
   FileText,
@@ -71,14 +70,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: Receipt,
     section: SECTION_SERVICE,
     keywords: ["verify", "review", "cash"],
-  },
-  {
-    id: "tables",
-    label: ["Tables", "ጠረጴዛዎች", "Miniiwwan"],
-    href: "/admin/tables",
-    icon: LayoutGrid,
-    section: SECTION_SERVICE,
-    keywords: ["qr", "dine-in"],
   },
   {
     id: "notifications",

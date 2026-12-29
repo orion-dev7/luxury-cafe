@@ -108,10 +108,10 @@ describe("validateCheckout", () => {
     expect(shortName.customerPhone).toBe("phoneRequired");
   });
 
-  it("requires a table number or QR token for dine-in", () => {
+  it("makes the table number optional and validates it only when filled", () => {
     expect(
-      validateCheckout({ ...validInput, orderType: "DINE_IN" }).tableNumber,
-    ).toBe("tableRequired");
+      validateCheckout({ ...validInput, orderType: "DINE_IN" }),
+    ).toEqual({});
     expect(
       validateCheckout({
         ...validInput,
@@ -123,39 +123,26 @@ describe("validateCheckout", () => {
       validateCheckout({
         ...validInput,
         orderType: "DINE_IN",
-        tableNumber: "4",
-      }),
-    ).toEqual({});
+        tableNumber: "0",
+      }).tableNumber,
+    ).toBe("tableInvalid");
     expect(
       validateCheckout({
         ...validInput,
         orderType: "DINE_IN",
-        tableNumber: "",
-        hasTableToken: true,
+        tableNumber: "4",
       }),
     ).toEqual({});
   });
 
-  it("makes phone optional only for QR dine-in orders", () => {
+  it("requires a valid phone number for all order types", () => {
     expect(
       validateCheckout({
         ...validInput,
         orderType: "DINE_IN",
-        tableNumber: "",
-        hasTableToken: true,
         customerPhone: "",
-      }),
-    ).toEqual({});
-
-    expect(
-      validateCheckout({
-        ...validInput,
-        orderType: "DINE_IN",
-        tableNumber: "",
-        hasTableToken: true,
-        customerPhone: "123",
       }).customerPhone,
-    ).toBe("phoneInvalid");
+    ).toBe("phoneRequired");
 
     expect(
       validateCheckout({
@@ -173,6 +160,14 @@ describe("validateCheckout", () => {
         customerPhone: "",
       }).customerPhone,
     ).toBe("phoneRequired");
+
+    expect(
+      validateCheckout({
+        ...validInput,
+        orderType: "DINE_IN",
+        customerPhone: "123",
+      }).customerPhone,
+    ).toBe("phoneInvalid");
   });
 
   it("validates delivery availability, zone and address", () => {

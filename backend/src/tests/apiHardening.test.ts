@@ -63,8 +63,8 @@ describe('API boundary hardening', () => {
   });
 
   it('validates public menu query and path parameters', async () => {
-    const table = await request(app).get('/api/menu/table');
-    expect(table.statusCode).toBe(400);
+    const removedTableRoute = await request(app).get('/api/menu/table');
+    expect(removedTableRoute.statusCode).toBe(404);
 
     const foodId = await request(app).get('/api/menu/foods/not-an-object-id');
     expect(foodId.statusCode).toBe(400);

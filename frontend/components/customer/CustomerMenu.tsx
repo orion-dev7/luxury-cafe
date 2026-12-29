@@ -74,12 +74,6 @@ interface CustomerMenuProps {
   foods: Food[];
   branchId?: string;
   updatedAt?: string;
-  /** Table number resolved from a QR token, when present. */
-  initialTableNumber?: number;
-  /** A QR token was supplied but is invalid or has been rotated. */
-  tableTokenInvalid?: boolean;
-  /** Raw table QR token used to place dine-in orders from this table. */
-  initialTableToken?: string;
   /** All active branches for the header branch switcher. */
   branches?: PublicBranch[];
 }
@@ -97,9 +91,6 @@ export default function CustomerMenu({
   foods,
   branchId,
   updatedAt,
-  initialTableNumber,
-  tableTokenInvalid = false,
-  initialTableToken,
   branches = [],
 }: CustomerMenuProps) {
   const { t, language } = useLanguage();
@@ -109,9 +100,6 @@ export default function CustomerMenu({
     hydrated,
     branchId: cartBranchId,
     setBranchId,
-    tableNumber,
-    setTableNumber,
-    setTableToken,
     clearCart,
   } = useCart();
   const online = useOnline();
@@ -219,25 +207,6 @@ export default function CustomerMenu({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, cartBranchId, hydrated]);
-
-  // A valid table QR pre-fills the table number for dine-in ordering.
-  useEffect(() => {
-    if (
-      initialTableNumber != null &&
-      String(initialTableNumber) !== tableNumber
-    ) {
-      setTableNumber(String(initialTableNumber));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTableNumber]);
-
-  // Keep the raw QR token so checkout can send the authoritative table token.
-  useEffect(() => {
-    if (initialTableToken) {
-      setTableToken(initialTableToken);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTableToken]);
 
   // Persist the last good menu payload for offline fallback.
   useEffect(() => {
@@ -674,19 +643,6 @@ export default function CustomerMenu({
                 "Interneetii hin jirtu — menyuu kuufame agarsiisaa jirra.",
               )}
             </span>
-          </p>
-        </div>
-      )}
-
-      {/* Invalid / rotated table QR notice */}
-      {tableTokenInvalid && (
-        <div className="border-b border-warning/25 bg-warning-container/50 px-4 py-2 text-center">
-          <p className="text-xs font-medium text-on-warning-container">
-            {t(
-              "This table QR code is invalid or has been replaced. Ask a staff member for the current QR code.",
-              "ይህ የጠረጴዛ QR ኮድ ትክክል አይደለም ወይም ተቀይሯል። እባክዎ አሁን ያለውን QR ኮድ ከሰራተኛ ይጠይቁ።",
-              "Koodiin QR minii kanaa sirrii miti yookaan bakka bu'ameera. Maallaqa QR ammaa hojjetaa irraa gaafadhu.",
-            )}
           </p>
         </div>
       )}

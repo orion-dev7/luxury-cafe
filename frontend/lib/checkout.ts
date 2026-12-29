@@ -18,7 +18,6 @@ export type CheckoutFieldError =
   | "zoneRequired"
   | "addressRequired"
   | "addressTooShort"
-  | "tableRequired"
   | "tableInvalid"
   | "nameRequired"
   | "nameTooShort"
@@ -126,7 +125,6 @@ export interface CheckoutValidationInput {
   customerPhone: string;
   orderType: OrderType;
   tableNumber: string;
-  hasTableToken?: boolean;
   deliveryEnabled: boolean;
   zoneNames: readonly string[];
   deliveryZoneName: string;
@@ -144,19 +142,16 @@ export function validateCheckout(
   else if (name.length < 2) errors.customerName = "nameTooShort";
 
   const phone = input.customerPhone.trim();
-  const phoneOptional =
-    input.orderType === "DINE_IN" && Boolean(input.hasTableToken);
   if (!phone) {
-    if (!phoneOptional) errors.customerPhone = "phoneRequired";
+    errors.customerPhone = "phoneRequired";
   } else if (!isValidPhone(phone)) {
     errors.customerPhone = "phoneInvalid";
   }
 
   if (input.orderType === "DINE_IN") {
-    const hasToken = Boolean(input.hasTableToken);
-    if (!hasToken && !input.tableNumber.trim()) {
-      errors.tableNumber = "tableRequired";
-    } else if (!hasToken && !isValidTableNumber(input.tableNumber)) {
+    // Table number is optional; validate only when the customer fills it in.
+    const table = input.tableNumber.trim();
+    if (table && !isValidTableNumber(table)) {
       errors.tableNumber = "tableInvalid";
     }
   }
@@ -317,7 +312,7 @@ export function mapCheckoutServerError(
     return { field: "deliveryLine1", code: "addressRequired" };
   }
   if (message.includes("table")) {
-    return { field: "tableNumber", code: "tableRequired" };
+    return { field: "tableNumber", code: "tableInvalid" };
   }
   if (message.includes("phone")) {
     return { field: "customerPhone", code: "phoneInvalid" };

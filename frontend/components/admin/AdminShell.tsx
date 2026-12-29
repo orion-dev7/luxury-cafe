@@ -158,7 +158,7 @@ function AdminShellInner({
   const PRIME_HREFS = [
     "/admin/orders",
     "/admin/payments",
-    "/admin/tables",
+    "/admin/branches",
     "/admin",
   ];
   const bottomNav: AdminNavItem[] = [];

@@ -3,7 +3,6 @@ import app from '../app';
 import { connect, closeDatabase, clearDatabase } from './setup';
 import User, { UserRole } from '../models/User';
 import Branch from '../models/Branch';
-import Table from '../models/Table';
 
 beforeAll(async () => await connect());
 afterEach(async () => await clearDatabase());
@@ -36,12 +35,6 @@ describe('Validation & Error Handling', () => {
       passwordHash: 'password123',
       role: UserRole.OWNER,
       branchIds: [],
-    });
-
-    await Table.create({
-      branchId: branch._id,
-      tableNumber: 1,
-      capacity: 4,
     });
 
     const res = await request(app)
@@ -92,15 +85,33 @@ describe('Validation & Error Handling', () => {
     expect(res.body.fieldErrors.displayOrder).toBeDefined();
   });
 
-  it('rejects creating a table with non-integer tableNumber', async () => {
+  it('returns one QR code per branch pointing at its public menu', async () => {
     const res = await request(app)
-      .post('/api/admin/tables')
+      .get(`/api/admin/branches/${branchId}/qr`)
       .set('Cookie', sessionCookie)
-      .set('x-branch-id', branchId)
-      .send({ tableNumber: 1.5, capacity: 4 });
+      .set('x-branch-id', branchId);
+
+    expect(res.statusCode).toEqual(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.url).toContain('/b/validation-branch');
+    expect(res.body.data.qrDataUrl).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('rejects a dine-in order with a non-integer table number', async () => {
+    const res = await request(app)
+      .post('/api/orders')
+      .send({
+        branchSlug: 'validation-branch',
+        orderType: 'DINE_IN',
+        customerName: 'Test',
+        customerPhone: '+251911234567',
+        tableNumber: 1.5,
+        items: [{ foodId: '64b7c9a1f2a3b4c5d6e7f801', quantity: 1 }],
+      });
 
     expect(res.statusCode).toEqual(400);
     expect(res.body.success).toBe(false);
+    expect(res.body.fieldErrors.tableNumber).toBeDefined();
   });
 
   it('rejects a negative food price', async () => {

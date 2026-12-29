@@ -60,8 +60,8 @@ describe("Phase 9G accessibility audit", () => {
     const dashboard = read("app/admin/page.tsx");
     expect(dashboard).toContain('as="h1"');
 
-    const tables = read("app/admin/tables/page.tsx");
-    expect(tables.match(/<h1/g) ?? []).toHaveLength(1);
+    const branches = read("app/admin/branches/page.tsx");
+    expect(branches.match(/<h1/g) ?? []).toHaveLength(1);
   });
 
   it("labels and restores focus on overlays", () => {

@@ -9,7 +9,6 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
-  Check,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -90,8 +89,6 @@ export default function CheckoutPage() {
     clearCart,
     tableNumber,
     setTableNumber,
-    tableToken,
-    setTableToken,
     branchId,
   } = useCart();
 
@@ -186,14 +183,11 @@ export default function CheckoutPage() {
     setDeliveryZoneName("");
   }, [activeZones, branch, deliveryZoneName]);
 
-  const phoneOptional = orderType === "DINE_IN" && Boolean(tableToken);
-
   const localValidation = validateCheckout({
     customerName,
     customerPhone,
     orderType,
     tableNumber,
-    hasTableToken: Boolean(tableToken),
     deliveryEnabled,
     zoneNames: activeZones.map((zone) => zone.name),
     deliveryZoneName,
@@ -233,17 +227,11 @@ export default function CheckoutPage() {
           "የበለጠ ሙሉ አድራሻ ያስገቡ — ህንፃ፣ መንገድ ወይም አካባቢ።",
           "Teessoo guutuu galchi — ijaarsa, daandii ykn naannoo.",
         );
-      case "tableRequired":
-        return t(
-          "Enter your table number or scan the table QR code.",
-          "የጠረጴዛ ቁጥርዎን ያስገቡ ወይም የጠረጴዛ QR ኮድ ይቃኙ።",
-          "Lakkoofsa minjaa kee galchi ykn QR koodii minjaa scan godhi.",
-        );
       case "tableInvalid":
         return t(
-          "Enter a valid table number (a whole number).",
-          "ትክክለኛ የጠረጴዛ ቁጥር ያስገቡ (ሙሉ ቁጥር)።",
-          "Lakkoofsa minjaa sirrii galchi (lakkoofsa guutuu).",
+          "Enter a valid table number (a whole number) or leave it blank.",
+          "ትክክለኛ የጠረጴዛ ቁጥር ያስገቡ (ሙሉ ቁጥር) ወይም ባዶ ይተውት።",
+          "Lakkoofsa minjaa sirrii galchi (lakkoofsa guutuu) ykn duwwaa dhiisi.",
         );
       case "nameRequired":
         return t(
@@ -480,7 +468,6 @@ export default function CheckoutPage() {
       JSON.stringify({
         branchId,
         orderType,
-        tableToken: orderType === "DINE_IN" ? tableToken : "",
         tableNumber: orderType === "DINE_IN" ? tableNumber.trim() : "",
         deliveryZoneName:
           orderType === "DELIVERY" ? deliveryZoneName : "",
@@ -501,7 +488,6 @@ export default function CheckoutPage() {
     [
       branchId,
       orderType,
-      tableToken,
       tableNumber,
       deliveryZoneName,
       deliveryLine1,
@@ -645,7 +631,6 @@ export default function CheckoutPage() {
     };
 
     if (orderType === "DINE_IN") {
-      if (tableToken) payload.tableToken = tableToken;
       if (/^\d+$/.test(tableNumber.trim()) && Number(tableNumber.trim()) >= 1) {
         payload.tableNumber = Number(tableNumber.trim());
       }
@@ -1079,9 +1064,9 @@ export default function CheckoutPage() {
                       className="block text-xs font-semibold text-on-surface"
                     >
                       {t(
-                        "Table number",
-                        "የጠረጴዛ ቁጥር",
-                        "Lakkoofsa Minjaa",
+                        "Table number (optional)",
+                        "የጠረጴዛ ቁጥር (አማራጭ)",
+                        "Lakkoofsa Minjaa (filannoo)",
                       )}
                     </label>
                     <input
@@ -1101,7 +1086,6 @@ export default function CheckoutPage() {
                           .replace(/[^\d]/g, "")
                           .slice(0, 4);
                         setTableNumber(next);
-                        if (tableToken) setTableToken("");
                         clearFieldError("tableNumber");
                       }}
                       onBlur={() => markBlur("tableNumber")}
@@ -1109,24 +1093,15 @@ export default function CheckoutPage() {
                       className={fieldClass("tableNumber")}
                     />
                     {renderFieldError("tableNumber")}
-                    {tableToken && /^\d+$/.test(tableNumber.trim()) ? (
-                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-success">
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t(
-                          "Table confirmed from the QR code you scanned.",
-                          "ጠረጴዛው ከቃኙት QR ኮድ ተረጋግጧል።",
-                          "Minjaan QR koodii scan goote irraa mirkanaa'eera.",
-                        )}
-                      </p>
-                    ) : (
+                    {!showError("tableNumber") && (
                       <p
                         id="checkout-table-hint"
                         className="text-[11px] leading-relaxed text-on-surface-faint"
                       >
                         {t(
-                          "Scan your table's QR code to fill this automatically, or enter the number printed on your table.",
-                          "ይህን በራስ-ሰር ለመሙላት የጠረጴዛዎን QR ኮድ ይቃኙ፣ ወይም በጠረጴዛዎ ላይ የተጻፈውን ቁጥር ያስገቡ።",
-                          "Kana ofumaan guutuuf QR koodii minjaa kee scan godhi, ykn lakkoofsa minjaa kee irratti maxxanfame galchi.",
+                          "Optional — enter the number printed on your table if you have one, or leave it blank.",
+                          "አማራጭ — በጠረጴዛዎ ላይ የተጻፈ ቁጥር ካለ ያስገቡ፣ አለበለዚያ ባዶ ይተውት።",
+                          "Filannoo — lakkoofsi minjaa kee irratti maxxanfame yoo jiraate galchi, yoo hin jiraanne duwwaa dhiisi.",
                         )}
                       </p>
                     )}
@@ -1368,17 +1343,11 @@ export default function CheckoutPage() {
                       htmlFor="customer-phone"
                       className="mb-1.5 block text-xs font-semibold text-on-surface"
                     >
-                      {phoneOptional
-                        ? t(
-                            "Phone number (optional)",
-                            "የስልክ ቁጥር (አማራጭ)",
-                            "Lakkoofsa Bilbilaa (filannoo)",
-                          )
-                        : t(
-                            "Phone number",
-                            "የስልክ ቁጥር",
-                            "Lakkoofsa Bilbilaa",
-                          )}
+                      {t(
+                        "Phone number",
+                        "የስልክ ቁጥር",
+                        "Lakkoofsa Bilbilaa",
+                      )}
                     </label>
                     <div className="relative">
                       <Phone
@@ -1413,17 +1382,11 @@ export default function CheckoutPage() {
                         id="customer-phone-hint"
                         className="mt-1.5 text-[11px] leading-relaxed text-on-surface-faint"
                       >
-                        {phoneOptional
-                          ? t(
-                              "Optional for table orders — we only use it to contact you about this order.",
-                              "ለጠረጴዛ ትዕዛዞች አማራጭ ነው — ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
-                              "Ajaja minjaa irratti filannoo dha — kana waa'ee ajaja kanaa si qunnamuuf qofa fayyadamna.",
-                            )
-                          : t(
-                              "We only use this to contact you about this order.",
-                              "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
-                              "Kana fayyadamnuu qofa waa'ee ajaja kanaa si qunnamuuf.",
-                            )}
+                        {t(
+                          "We only use this to contact you about this order.",
+                          "ይህን ቁጥር ስለዚህ ትዕዛዝ ብቻ ለማግኘት እንጠቀማለን።",
+                          "Kana fayyadamnuu qofa waa'ee ajaja kanaa si qunnamuuf.",
+                        )}
                       </p>
                     )}
                   </div>

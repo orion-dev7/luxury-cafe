@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
+import QRCode from 'qrcode';
 import Branch from '../models/Branch';
 import Category from '../models/Category';
 import Food from '../models/Food';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
+import { env } from '../config/env';
 import { invalidateMenuCache } from '../services/menuCache';
 
 const slugify = (value: string) =>
@@ -41,6 +43,48 @@ export const getBranchById = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
     res.status(200).json({ success: true, data: branch });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Get the single customer menu QR code for a branch
+// @route   GET /api/admin/branches/:id/qr
+// @access  Private (accessible branch)
+export const getBranchQr = async (req: Request, res: Response) => {
+  try {
+    const ids = await accessibleBranchIds(req.user!);
+    if (!ids.map(String).includes(String(req.params.id))) {
+      return res.status(403).json({ success: false, message: 'Not authorized for this branch' });
+    }
+    const branch = await Branch.findById(req.params.id)
+      .select('_id name nameAm nameOm slug isActive')
+      .lean();
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+
+    const base = (env.PUBLIC_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '');
+    const url = `${base}/b/${encodeURIComponent(branch.slug)}`;
+    const qrDataUrl = await QRCode.toDataURL(url, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 640,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        branchId: String(branch._id),
+        branchName: branch.name,
+        branchNameAm: branch.nameAm,
+        branchNameOm: branch.nameOm,
+        slug: branch.slug,
+        url,
+        qrDataUrl,
+        generatedAt: new Date().toISOString(),
+      },
+    });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }

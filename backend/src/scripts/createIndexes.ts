@@ -15,7 +15,6 @@ import '../models/Branch';
 import '../models/User';
 import '../models/Category';
 import '../models/Food';
-import '../models/Table';
 import '../models/Order';
 import '../models/OrderItem';
 import '../models/Notification';
@@ -40,7 +39,6 @@ async function createIndexes(): Promise<void> {
     'User',
     'Category',
     'Food',
-    'Table',
     'Order',
     'OrderItem',
     'Notification',

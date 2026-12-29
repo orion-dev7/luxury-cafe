@@ -3,6 +3,7 @@ import {
   createBranch,
   getBranches,
   getBranchById,
+  getBranchQr,
   updateBranch,
   deleteBranch,
   copyMenu,
@@ -22,6 +23,8 @@ const router = Router();
 router.use(protect, scopeToBranch);
 
 router.route('/').post(authorize(...OWNER_ONLY), validate(createBranchSchema), createBranch).get(getBranches);
+
+router.get('/:id/qr', validate(idParamSchema('id'), 'params'), getBranchQr);
 
 router.post(
   '/:id/copy-menu',

@@ -6,6 +6,7 @@ import type {
   Allergen,
   AuthResponse,
   Branch,
+  BranchQr,
   Category,
   DashboardData,
   DeliveryZone,
@@ -28,8 +29,6 @@ import type {
   RestaurantSettings,
   SocialLink,
   Staff,
-  Table,
-  TableQrSheet,
   UserRole,
 } from "@/types";
 
@@ -193,21 +192,6 @@ export interface SettingsInput {
   telegramGroupId?: string;
 }
 
-/* ─── Tables ────────────────────────────────────────────────────────── */
-
-export interface TableInput {
-  tableNumber: number;
-  label?: string;
-  capacity?: number;
-  isActive?: boolean;
-}
-
-export interface BatchTableInput {
-  startingNumber: number;
-  count: number;
-  capacity?: number;
-}
-
 /* ─── Orders ────────────────────────────────────────────────────────── */
 
 export interface OrderQueryParams {
@@ -367,6 +351,9 @@ export const adminApi = {
       body: JSON.stringify({ sourceBranchId, replaceExisting }),
     }),
 
+  getBranchQr: (branchId: string) =>
+    fetcher<BranchQr>(`/api/admin/branches/${branchId}/qr`),
+
   /* Staff */
   getStaff: () => fetcher<Staff[]>("/api/admin/staff"),
 
@@ -496,65 +483,6 @@ export const adminApi = {
 
   deleteBanner: () =>
     fetcher<null>("/api/admin/settings/banner", { method: "DELETE" }),
-
-  /* Tables */
-  getTables: () => fetcher<Table[]>("/api/admin/tables"),
-
-  createTable: (data: TableInput) =>
-    fetcher<Table>("/api/admin/tables", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  createBatchTables: (data: BatchTableInput) =>
-    fetcher<{ created: Table[]; skipped: number[] }>("/api/admin/tables/batch", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  updateTable: (id: string, data: Partial<TableInput>) =>
-    fetcher<Table>(`/api/admin/tables/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-
-  deleteTable: (id: string) =>
-    fetcher<unknown>(`/api/admin/tables/${id}`, { method: "DELETE" }),
-
-  rotateTableToken: (id: string) =>
-    fetcher<Table>(`/api/admin/tables/${id}/rotate-token`, {
-      method: "POST",
-    }),
-
-  getTableQrSheet: () => fetcher<TableQrSheet>("/api/admin/tables/qr-sheet"),
-
-  getTableQrBlob: async (id: string): Promise<Blob> => {
-    const branchId =
-      typeof window !== "undefined"
-        ? localStorage.getItem("selectedBranchId")
-        : null;
-
-    const headers = new Headers();
-    if (branchId) headers.set("x-branch-id", branchId);
-
-    const response = await fetch(
-      `${resolveApiBaseUrl()}/api/admin/tables/${id}/qr`,
-      { headers, cache: "no-store", credentials: "include" },
-    );
-
-    if (!response.ok) {
-      let message = "Could not generate the QR code";
-      try {
-        const data = await response.json();
-        if (typeof data?.message === "string") message = data.message;
-      } catch {
-        /* non-JSON error body */
-      }
-      throw new ApiError(message, response.status);
-    }
-
-    return response.blob();
-  },
 
   /* Orders (paid order board only — unpaid orders are never listed) */
   getOrders: (params?: OrderQueryParams) =>

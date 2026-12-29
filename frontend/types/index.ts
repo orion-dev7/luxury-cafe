@@ -241,16 +241,15 @@ export interface CompleteMenuResponse {
   updatedAt?: string;
 }
 
-export interface ResolvedTable {
+export interface BranchQr {
   branchId: string;
-  branchSlug: string;
   branchName: string;
   branchNameAm?: string;
   branchNameOm?: string;
-  tableId: string;
-  tableNumber: number;
-  label?: string;
-  capacity?: number;
+  slug: string;
+  url: string;
+  qrDataUrl: string;
+  generatedAt: string;
 }
 
 /* ─── Orders & payments ─────────────────────────────────────────────── */
@@ -376,7 +375,6 @@ export interface AdminOrder {
   orderNumber: string;
   publicToken: string;
   orderType: OrderType;
-  tableId?: string;
   tableNumber?: number;
   customerName: string;
   customerPhone?: string;
@@ -520,7 +518,7 @@ export interface OrderQuote {
   itemCount: number;
 }
 
-/* ─── Staff, tables, notifications ─────────────────────────────────── */
+/* ─── Staff, notifications ──────────────────────────────────────────── */
 
 export interface Staff {
   id: string;
@@ -531,41 +529,6 @@ export interface Staff {
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
-}
-
-export interface Table {
-  id: string;
-  branchId: string;
-  tableNumber: number;
-  label?: string;
-  capacity: number;
-  isActive: boolean;
-  /** Whether a QR token is stored (raw token is never exposed). */
-  hasToken?: boolean;
-  lastTokenRotatedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface TableQrSheetItem {
-  id: string;
-  tableNumber: number;
-  label?: string;
-  capacity: number;
-  isActive: boolean;
-  url: string;
-  qrDataUrl: string;
-}
-
-export interface TableQrSheet {
-  branch: {
-    id: string;
-    name: string;
-    nameAm?: string;
-    slug: string;
-  };
-  generatedAt: string;
-  tables: TableQrSheetItem[];
 }
 
 export type NotificationType =

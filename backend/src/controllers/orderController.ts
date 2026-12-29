@@ -10,7 +10,6 @@ import Order, {
 import OrderItem from '../models/OrderItem';
 import Food from '../models/Food';
 import Branch from '../models/Branch';
-import Table from '../models/Table';
 import PaymentAttempt from '../models/PaymentAttempt';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { env } from '../config/env';
@@ -25,7 +24,6 @@ import { NotificationType } from '../models/Notification';
 import { escapeRegex } from '../utils/regex';
 import { normalizePhone } from '../services/verify/references';
 import { priceOrder, PricingError } from '../services/pricing';
-import { hashToken } from '../services/tokens';
 import { markOrderExpired } from '../services/orderLifecycle';
 import {
   applyOrderStatusTransition,
@@ -108,52 +106,6 @@ const priceItemsForBranch = async (
     orderType,
     deliveryZoneName,
   });
-};
-
-const resolveTableForOrder = async (
-  branchId: mongoose.Types.ObjectId,
-  input: { tableToken?: string; tableId?: string; tableNumber?: number }
-): Promise<{ table?: any; error?: string }> => {
-  if (input.tableToken) {
-    const table = await Table.findOne({
-      branchId,
-      isActive: true,
-      tokenHash: hashToken(input.tableToken),
-    });
-    if (!table) {
-      return { error: 'This table QR code is invalid or has been rotated' };
-    }
-    return { table };
-  }
-
-  if (input.tableId) {
-    if (!isValidId(String(input.tableId))) {
-      return { error: 'That table was not found for this branch' };
-    }
-    const table = await Table.findOne({
-      _id: input.tableId,
-      branchId,
-      isActive: true,
-    });
-    if (!table) {
-      return { error: 'That table was not found for this branch' };
-    }
-    return { table };
-  }
-
-  if (input.tableNumber) {
-    const table = await Table.findOne({
-      branchId,
-      isActive: true,
-      tableNumber: Number(input.tableNumber),
-    });
-    if (!table) {
-      return { error: 'That table was not found for this branch' };
-    }
-    return { table };
-  }
-
-  return { error: 'Table number is required for dine-in orders' };
 };
 
 /** Items are inserted right after the order; wait briefly for concurrent retries. */
@@ -252,9 +204,7 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       orderType = OrderType.DINE_IN,
       customerName,
       customerPhone,
-      tableId,
       tableNumber,
-      tableToken,
       deliveryAddress,
       deliveryZoneName,
       items,
@@ -300,22 +250,11 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       });
     }
 
-    // Resolve + validate table for dine-in orders.
-    let resolvedTableId: mongoose.Types.ObjectId | undefined;
-    let resolvedTableNumber: number | undefined;
-
-    if (orderType === OrderType.DINE_IN) {
-      const { table, error } = await resolveTableForOrder(branch._id as any, {
-        tableToken,
-        tableId,
-        tableNumber,
-      });
-      if (!table) {
-        return res.status(400).json({ success: false, message: error });
-      }
-      resolvedTableId = table._id as mongoose.Types.ObjectId;
-      resolvedTableNumber = table.tableNumber;
-    }
+    // Dine-in table number is optional and free-form (no table collection).
+    const resolvedTableNumber =
+      orderType === OrderType.DINE_IN && tableNumber != null
+        ? Number(tableNumber)
+        : undefined;
 
     // Delivery address validation; zone/fee/min-order are checked by pricing.
     if (orderType === OrderType.DELIVERY) {
@@ -339,15 +278,17 @@ export const createPublicOrder = async (req: Request, res: Response) => {
       }
     }
 
-    // QR dine-in orders can omit a phone; every other order needs one.
-    if (
-      !normalizedCustomerPhone &&
-      (orderType === OrderType.PICKUP ||
-        (orderType === OrderType.DINE_IN && !tableToken))
-    ) {
+    // Delivery may rely on the address phone; every other order needs one.
+    const hasPhone =
+      Boolean(normalizedCustomerPhone) ||
+      (orderType === OrderType.DELIVERY && Boolean(normalizedDeliveryAddress?.phone));
+    if (!hasPhone) {
       return res.status(400).json({
         success: false,
-        message: 'A phone number is required for this order',
+        message:
+          orderType === OrderType.DELIVERY
+            ? 'A phone number is required for delivery orders'
+            : 'A phone number is required for this order',
       });
     }
 
@@ -377,7 +318,6 @@ export const createPublicOrder = async (req: Request, res: Response) => {
           publicToken: crypto.randomBytes(20).toString('hex'),
           clientRequestId: normalizedRequestId,
           orderType,
-          tableId: resolvedTableId,
           tableNumber: resolvedTableNumber,
           customerName: String(customerName).trim().slice(0, 120),
           customerPhone: normalizedCustomerPhone,
