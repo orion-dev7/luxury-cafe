@@ -10,6 +10,7 @@ import {
 } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Clock,
@@ -53,6 +54,7 @@ import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
 import InstallPrompt from "@/components/shared/InstallPrompt";
 
 import CustomerHeader from "@/components/customer/Header";
+import BranchChooserModal from "@/components/customer/BranchChooserModal";
 import { SocialLinks } from "@/components/customer/SocialLinks";
 import { getRecentOrder, type RecentOrder } from "@/lib/recentOrder";
 import FoodCard from "@/components/customer/FoodCard";
@@ -76,7 +78,14 @@ interface CustomerMenuProps {
   updatedAt?: string;
   /** All active branches for the header branch switcher. */
   branches?: PublicBranch[];
+  /**
+   * True for online visitors who landed on `/` without a branch slug: show the
+   * default branch menu first, then prompt them to pick a branch.
+   */
+  promptForBranch?: boolean;
 }
+
+const BRANCH_PROMPT_DELAY_MS = 3000;
 
 interface FlightItem {
   id: number;
@@ -92,8 +101,10 @@ export default function CustomerMenu({
   branchId,
   updatedAt,
   branches = [],
+  promptForBranch = false,
 }: CustomerMenuProps) {
   const { t, language } = useLanguage();
+  const router = useRouter();
   const {
     addToCart,
     cart,
@@ -117,6 +128,7 @@ export default function CustomerMenu({
   });
   const [crossBranchNotice, setCrossBranchNotice] = useState<string | null>(null);
   const [recentOrder, setRecentOrder] = useState<RecentOrder | null>(null);
+  const [branchPromptOpen, setBranchPromptOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(56);
   const [stickyOffset, setStickyOffset] = useState(148);
   const categoryRailRef = useRef<HTMLDivElement | null>(null);
@@ -128,6 +140,22 @@ export default function CustomerMenu({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRecentOrder(getRecentOrder());
   }, []);
+
+  // Online visitors landing on `/` see the default menu first, then a centered
+  // branch chooser after a short delay. QR visitors (`/b/<slug>`) never see it.
+  useEffect(() => {
+    if (!promptForBranch || branches.length <= 1 || !branchId) return;
+    const timer = window.setTimeout(() => {
+      setBranchPromptOpen(true);
+    }, BRANCH_PROMPT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [promptForBranch, branches.length, branchId]);
+
+  const handlePromptBranchSelect = (branch: PublicBranch) => {
+    setBranchPromptOpen(false);
+    if (branch.id === branchId) return;
+    router.push(`/b/${branch.slug}`);
+  };
 
   // Measure the sticky header + category rail so scroll-spy and anchor
   // offsets stay accurate when fonts load, text wraps or breakpoints change.
@@ -1160,6 +1188,29 @@ export default function CustomerMenu({
           <SocialLinks settings={effectiveSettings} />
         </div>
       </footer>
+
+      <BranchChooserModal
+        isOpen={branchPromptOpen}
+        onClose={() => setBranchPromptOpen(false)}
+        branches={branches}
+        currentBranchId={branchId}
+        title={t(
+          "Which branch are you ordering from?",
+          "ከየትኛው ቅርንጫፍ ነው የሚያዙት?",
+          "Damee kam irraa ajaja kennuu barbaaddu?",
+        )}
+        description={t(
+          "Choose your branch so we send your order to the right kitchen. You can still browse the menu.",
+          "ትዕዛዝዎ ወደ ትክክለኛው ኩሽና እንዲሄድ ቅርንጫፍዎን ይምረጡ። ምናሌውን ማየት መቀጠል ይችላሉ።",
+          "Ajajni kee gara kushinaa sirrii akka deemuuf damee kee filadhu. Menyuu ilaaluu itti fufuu dandeessa.",
+        )}
+        cancelLabel={t(
+          "Keep browsing",
+          "ማየት ቀጥል",
+          "Ilaaluu Itti Fufi",
+        )}
+        onSelect={handlePromptBranchSelect}
+      />
 
       {/* Cart confirmation toast */}
       <CartToast />

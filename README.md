@@ -24,6 +24,11 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
   admins can approve or reject manually. Every decision is audited.
 - **Service modes:** dine-in (optional free-form table number at checkout),
   pickup, delivery by branch staff.
+- **Online branch choice:** the root `/` shows the default branch menu first,
+  then opens a small centered branch chooser after a short delay; QR visitors at
+  `/b/<slug>` go straight to that branch without a prompt. At checkout the customer
+  confirms “Is this branch correct?” before the order is created and can switch
+  to another branch (which clears the cart and opens that branch's menu).
 - **QR codes:** one QR code per branch, printable/downloadable from Admin →
   Branches; there is no per-table QR or Tables admin.
 - **Pricing:** server-owned, ETB numbers, VAT-inclusive 15%, no service charge.
@@ -108,8 +113,10 @@ Environment: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:5001`).
 
 ### 3. Where to go
 
-- Customer menu: `http://localhost:4000/` (branch picker when more than one
-  branch exists; `/?branchId=<id>` opens a branch directly).
+- Customer menu: `http://localhost:4000/` (shows the default branch menu, then
+  offers a branch chooser after 3 s when more than one branch exists;
+  `/?branchId=<id>` opens a branch directly; `/b/<slug>` is the per-branch QR
+  link and never prompts).
 - Admin: `http://localhost:4000/admin/login`. Signed-in staff can change their
   own password from the key button beside Log out in the sidebar; the current
   device stays signed in while other sessions are revoked.

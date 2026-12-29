@@ -30,7 +30,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { publicApi, type CreateOrderInput } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
-import type { OrderType } from "@/types";
+import type { OrderType, PublicBranch } from "@/types";
 import { formatCurrency } from "@/lib/format";
 import { saveRecentOrder } from "@/lib/recentOrder";
 import {
@@ -51,10 +51,12 @@ import {
   type CheckoutFieldErrors,
 } from "@/lib/checkout";
 import Button from "@/components/shared/Button";
+import BranchChooserModal from "@/components/customer/BranchChooserModal";
 import CheckoutProgress from "@/components/customer/checkout/CheckoutProgress";
 import OrderSummaryContent from "@/components/customer/checkout/OrderSummaryContent";
 import EmptyState from "@/components/shared/EmptyState";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import Modal from "@/components/shared/Modal";
 import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
 import { Skeleton } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
@@ -90,6 +92,7 @@ export default function CheckoutPage() {
     tableNumber,
     setTableNumber,
     branchId,
+    setBranchId,
   } = useCart();
 
   const [customerName, setCustomerName] = useState("");
@@ -112,6 +115,8 @@ export default function CheckoutPage() {
     null,
   );
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [branchConfirmOpen, setBranchConfirmOpen] = useState(false);
+  const [branchPickerOpen, setBranchPickerOpen] = useState(false);
 
   const requestIdRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
@@ -130,6 +135,13 @@ export default function CheckoutPage() {
     queryFn: () => publicApi.getFoods({ branchId }),
     enabled: Boolean(branchId),
     staleTime: 30_000,
+  });
+
+  const branchesQuery = useQuery({
+    queryKey: ["publicBranches"],
+    queryFn: () => publicApi.getBranches(),
+    enabled: Boolean(branchId),
+    staleTime: 60_000,
   });
 
   const menuHref = branch?.slug
@@ -616,6 +628,16 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Confirm the receiving branch right before creating the order and showing
+    // payment instructions — after creation the order's branch is fixed.
+    setBranchConfirmOpen(true);
+  };
+
+  const submitOrder = () => {
+    if (!branchId || submittingRef.current || createOrderMutation.isPending) {
+      return;
+    }
+
     if (!requestIdRef.current) {
       requestIdRef.current = generateRequestId();
     }
@@ -651,6 +673,20 @@ export default function CheckoutPage() {
         submittingRef.current = false;
       },
     });
+  };
+
+  const confirmBranchAndSubmit = () => {
+    setBranchConfirmOpen(false);
+    submitOrder();
+  };
+
+  const handleChooseAnotherBranch = (next: PublicBranch) => {
+    setBranchPickerOpen(false);
+    if (!branchId || next.id === branchId) return;
+    clearCart();
+    setTableNumber("");
+    setBranchId(next.id);
+    router.push(`/b/${next.slug}`);
   };
 
   const selectOrderType = (value: OrderType) => {
@@ -929,6 +965,14 @@ export default function CheckoutPage() {
                         <span className="tabular-nums">{branch.phone}</span>
                       </a>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setBranchPickerOpen(true)}
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:bg-surface-container-low"
+                    >
+                      <Store className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      {t("Change branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
+                    </button>
                   </div>
                 )}
               </div>
@@ -1744,6 +1788,94 @@ export default function CheckoutPage() {
           </form>
         )}
       </main>
+
+      <Modal
+        isOpen={branchConfirmOpen}
+        onClose={() => setBranchConfirmOpen(false)}
+        title={t(
+          "Is this branch correct?",
+          "ይህ ቅርንጫፍ ትክክል ነው?",
+          "Dameen kun sirrii qabaa?",
+        )}
+        description={t(
+          "Your order and payment will go to this branch. You can switch to another branch before continuing.",
+          "ትዕዛዝዎና ክፍያዎ ወደዚህ ቅርንጫፍ ይሄዳሉ። ከመቀጠልዎ በፊት ወደ ሌላ ቅርንጫፍ መቀየር ይችላሉ።",
+          "Ajajni fi kaffaltiin kee gara damee kanaatti ni deemu. Itti fufuu kee dura gara damee biraatti jijjiiruu dandeessa.",
+        )}
+        size="sm"
+        closeLabel={t("Close", "ዝጋ", "Cufi")}
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-primary/30 bg-primary-container/40 p-4">
+            <div className="flex items-start gap-3">
+              <Store
+                className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <p className="font-display text-lg font-semibold text-on-surface">
+                  {branchName}
+                </p>
+                {branch?.address && (
+                  <p className="text-xs text-on-surface-muted">
+                    {branch.address}
+                  </p>
+                )}
+                {branch?.phone && (
+                  <p className="text-xs text-on-surface-muted tabular-nums">
+                    {branch.phone}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={confirmBranchAndSubmit}
+              fullWidth
+              className="min-h-11"
+              icon={<ShieldCheck className="h-4 w-4" />}
+            >
+              {t(
+                "Yes, continue to payment",
+                "አዎ፣ ወደ ክፍያ ቀጥል",
+                "Eeyyee, gara kaffaltiitti itti fufi",
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setBranchConfirmOpen(false);
+                setBranchPickerOpen(true);
+              }}
+              fullWidth
+              className="min-h-11"
+              icon={<Store className="h-4 w-4" />}
+            >
+              {t(
+                "Choose another branch",
+                "ሌላ ቅርንጫፍ ይምረጡ",
+                "Damee biraa filadhaa",
+              )}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <BranchChooserModal
+        isOpen={branchPickerOpen}
+        onClose={() => setBranchPickerOpen(false)}
+        branches={branchesQuery.data ?? []}
+        currentBranchId={branchId}
+        title={t("Choose a branch", "ቅርንጫፍ ይምረጡ", "Damee Filadhaa")}
+        description={t(
+          "Switching branches clears your current cart and opens that branch's menu.",
+          "ቅርንጫፍ መቀየር የአሁኑን ቅርጫትዎን ያጸዳል እና የዚያን ቅርንጫፍ ምናሌ ይከፍታል።",
+          "Damee jijjiiruun gaarii kee ammaa haqee menyuu damee sanaa ni bana.",
+        )}
+        cancelLabel={t("Cancel", "ሰርዝ", "Haqi")}
+        onSelect={handleChooseAnotherBranch}
+      />
 
       {cartOpen && branch && (
         <CartSheet

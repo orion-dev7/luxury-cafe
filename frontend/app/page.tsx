@@ -3,13 +3,12 @@ import type { Metadata } from "next";
 import { publicApi } from "@/lib/api/public";
 import type { PublicBranch } from "@/types";
 import CustomerMenu from "@/components/customer/CustomerMenu";
-import BranchPicker from "@/components/customer/BranchPicker";
 import UnavailableNotice from "@/components/customer/UnavailableNotice";
 
 export const metadata: Metadata = {
   title: "Luxury Café — Menu",
   description:
-    "Browse the Luxury Café menu and order from your table, for pickup, or for delivery.",
+    "Browse the Luxury Café menu and order for dine-in, pickup, or delivery.",
 };
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -39,12 +38,9 @@ export default async function Page({
     );
   }
 
-  if (branches.length > 1 && !requestedBranchId) {
-    return <BranchPicker branches={branches} />;
-  }
-
   const branch =
     branches.find((item) => item.id === requestedBranchId) ?? branches[0];
+  const promptForBranch = branches.length > 1 && !requestedBranchId;
 
   const menu = await publicApi
     .getMenu({ branchId: branch.id })
@@ -68,6 +64,7 @@ export default async function Page({
       branchId={branch.id}
       updatedAt={menu.updatedAt}
       branches={branches}
+      promptForBranch={promptForBranch}
     />
   );
 }

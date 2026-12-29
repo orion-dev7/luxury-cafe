@@ -19,7 +19,7 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors / 0 warnings |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **19 files / 207 tests passed** |
+| Frontend unit tests | `cd frontend && npm test` | **19 files / 208 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | pass — 20 routes incl. dynamic `/manifest.webmanifest` and admin proxy; no `/admin/tables` route |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
 | Backend pure Jest suites | 24 suites listed in §5 | **24 suites / 232 tests passed** |
@@ -196,7 +196,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 19 files / 207 tests):
+Frontend (Vitest, node environment, `npm test` — 19 files / 208 tests):
 
 | File | Covers |
 | --- | --- |
@@ -216,7 +216,7 @@ Frontend (Vitest, node environment, `npm test` — 19 files / 207 tests):
 | `apiClient.test.ts` | preserves server `fieldErrors` on `ApiError` |
 | `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare/hour labels, palette filtering, auto-print, receipt helpers |
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
-| `phase9g.test.ts` | reduced motion, landmarks/single h1, skip links on checkout/tracking/food detail, one branch QR + no Tables admin, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, one-click payment rejection (no reason prompt), settings section decomposition, admin foods editor decomposition, checkout progress/summary decomposition, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, skip links on checkout/tracking/food detail, one branch QR + no Tables admin, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, one-click payment rejection (no reason prompt), settings section decomposition, admin foods editor decomposition, checkout progress/summary decomposition, delayed root branch chooser modal + checkout branch confirmation/change-branch flow, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
 Backend pure Jest suites (24 suites / 232 tests):
 
@@ -252,6 +252,7 @@ Backend pure Jest suites (24 suites / 232 tests):
 | **404 routes** — trilingual customer 404 + localized admin not-found | `phase9g.test.ts`; route/proxy build + runtime curl | pass |
 | **Print/receipt** — shared receipt layout, profile, TIN, language, 58/80 mm | `i18n.test.ts` receipt maths, `adminTools.test.ts` receipt helpers; visual print check pending (§7) | logic pass; visual pending |
 | **One QR per branch + optional table number** — branch QR endpoint/UI on Branches (copy/download/print), Tables admin removed, old `/b/<slug>?t=...` opens the menu, dine-in table number optional and free-form | `phase9g.test.ts` static assertions; backend QR/table tests; manual print/scan pending (§7) | code audit pass; manual pending |
+| **Online branch chooser + checkout branch confirmation** — root `/` renders the default branch menu immediately and opens a centered small chooser after 3 s; QR `/b/<slug>` never prompts; checkout asks “Is this branch correct?” before order creation/payment and allows choosing another branch (clears cart/table and opens that menu) | `phase9g.test.ts` static assertions; manual browser pass pending (§7.2) | code audit pass; manual pending |
 | **Launch readiness/smoke/load** — secret-free 14-check env readiness, blocking production errors, read-only smoke runner, load summary | `launchReadiness.test.ts`; `npm run env:check`; manual `smoke:launch`/`load:smoke` against deployed stack pending | pure pass; deployed checks pending |
 | **No KDS, no Chapa/SantimPay, no customer accounts** | route/schema/client review; no KDS components or gateway references | pass |
 
@@ -285,6 +286,18 @@ least once per device and language.
 - [ ] **Menu (mobile/desktop × en/am/om):** header, branch switcher, open/closed
   badge, featured row priority/LCP, categories/filters/favorites, search, cards,
   sold-out states; no horizontal overflow; Amharic/Oromo names render correctly.
+- [ ] **Online branch chooser:** open `/` (no branch slug) with multiple active
+  branches; the default branch menu is visible immediately, then a small centered
+  chooser opens after ~3 s. Cancel keeps browsing; selecting another branch
+  navigates to `/b/<slug>` and any cross-branch cart is handled with the notice.
+  Opening `/b/<slug>` or an old `/b/<slug>?t=...` QR link never prompts. Verify
+  `en`/`am`/`om` copy, focus/Escape handling and mobile sizing.
+- [ ] **Checkout branch confirmation:** press **Continue to Payment**; the
+  “Is this branch correct?” modal shows the current branch and address. Confirm
+  proceeds to order creation/payment instructions; **Choose another branch**
+  opens the chooser, and selecting another branch clears the cart/table number and
+  opens that branch’s menu. The **Change branch** button next to branch info opens
+  the same chooser. No order is created before confirmation.
 - [ ] **Keyboard path (desktop):** skip link → header → branch switcher →
   search → category rail → food card → item sheet (gallery, option groups,
   quantity, add to cart, close) → cart sheet (steppers, notes, remove, upsell) →

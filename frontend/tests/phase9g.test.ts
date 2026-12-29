@@ -96,6 +96,35 @@ describe("Phase 9G accessibility audit", () => {
     expect(checkout).toContain("Table number (optional)");
   });
 
+  it("prompts online visitors to choose a branch after a delay and confirms it at checkout", () => {
+    const page = read("app/page.tsx");
+    expect(page).not.toContain("BranchPicker");
+    expect(page).toContain("promptForBranch={promptForBranch}");
+    expect(
+      fs.existsSync(path.join(ROOT, "components/customer/BranchPicker.tsx")),
+    ).toBe(false);
+
+    const menu = read("components/customer/CustomerMenu.tsx");
+    expect(menu).toContain("BRANCH_PROMPT_DELAY_MS = 3000");
+    expect(menu).toContain("setBranchPromptOpen(true)");
+    expect(menu).toContain("<BranchChooserModal");
+    expect(menu).toContain("router.push(`/b/${branch.slug}`)");
+
+    const chooser = read("components/customer/BranchChooserModal.tsx");
+    expect(chooser).toContain('size="sm"');
+    expect(chooser).toContain("onSelect(branch)");
+    expect(chooser).toContain('t("Close", "ዝጋ", "Cufi")');
+
+    const checkout = read("app/checkout/page.tsx");
+    expect(checkout).toContain("setBranchConfirmOpen(true)");
+    expect(checkout).toContain("Is this branch correct?");
+    expect(checkout).toContain("confirmBranchAndSubmit");
+    expect(checkout).toContain("handleChooseAnotherBranch");
+    expect(checkout).toContain('t("Change branch"');
+    expect(checkout).toContain("clearCart();");
+    expect(checkout).toContain("router.push(`/b/${next.slug}`)");
+  });
+
   it("labels and restores focus on overlays", () => {
     const sheet = read("components/shared/Sheet.tsx");
     const modal = read("components/shared/Modal.tsx");

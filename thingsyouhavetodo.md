@@ -211,7 +211,7 @@ devices.
 ## Phase 9G — QA, accessibility and launch verification
 
 Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
-(frontend lint/types/207 tests/build, backend types/24 pure suites/232 tests/build,
+(frontend lint/types/208 tests/build, backend types/24 pure suites/232 tests/build,
 including launch readiness/smoke/load summarizer). These items need a
 human/browser or real environment:
 
@@ -228,6 +228,14 @@ human/browser or real environment:
       number and one without; confirm validation, tracking, admin order drawer,
       receipt and Telegram notification handle both. Phone remains required for
       dine-in/pickup; delivery may use the address phone.
+- [ ] **Online branch chooser + checkout confirmation** — open `/` (no branch
+      slug) on mobile and desktop: the default menu shows immediately, then the
+      small centered “Which branch…” modal opens after ~3 s; cancel keeps browsing
+      and selecting another branch opens `/b/<slug>` (with the cross-branch cart
+      notice). A `/b/<slug>` or old `?t=` QR link never prompts. At checkout press
+      **Continue to Payment** and confirm the “Is this branch correct?” modal shows
+      the right branch; test **Choose another branch** (clears cart/table and opens
+      that menu) and **Change branch**. Check `en`/`am`/`om` copy and keyboard/Escape use.
 - [ ] **Keyboard + screen-reader spot check** — tab through header, category
       rail, item sheet, cart sheet, checkout, tracking, admin drawer and command
       palette; confirm visible focus, focus return on close, skip links (menu,
