@@ -10,7 +10,9 @@
     "test": "jest --detectOpenHandles",
     "seed": "ts-node --transpile-only src/scripts/seed.ts",
     "db:indexes": "ts-node --transpile-only src/scripts/createIndexes.ts",
-    "env:check": "ts-node --transpile-only src/scripts/checkEnv.ts"
+    "env:check": "ts-node --transpile-only src/scripts/checkEnv.ts",
+    "smoke:launch": "ts-node --transpile-only src/scripts/smokeLaunch.ts",
+    "load:smoke": "ts-node --transpile-only src/scripts/loadSmoke.ts"
   },
   "keywords": [],
   "author": "",

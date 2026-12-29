@@ -4,6 +4,15 @@
 
 Status: proposal. No code changed yet. Based on a full read of `backend/` and `frontend/`, plus research on Verify.ET, AfroMessage, Telegram, and the Ethiopian payment context.
 
+> **Implementation note (2026-12-29):** This document is the historical design
+> spec. The per-table QR / Tables admin described below was **removed** during
+> implementation: each branch has one QR code (`/b/<slug>`), downloadable and
+> printable from **Admin → Branches**; old `/b/<slug>?t=...` links simply open
+> the branch menu. Dine-in checkout accepts an optional free-form table number
+> (phone still required for dine-in/pickup; delivery may use the address phone).
+> Launch/ops steps live in `docs/runbook.md`; current QA/test counts live in
+> `docs/rebuild/phase-9-qa.md`.
+
 **Decisions locked in this revision**
 
 | Decision | Choice |

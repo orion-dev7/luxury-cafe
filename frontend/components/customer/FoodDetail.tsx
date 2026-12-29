@@ -33,6 +33,9 @@ export default function FoodDetail({
 
   return (
     <div className="min-h-screen bg-surface pb-28 font-sans">
+      <a href="#main-content" className="skip-link">
+        {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+      </a>
       <header className="sticky top-0 z-30 border-b border-outline-variant/60 bg-surface/92 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
@@ -60,7 +63,7 @@ export default function FoodDetail({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl">
+      <main id="main-content" className="mx-auto max-w-3xl">
         <FoodItemContent
           key={food.id}
           food={food}

@@ -266,9 +266,15 @@ export default function OrderTrackingPage({
   if (notFound) {
     return (
       <div className="min-h-screen bg-surface font-sans text-on-surface">
+        <a href="#main-content" className="skip-link">
+          {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+        </a>
         <OfflineIndicator />
         <TrackingTopBar menuHref="/" />
-        <main className="mx-auto flex max-w-lg items-center px-4 py-16">
+        <main
+          id="main-content"
+          className="mx-auto flex max-w-lg items-center px-4 py-16"
+        >
           <div className="w-full rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-8 text-center shadow-xs">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-high text-on-surface-muted">
               <SearchX className="h-6 w-6" aria-hidden="true" />
@@ -302,9 +308,15 @@ export default function OrderTrackingPage({
     if (orderQuery.isError) {
       return (
         <div className="min-h-screen bg-surface font-sans text-on-surface">
+          <a href="#main-content" className="skip-link">
+            {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+          </a>
           <OfflineIndicator />
           <TrackingTopBar menuHref="/" />
-          <main className="mx-auto flex max-w-lg items-center px-4 py-16">
+          <main
+            id="main-content"
+            className="mx-auto flex max-w-lg items-center px-4 py-16"
+          >
             <div
               role="alert"
               className="w-full rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-8 text-center shadow-xs"
@@ -376,9 +388,13 @@ export default function OrderTrackingPage({
 
     return (
       <div className="min-h-screen bg-surface font-sans text-on-surface">
+        <a href="#main-content" className="skip-link">
+          {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+        </a>
         <OfflineIndicator />
         <TrackingTopBar menuHref="/" />
         <main
+          id="main-content"
           aria-busy="true"
           className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8"
         >
@@ -449,6 +465,9 @@ export default function OrderTrackingPage({
 
   return (
     <div className="min-h-screen bg-surface font-sans text-on-surface">
+      <a href="#main-content" className="skip-link">
+        {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+      </a>
       <OfflineIndicator />
       <TrackingTopBar
         menuHref={menuHref}
@@ -457,7 +476,10 @@ export default function OrderTrackingPage({
         onOpenReceipt={() => setReceiptOpen(true)}
       />
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="main-content"
+        className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8"
+      >
         {/* Order hero + next step */}
         <section
           aria-live="polite"

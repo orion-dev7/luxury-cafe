@@ -62,6 +62,38 @@ describe("Phase 9G accessibility audit", () => {
 
     const branches = read("app/admin/branches/page.tsx");
     expect(branches.match(/<h1/g) ?? []).toHaveLength(1);
+
+    for (const file of [
+      "app/checkout/page.tsx",
+      "app/order/[orderId]/page.tsx",
+      "components/customer/FoodDetail.tsx",
+    ]) {
+      const source = read(file);
+      expect(source).toContain('href="#main-content"');
+      expect(source).toContain('className="skip-link"');
+      expect(source).toContain('id="main-content"');
+    }
+  });
+
+  it("serves one printable branch QR code and keeps the Tables admin removed", () => {
+    const branches = read("app/admin/branches/page.tsx");
+    expect(branches).toContain("adminApi.getBranchQr(branchId)");
+    expect(branches).toContain("window.print()");
+    expect(branches).toContain("downloadQr");
+    expect(branches).toContain("qr-sheet-print print-isolated");
+    expect(branches).toContain('t("Branch QR"');
+
+    const adminApi = read("lib/api/admin.ts");
+    expect(adminApi).toContain("/api/admin/branches/${branchId}/qr");
+    expect(adminApi).not.toContain("/api/admin/tables");
+
+    const nav = read("components/admin/adminNav.ts");
+    expect(nav).not.toContain("/admin/tables");
+    expect(fs.existsSync(path.join(ROOT, "app/admin/tables"))).toBe(false);
+
+    const checkout = read("app/checkout/page.tsx");
+    expect(checkout).not.toContain("tableToken");
+    expect(checkout).toContain("Table number (optional)");
   });
 
   it("labels and restores focus on overlays", () => {

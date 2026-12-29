@@ -14,6 +14,40 @@ export const isWeakJwtSecret = (secret: string): boolean => {
   return /change-me|dev-secret|do-not-use/.test(normalized);
 };
 
+/** Validate the comma-separated CORS allowlist and return human-readable errors. */
+export const validateCorsOrigins = (corsOrigins: string): string[] => {
+  const errors: string[] = [];
+  const origins = corsOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) {
+    errors.push(
+      'CORS_ORIGINS is required in production. Set a comma-separated allowlist of browser origins (e.g. https://menu.example.com,https://admin.example.com).'
+    );
+    return errors;
+  }
+
+  for (const origin of origins) {
+    try {
+      const url = new URL(origin);
+      const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
+      const isOriginOnly =
+        url.origin.toLowerCase() === origin.replace(/\/+$/, '').toLowerCase();
+      if (!isHttp || !isOriginOnly) {
+        throw new Error('not an http(s) origin');
+      }
+    } catch {
+      errors.push(
+        `CORS_ORIGINS entry "${origin}" is not a valid http(s) origin (e.g. https://menu.example.com).`
+      );
+    }
+  }
+
+  return errors;
+};
+
 /**
  * Validate production-only configuration that must fail fast instead of
  * silently running in an unsafe mode. Returns human-readable errors (empty
@@ -34,31 +68,7 @@ export const validateProductionConfig = (config: {
     );
   }
 
-  const origins = config.CORS_ORIGINS.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  if (origins.length === 0) {
-    errors.push(
-      'CORS_ORIGINS is required in production. Set a comma-separated allowlist of browser origins (e.g. https://menu.example.com,https://admin.example.com).'
-    );
-  } else {
-    for (const origin of origins) {
-      try {
-        const url = new URL(origin);
-        const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
-        const isOriginOnly =
-          url.origin.toLowerCase() === origin.replace(/\/+$/, '').toLowerCase();
-        if (!isHttp || !isOriginOnly) {
-          throw new Error('not an http(s) origin');
-        }
-      } catch {
-        errors.push(
-          `CORS_ORIGINS entry "${origin}" is not a valid http(s) origin (e.g. https://menu.example.com).`
-        );
-      }
-    }
-  }
+  errors.push(...validateCorsOrigins(config.CORS_ORIGINS));
 
   return errors;
 };

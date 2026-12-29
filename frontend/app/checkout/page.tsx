@@ -715,6 +715,9 @@ export default function CheckoutPage() {
   if (!branchId) {
     return (
       <div className="min-h-screen bg-surface font-sans text-on-surface">
+        <a href="#main-content" className="skip-link">
+          {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+        </a>
         <OfflineIndicator />
         <header className="sticky top-0 z-40 border-b border-outline-variant/60 bg-surface/85 backdrop-blur-md">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
@@ -728,7 +731,7 @@ export default function CheckoutPage() {
             <LanguageSwitcher />
           </div>
         </header>
-        <main className="mx-auto max-w-lg px-4 py-16">
+        <main id="main-content" className="mx-auto max-w-lg px-4 py-16">
           <EmptyState
             illustration
             icon={<Store className="h-8 w-8" aria-hidden="true" />}
@@ -760,9 +763,12 @@ export default function CheckoutPage() {
   if (cart.length === 0) {
     return (
       <div className="min-h-screen bg-surface font-sans text-on-surface">
+        <a href="#main-content" className="skip-link">
+          {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+        </a>
         <OfflineIndicator />
         <header className="sticky top-0 z-40 border-b border-outline-variant/60 bg-surface/85 backdrop-blur-md">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link
               href={menuHref}
               className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface-muted hover:text-on-surface"
@@ -773,7 +779,7 @@ export default function CheckoutPage() {
             <LanguageSwitcher />
           </div>
         </header>
-        <main className="mx-auto max-w-lg px-4 py-16">
+        <main id="main-content" className="mx-auto max-w-lg px-4 py-16">
           <EmptyState
             illustration
             icon={<Utensils className="h-8 w-8" aria-hidden="true" />}
@@ -812,6 +818,9 @@ export default function CheckoutPage() {
 
   return (
     <div className="min-h-screen bg-surface font-sans text-on-surface pb-32 lg:pb-14">
+      <a href="#main-content" className="skip-link">
+        {t("Skip to content", "ወደ ይዘት ዝለል", "Gara Qabiyyee Darbi")}
+      </a>
       <OfflineIndicator />
 
       {/* Compact sticky header */}
@@ -834,7 +843,10 @@ export default function CheckoutPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
+      <main
+        id="main-content"
+        className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7"
+      >
         <CheckoutProgress current="details" />
 
         {branchQuery.isLoading && !branch ? (

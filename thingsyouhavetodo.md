@@ -211,18 +211,29 @@ devices.
 ## Phase 9G — QA, accessibility and launch verification
 
 Automated checks are complete and recorded in `docs/rebuild/phase-9-qa.md`
-(frontend lint/types/187 tests/build, backend types/20 pure suites/198 tests/build).
-These items need a human/browser or real environment:
+(frontend lint/types/207 tests/build, backend types/24 pure suites/232 tests/build,
+including launch readiness/smoke/load summarizer). These items need a
+human/browser or real environment:
 
 - [ ] **Run the manual QA matrix** in `docs/rebuild/phase-9-qa.md` §7:
       mobile + desktop × `en`/`am`/`om` × dine-in/pickup/delivery × open/closed ×
       online/offline × payment outcomes (verified, manual approve, needs proof,
       rejected, cash, refund). Record device/browser/build SHA and attach notes.
+- [ ] **Branch QR print + scan pass** — for each branch, open **Admin → Branches
+      → Branch QR**, download the PNG or print the sheet, confirm the URL is
+      `https://<public-site>/b/<slug>` (not localhost), scan it with a real phone
+      camera at printed size, and remove any old per-table QR sheets from service.
+      Confirm old `/b/<slug>?t=...` links simply open the branch menu.
+- [ ] **Dine-in optional table number** — place a dine-in order with a table
+      number and one without; confirm validation, tracking, admin order drawer,
+      receipt and Telegram notification handle both. Phone remains required for
+      dine-in/pickup; delivery may use the address phone.
 - [ ] **Keyboard + screen-reader spot check** — tab through header, category
       rail, item sheet, cart sheet, checkout, tracking, admin drawer and command
-      palette; confirm visible focus, focus return on close, skip links and
-      single `<h1>` per page; spot-check VoiceOver/NVDA announcements for cart
-      count, toasts and form errors.
+      palette; confirm visible focus, focus return on close, skip links (menu,
+      checkout, tracking, food detail, admin) and single `<h1>` per page;
+      spot-check VoiceOver/NVDA announcements for cart count, toasts and form
+      errors.
 - [ ] **Accessibility preferences** — test with OS reduce-motion enabled (no
       sheet/toast/shimmer motion) and verify AA contrast on a real screen,
       including derived branch colors.
@@ -238,9 +249,20 @@ These items need a human/browser or real environment:
 - [ ] **Print/receipt pass** — verify customer receipt and admin auto-print/print
       preview at 58 mm and 80 mm (header/footer, logo, TIN, item language, VAT
       breakdown).
+- [ ] **Launch smoke + load checks** — see `docs/runbook.md` §2:
+      `npm run env:check`, `smoke:launch` against the deployed stack, read-only
+      `load:smoke` (50 concurrent menu reads), and staging-only
+      `LOAD_SMOKE_MODE=orders LOAD_SMOKE_ALLOW_WRITES=1 npm run load:smoke`
+      (writes real `AWAITING_PAYMENT` orders; never against production).
+- [ ] **Backup/restore drill** — take an Atlas snapshot and run the staging
+      restore drill in `docs/runbook.md` §6 before go-live.
+- [ ] **First-48-hours watch** — assign an owner for the post-launch checklist
+      in `docs/runbook.md` §9 (payment review queue, notification outbox,
+      webhooks, `/api/health`, one real phone journey per branch).
 - [x] **Backend DB-backed suites** — full suite passed against Atlas
       `digital_menu_test` on 2026-12-28 (22 suites / 211 tests, including
       `auth.test.ts`, `validation.test.ts` and `e2eSmoke.test.ts`); after the
       settings-save fix, `validation.test.ts` passed 10 / 10 and all pure suites
-      passed (20 suites / 198 tests). CI runs the complete suite against
-      `mongo:7`.
+      passed (20 suites / 198 tests). Since then the pure suite set grew to
+      24 suites / 232 tests (including `launchReadiness.test.ts`); CI runs the
+      complete suite against `mongo:7`.

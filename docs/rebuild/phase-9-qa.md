@@ -19,10 +19,10 @@ pass before launch.
 | --- | --- | --- |
 | Frontend lint | `cd frontend && npm run lint` | 0 errors / 0 warnings |
 | Frontend types | `cd frontend && npx tsc --noEmit` | pass |
-| Frontend unit tests | `cd frontend && npm test` | **17 files / 187 tests passed** |
-| Frontend production build | `cd frontend && npm run build` | pass — 21 routes incl. dynamic `/manifest.webmanifest` and admin proxy |
+| Frontend unit tests | `cd frontend && npm test` | **19 files / 207 tests passed** |
+| Frontend production build | `cd frontend && npm run build` | pass — 20 routes incl. dynamic `/manifest.webmanifest` and admin proxy; no `/admin/tables` route |
 | Backend types | `cd backend && npx tsc --noEmit` | pass |
-| Backend pure Jest suites | 20 suites listed in §5 | **20 suites / 198 tests passed** |
+| Backend pure Jest suites | 24 suites listed in §5 | **24 suites / 232 tests passed** |
 | Backend DB-backed suites (Atlas `digital_menu_test`) | `cd backend && npm test` | last full pass **22 suites / 211 tests**; after settings fix, `validation.test.ts` **10 / 10 passed** (full re-run is slow over remote Atlas; CI uses `mongo:7`) |
 | Backend build | `cd backend && npm run build` | pass (`tsc`) |
 | Diff hygiene | `git diff --check` | pass before commit |
@@ -35,10 +35,10 @@ The Jest config now transpiles `web-push` v4's ESM dependencies so these suites
 load and run. On 2026-12-28 the full backend suite (`npm test`, 22 suites / 211
 tests) passed against the Atlas test database (`digital_menu_test`), including
 the critical-path E2E smoke test. After the settings-save fix (new pure schema
-suite + settings integration test), the pure suites pass (20 suites / 198 tests)
-and `validation.test.ts` passes against Atlas (10 / 10); a full remote-Atlas run
-hit hook timeouts, so run the complete suite against CI's local `mongo:7` before
-release.
+suite + settings integration test), the pure suites passed (20 suites / 198
+tests); the pure set now stands at 24 suites / 232 tests, including the
+launch-readiness/smoke/load suite. Run the complete suite against CI's local
+`mongo:7` before release.
 
 `e2eSmoke.test.ts` is the critical-path E2E smoke test: it drives the real
 Express app against the test database through public menu → quote → order
@@ -91,12 +91,15 @@ contrast and picks foregrounds from the resulting palette).
 
 ### 2.2 Keyboard, focus, landmarks and live regions
 
-- Customer menu has a skip link (`#main-content`), an `sr-only` `<h1>` for the
-  regular menu branch, and `<main>`/section landmarks.
+- Customer menu, checkout (all return states), order tracking, food detail,
+  admin shell and branch QR print sheet have skip links (`#main-content`) and
+  `<main id="main-content">` landmarks; the menu keeps an `sr-only` `<h1>` for
+  the regular menu branch.
 - Admin shell keeps its skip link and `main#main-content`; the topbar heading was
   changed from `<h1>` to a `<span>` so each admin page has exactly one `<h1>`
-  (dashboard uses `SectionTitle as="h1"`, tables print sheet demoted its second
-  heading to `<p>`, 404/offline/login/tracking each have one `<h1>`).
+  (dashboard uses `SectionTitle as="h1"`, 404/offline/login/tracking each have
+  one `<h1>`). The old Tables admin/print sheet was removed in favour of the
+  single branch QR sheet.
 - `Sheet`, `Modal` and `CommandPalette` trap focus, close on Escape/backdrop and
   restore focus to the trigger on close. `Sheet`/`Modal` close labels are
   trilingual by default; the command palette keeps combobox/listbox semantics and
@@ -174,7 +177,7 @@ in a real browser (see §7).
   cards, search/filters, favorites, category rail, item sheet, cart sheet,
   checkout, tracking, payment/verification, receipt/print, offline, 404) and all
   admin surfaces (shell, dashboard, orders/drawer, payments/review drawer, menu
-  editor, categories, tables/QR print sheet, branches, staff, notifications,
+  editor, categories, branches incl. one-branch QR sheet, staff, notifications,
   reports, settings, command palette, login) take explicit triples. Shared status
   labels live in `lib/labels.ts`; dates and numbers use `getIntlLocale()`.
 - **Fonts / rendering:** Ethiopic classes were removed in favour of the merged
@@ -193,7 +196,7 @@ in a real browser (see §7).
 
 ## 5. Test suite coverage added in Phase 9
 
-Frontend (Vitest, node environment, `npm test` — 17 files / 187 tests):
+Frontend (Vitest, node environment, `npm test` — 19 files / 207 tests):
 
 | File | Covers |
 | --- | --- |
@@ -213,15 +216,16 @@ Frontend (Vitest, node environment, `npm test` — 17 files / 187 tests):
 | `apiClient.test.ts` | preserves server `fieldErrors` on `ApiError` |
 | `adminTools.test.ts` | menu editor helpers, crop maths, report presets/compare/hour labels, palette filtering, auto-print, receipt helpers |
 | `trilingual.test.ts` | every `t()` has three arguments, visible-copy audit |
-| `phase9g.test.ts` | reduced motion, landmarks/single h1, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, one-click payment rejection (no reason prompt), settings section decomposition, admin foods editor decomposition, checkout progress/summary decomposition, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
+| `phase9g.test.ts` | reduced motion, landmarks/single h1, skip links on checkout/tracking/food detail, one branch QR + no Tables admin, focus restore, live regions, 44px targets, input error wiring, change-password dialog wiring, payment-card order reference, one-click payment rejection (no reason prompt), settings section decomposition, admin foods editor decomposition, checkout progress/summary decomposition, trilingual 404/loading/search, PWA manifest locale negotiation + admin 404 localization, hardcoded-attribute scan, code-split imports, image priority/sizes |
 
-Backend pure Jest suites (20 suites / 198 tests):
+Backend pure Jest suites (24 suites / 232 tests):
 
 `time`, `notifications`, `paymentSchemas`, `paymentVerification`,
 `verifyEtProvider`, `verifyWebhook`, `paymentService`, `pricing`, `tokens`,
 `orderLifecycle`, `orderSchemas`, `cancelRequest`, `reportMetrics`,
 `hardening`, `uploadHardening`, `apiHardening`, `rateLimit`, `phase9`,
-`adminSession`, `settingsSchemas`.
+`adminSession`, `settingsSchemas`, `latePaymentRecovery`,
+`paymentGuardrails`, `paymentRejection`, `refundPolicy`, `launchReadiness`.
 
 ---
 
@@ -247,6 +251,8 @@ Backend pure Jest suites (20 suites / 198 tests):
 | **PWA offline** — offline page, service worker, cached warm manifest/icons | `phase9g.test.ts` static audit + localized manifest route; manual install/offline check pending (§7) | code audit pass; manual pending |
 | **404 routes** — trilingual customer 404 + localized admin not-found | `phase9g.test.ts`; route/proxy build + runtime curl | pass |
 | **Print/receipt** — shared receipt layout, profile, TIN, language, 58/80 mm | `i18n.test.ts` receipt maths, `adminTools.test.ts` receipt helpers; visual print check pending (§7) | logic pass; visual pending |
+| **One QR per branch + optional table number** — branch QR endpoint/UI on Branches (copy/download/print), Tables admin removed, old `/b/<slug>?t=...` opens the menu, dine-in table number optional and free-form | `phase9g.test.ts` static assertions; backend QR/table tests; manual print/scan pending (§7) | code audit pass; manual pending |
+| **Launch readiness/smoke/load** — secret-free 14-check env readiness, blocking production errors, read-only smoke runner, load summary | `launchReadiness.test.ts`; `npm run env:check`; manual `smoke:launch`/`load:smoke` against deployed stack pending | pure pass; deployed checks pending |
 | **No KDS, no Chapa/SantimPay, no customer accounts** | route/schema/client review; no KDS components or gateway references | pass |
 
 ---
@@ -263,7 +269,7 @@ browser/OS and build SHA at the top of the run.
   (Chrome/Firefox, ≥ 1280 px).
 - **Languages:** `en`, `am`, `om` (switch via header/admin language switcher;
   verify `<html lang>` and Ethiopic font rendering).
-- **Fulfilment:** dine-in (table QR), pickup, delivery (zone + fee + address).
+- **Fulfilment:** dine-in (one branch QR; optional free-form table number), pickup, delivery (zone + fee + address).
 - **Branch state:** open and closed (hours or manual closed/not-accepting).
 - **Network:** online and offline (airplane mode / devtools offline).
 - **Payment outcomes:** Verify.ET verified, manual approve, needs proof,
@@ -323,9 +329,9 @@ least once per device and language.
 - [ ] **Single-admin day:** login → dashboard KPIs/comparisons → orders board
   (live SSE, urgency, filters, drawer transitions) → payments queue (verify,
   approve, request proof, reject, cash, refund) → menu editor (options,
-  allergens, prep, pairings, crop/reorder, preview) → tables/QR → branches →
-  staff → reports (presets/compare/CSV) → settings (receipt profile, device
-  preferences) → notifications.
+  allergens, prep, pairings, crop/reorder, preview) → branches (incl. Branch QR
+  download/print) → staff → reports (presets/compare/CSV) → settings (receipt
+  profile, device preferences) → notifications.
 - [ ] **Command palette:** Ctrl/Cmd+K opens, searches pages/menu/orders, arrow
   navigation + Enter, Escape closes, focus returns; branch switch works.
 - [ ] **Admin language switch:** every admin page in `en`/`am`/`om`, dates and

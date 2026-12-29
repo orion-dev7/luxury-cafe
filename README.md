@@ -1,7 +1,8 @@
 # Luxury Café — Digital Menu & Pay-First Ordering
 
-Multi-branch digital menu for Luxury Café (Addis Ababa). Customers scan a table
-QR code or open a branch link, browse the menu, and order — **strictly pay-first**:
+Multi-branch digital menu for Luxury Café (Addis Ababa). Each branch has one
+QR code (`/b/<slug>`); customers scan it or open the branch link, browse the
+menu, and order — **strictly pay-first**:
 an order only reaches the kitchen after payment is verified. No payment gateway;
 customers transfer directly to the branch's Telebirr/CBE accounts and payments
 are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
@@ -21,7 +22,10 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
   board and never trigger preparation. Unpaid orders expire.
 - **Verification:** Verify.ET API/webhook for automatic checks; owner + branch
   admins can approve or reject manually. Every decision is audited.
-- **Service modes:** dine-in (table QR), pickup, delivery by branch staff.
+- **Service modes:** dine-in (optional free-form table number at checkout),
+  pickup, delivery by branch staff.
+- **QR codes:** one QR code per branch, printable/downloadable from Admin →
+  Branches; there is no per-table QR or Tables admin.
 - **Pricing:** server-owned, ETB numbers, VAT-inclusive 15%, no service charge.
   Delivery fees come from per-branch delivery zones. Option deltas are validated
   and snapshotted server-side.
@@ -45,16 +49,16 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
 ```
 backend/
   src/config/        env schema (Zod) + permissions
-  src/models/        Branch, User, Category, Food, Table, Order, OrderItem, Notification
-  src/controllers/   auth, branch, category, food, table, order, payment, dashboard,
-                     reports, notifications, menu
+  src/models/        Branch, User, Category, Food, Order, OrderItem, PaymentAttempt, Notification
+  src/controllers/   auth, branch (incl. branch QR), category, food, order, payment,
+                     dashboard, reports, notifications, menu
   src/routes/        public + admin API routers
-  src/scripts/       seed.ts, checkEnv.ts, createIndexes.ts
+  src/scripts/       seed.ts, checkEnv.ts, createIndexes.ts, smokeLaunch.ts, loadSmoke.ts
   src/tests/         pure + DB-backed Jest suites
 frontend/
   app/               customer (/, /b/[slug], /food/[foodId], /checkout,
                      /order/[orderId], /offline, 404) and admin (/admin,
-                     orders, payments, categories, foods, tables, branches,
+                     orders, payments, categories, foods, branches (incl. branch QR),
                      staff, notifications, reports, settings, login)
   components/        customer/, admin/, shared/
   contexts/          BranchContext, CartContext, LanguageContext
@@ -62,7 +66,7 @@ frontend/
   tests/             Vitest suites (theme, labels, favorites, cart, options,
                      checkout, polling, i18n, trilingual, Phase 9G audits)
   types/             domain types (source of truth for frontend shapes)
-docs/rebuild/        phase-9-ui.md (redesign spec) and phase-9-qa.md (audit + QA matrix)
+docs/                runbook.md (launch/ops runbook) and rebuild/ (phase-9 spec + QA matrix)
 REBUILD_PLAN.md      full rebuild plan and phased roadmap
 thingsyouhavetodo.md manual accounts / launch data checklist
 ```
@@ -75,7 +79,7 @@ thingsyouhavetodo.md manual accounts / launch data checklist
 cd backend
 cp .env.example .env        # fill values as accounts become available
 npm install
-npm run seed                # 2 branches, menus, tables, demo orders
+npm run seed                # 2 branches, menus, demo orders (prints branch QR URLs)
 npm run dev                 # http://localhost:5001
 ```
 
@@ -88,7 +92,9 @@ Seeded demo logins (change before any real use):
 | Branch admin (Kazanchis) | `kazanchis@luxurycafe.et` | `Admin123!` |
 
 Useful scripts: `npm run build`, `npm run env:check`, `npm test`,
-`npm run db:indexes`.
+`npm run db:indexes`, `npm run smoke:launch` (read-only against a running
+stack), `npm run load:smoke` (50 concurrent menu reads by default; order mode
+is opt-in for staging/test only). See `docs/runbook.md` for launch/ops steps.
 
 ### 2. Frontend
 
@@ -154,6 +160,8 @@ The Phase 9 series is complete on `rebuild`:
 ## Docs
 
 - `REBUILD_PLAN.md` — target product, keep/delete lists, architecture, phases.
+- `docs/runbook.md` — launch preflight, deploy, smoke/load checks, QR workflow,
+  payment fallbacks, key rotation, backup/restore and first-48-hours watch.
 - `thingsyouhavetodo.md` — external accounts and launch-time data checklist.
 - `docs/rebuild/phase-0.md` — Phase 0 tracker and environment details.
 - `docs/rebuild/phase-9-ui.md` — Phase 9 redesign specification.
