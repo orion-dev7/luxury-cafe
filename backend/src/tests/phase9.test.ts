@@ -352,15 +352,94 @@ describe('public order serializer (9F)', () => {
     expect(payload.cancelRequestedAt).toEqual(at);
     expect(payload.cancelRequestNote).toBe('Ordered by mistake');
     expect(payload.statusHistory).toEqual([
-      { status: OrderStatus.AWAITING_PAYMENT, at, note: 'created' },
+      { status: OrderStatus.AWAITING_PAYMENT, at, code: 'ORDER_CREATED' },
     ]);
     expect(payload.statusHistory[0]).not.toHaveProperty('by');
+    expect(payload.statusHistory[0]).not.toHaveProperty('note');
+    expect(payload.paymentRejected).toBe(false);
+    expect(payload.rejectionReason).toBeUndefined();
     expect(payload.items[0].foodId).toBe(FOOD_ID);
     expect(payload.items[0].selectedOptions[0]).toMatchObject({
       optionName: 'Hot',
       priceDelta: 50,
     });
     expect(payload.paidAt).toBeUndefined();
+  });
+
+  it('never leaks internal notes and exposes explicit rejection state safely', () => {
+    const at = new Date('2026-01-01T10:00:00Z');
+    const payload = serializePublicOrder(
+      {
+        _id: ORDER_ID,
+        orderNumber: '20260101-1235',
+        publicToken: 'tok',
+        orderType: OrderType.PICKUP,
+        status: OrderStatus.AWAITING_PAYMENT,
+        paymentStatus: PaymentStatus.FAILED,
+        customerName: 'Hana',
+        subtotal: 400,
+        vat: 52.17,
+        deliveryFee: 0,
+        total: 400,
+        reviewNote: 'Internal fraud suspicion',
+        rejectionReason: 'The reference could not be confirmed.',
+        createdAt: at,
+        updatedAt: at,
+        statusHistory: [
+          {
+            status: OrderStatus.AWAITING_PAYMENT,
+            at,
+            note: 'Payment rejected: internal fraud suspicion',
+            code: 'PAYMENT_REJECTED',
+            by: 'admin-secret',
+          },
+        ],
+      },
+      [],
+      { _id: BRANCH_ID, name: 'Bole', paymentAccounts: [] },
+      { _id: 'attempt-1', bank: 'telebirr', referenceRaw: 'FT1', verifyStatus: 'VERIFIED', reviewDecision: 'REJECTED', reason: 'verified' }
+    );
+
+    expect(payload.paymentRejected).toBe(true);
+    expect(payload.rejectionReason).toBe('The reference could not be confirmed.');
+    expect(payload.statusHistory).toEqual([
+      { status: OrderStatus.AWAITING_PAYMENT, at, code: 'PAYMENT_REJECTED' },
+    ]);
+    expect(JSON.stringify(payload)).not.toContain('Internal fraud suspicion');
+    expect(JSON.stringify(payload)).not.toContain('admin-secret');
+    expect(payload.proofRequestNote).toBeUndefined();
+  });
+
+  it('maps legacy free-text history notes to safe codes', () => {
+    const at = new Date('2026-01-01T10:00:00Z');
+    const payload = serializePublicOrder(
+      {
+        _id: ORDER_ID,
+        orderNumber: '20260101-1236',
+        publicToken: 'tok',
+        orderType: OrderType.PICKUP,
+        status: OrderStatus.AWAITING_PAYMENT,
+        paymentStatus: PaymentStatus.FAILED,
+        customerName: 'Abebe',
+        subtotal: 100,
+        vat: 0,
+        deliveryFee: 0,
+        total: 100,
+        createdAt: at,
+        statusHistory: [
+          { status: OrderStatus.AWAITING_PAYMENT, at, note: 'Order created — awaiting payment' },
+          { status: OrderStatus.AWAITING_PAYMENT, at, note: 'Payment rejected: bad reference' },
+        ],
+      },
+      [],
+      { _id: BRANCH_ID, name: 'Bole', paymentAccounts: [] }
+    );
+    expect(payload.statusHistory.map((entry: any) => entry.code)).toEqual([
+      'ORDER_CREATED',
+      'PAYMENT_REJECTED',
+    ]);
+    expect(payload.paymentRejected).toBe(true);
+    expect(JSON.stringify(payload)).not.toContain('bad reference');
   });
 
   it('serializes legacy items without option snapshots', () => {

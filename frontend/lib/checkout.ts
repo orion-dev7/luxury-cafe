@@ -190,6 +190,19 @@ export function firstInvalidCheckoutField(
   return null;
 }
 
+/**
+ * Order creation must wait for a fresh server quote. While the quote is still
+ * loading (or refetching for changed items) it blocks with `quotePending`;
+ * otherwise a quote failure blocks with its mapped error code.
+ */
+export function resolveQuoteGateError(
+  quotePending: boolean,
+  quoteErrorCode: CheckoutFieldError | null,
+): CheckoutFieldError | null {
+  if (quotePending) return "quotePending";
+  return quoteErrorCode;
+}
+
 /* ─── Local estimate while the server quote loads ───────────────────────── */
 
 export interface LocalQuoteInput {

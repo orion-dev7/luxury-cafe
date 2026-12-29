@@ -47,6 +47,7 @@ import { useToast } from "@/components/shared/Toast";
 import OrderAge from "@/components/admin/OrderAge";
 import dynamic from "next/dynamic";
 import { nextOrderActions } from "@/lib/orderTransitions";
+import { isCancelRequestPending } from "@/lib/cancelRequest";
 import { orderUrgency } from "@/lib/orderUrgency";
 import { sortLiveOrders } from "@/lib/adminDashboard";
 import { itemDisplayName, itemOptionSummary } from "@/lib/orderDisplay";
@@ -260,12 +261,14 @@ function BoardCard({
         >
           {t(...statusMetaOf(PAYMENT_STATUS_META, item.paymentStatus).label)}
         </StatusBadge>
-        {item.cancelRequestedAt && item.status !== "CANCELLED" && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            {t("Cancel requested", "ስረዛ ተጠይቋል", "Haquu gaafatameera")}
-          </span>
-        )}
+        {isCancelRequestPending(item) &&
+          item.status !== "CANCELLED" &&
+          item.status !== "COMPLETED" && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              {t("Cancel requested", "ስረዛ ተጠይቋል", "Haquu gaafatameera")}
+            </span>
+          )}
         {branchLabel && (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
             <Store className="h-3 w-3" aria-hidden="true" />
@@ -931,16 +934,18 @@ function AdminOrdersPageInner() {
                       <span className="rounded-full border border-outline-variant/50 bg-surface-container px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-muted">
                         {t(...labelOf(ORDER_TYPE_LABELS, item.orderType))}
                       </span>
-                      {item.cancelRequestedAt && item.status !== "CANCELLED" && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                          {t(
-                            "Cancel requested",
-                            "ስረዛ ተጠይቋል",
-                            "Haquu gaafatameera",
-                          )}
-                        </span>
-                      )}
+                      {isCancelRequestPending(item) &&
+                        item.status !== "CANCELLED" &&
+                        item.status !== "COMPLETED" && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-container px-2 py-0.5 text-[10px] font-bold text-on-warning-container">
+                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                            {t(
+                              "Cancel requested",
+                              "ስረዛ ተጠይቋል",
+                              "Haquu gaafatameera",
+                            )}
+                          </span>
+                        )}
                       {!selectedBranch && branchName(item.branchId) && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-surface-faint">
                           <Store className="h-3 w-3" aria-hidden="true" />

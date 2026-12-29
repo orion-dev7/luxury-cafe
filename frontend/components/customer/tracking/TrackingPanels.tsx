@@ -37,7 +37,7 @@ import Button from "@/components/shared/Button";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import Sheet from "@/components/shared/Sheet";
 import StatusBadge from "@/components/shared/StatusBadge";
-import type { Triple } from "./copy";
+import { timelineCodeFor, type Triple } from "./copy";
 
 /* ─── Top bar ───────────────────────────────────────────────────────────── */
 
@@ -174,6 +174,7 @@ export function OrderProgress({ order }: { order: PublicOrder }) {
           const isTerminalDone = isCompleted && step.state === "current";
           const isComplete = step.state === "complete" || isTerminalDone;
           const isCurrent = step.state === "current" && !isCompleted;
+          const stepCopy = timelineCodeFor(step.code);
           return (
             <li
               key={step.status}
@@ -227,9 +228,9 @@ export function OrderProgress({ order }: { order: PublicOrder }) {
                     </span>
                   )}
                 </div>
-                {step.note && (
+                {stepCopy && (
                   <p className="mt-1 text-[11px] leading-relaxed text-on-surface-muted">
-                    {step.note}
+                    {tr(stepCopy)}
                   </p>
                 )}
               </div>

@@ -5,12 +5,15 @@ import {
   getOrder,
   updateOrderStatus,
   cancelOrder,
+  approveCancelRequest,
+  declineCancelRequest,
   devMarkOrderPaid,
 } from '../controllers/orderController';
 import {
   approvePayment,
   rejectPayment,
   requestPaymentProof,
+  reopenExpiredOrder,
   refundPayment,
   recordCashPayment,
 } from '../controllers/paymentController';
@@ -20,9 +23,11 @@ import { ORDER_ADMIN_ROLES } from '../config/permissions';
 import {
   updateOrderStatusSchema,
   cancelOrderSchema,
+  cancelRequestDecisionSchema,
   approvePaymentSchema,
   rejectPaymentSchema,
   requestProofSchema,
+  reopenExpiredOrderSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
   adminOrdersQuerySchema,
@@ -55,6 +60,18 @@ router.post(
   validate(cancelOrderSchema),
   cancelOrder
 );
+router.post(
+  '/:id/cancel-request/approve',
+  validate(idParamSchema('id'), 'params'),
+  validate(cancelRequestDecisionSchema),
+  approveCancelRequest
+);
+router.post(
+  '/:id/cancel-request/decline',
+  validate(idParamSchema('id'), 'params'),
+  validate(cancelRequestDecisionSchema),
+  declineCancelRequest
+);
 // Plan-compatible aliases; the admin UI uses /api/admin/payments/:orderId/*.
 router.post(
   '/:orderId/payment/approve',
@@ -73,6 +90,12 @@ router.post(
   validate(idParamSchema('orderId'), 'params'),
   validate(requestProofSchema),
   requestPaymentProof
+);
+router.post(
+  '/:orderId/payment/reopen',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(reopenExpiredOrderSchema),
+  reopenExpiredOrder
 );
 router.post(
   '/:orderId/payment/refund',

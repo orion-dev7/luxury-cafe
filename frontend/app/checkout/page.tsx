@@ -45,6 +45,7 @@ import {
   firstInvalidCheckoutField,
   formatPhoneInput,
   mapCheckoutServerError,
+  resolveQuoteGateError,
   validateCheckout,
   type CheckoutField,
   type CheckoutFieldError,
@@ -432,6 +433,10 @@ export default function CheckoutPage() {
       ? errorText(quoteMappedError.code)
       : errorText("quoteError")
     : null;
+  const quoteGateError = resolveQuoteGateError(
+    quotePending,
+    quoteQuery.isError ? (quoteMappedError?.code ?? "quoteError") : null,
+  );
   const quotePlaceholder =
     orderType === "DELIVERY" && !zoneValid
       ? t(
@@ -586,7 +591,7 @@ export default function CheckoutPage() {
     branchClosed ||
     cart.length === 0 ||
     blockingIssues.length > 0 ||
-    Boolean(quoteErrorMessage) ||
+    Boolean(quoteGateError) ||
     !zoneValid;
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -596,8 +601,8 @@ export default function CheckoutPage() {
     setServerError(null);
 
     const clientErrors = { ...localValidation };
-    if (quoteErrorMessage) {
-      clientErrors.quote = quoteMappedError?.code ?? "quoteError";
+    if (quoteGateError) {
+      clientErrors.quote = quoteGateError;
     }
     if (blockingIssues.length > 0 && !clientErrors.items) {
       clientErrors.items = "itemsChanged";

@@ -8,6 +8,7 @@ import {
   isValidPhone,
   isValidTableNumber,
   mapCheckoutServerError,
+  resolveQuoteGateError,
   validateCheckout,
   type CheckoutValidationInput,
 } from "@/lib/checkout";
@@ -296,6 +297,22 @@ describe("mapCheckoutServerError", () => {
       field: null,
       code: "serverGeneric",
     });
+  });
+});
+
+describe("resolveQuoteGateError", () => {
+  it("blocks order submission while the quote is pending or refetching", () => {
+    expect(resolveQuoteGateError(true, null)).toBe("quotePending");
+    expect(resolveQuoteGateError(true, "quoteError")).toBe("quotePending");
+  });
+
+  it("passes through quote errors once loading has settled", () => {
+    expect(resolveQuoteGateError(false, "quoteError")).toBe("quoteError");
+    expect(resolveQuoteGateError(false, "itemsChanged")).toBe("itemsChanged");
+  });
+
+  it("allows submission only with a fresh quote and no error", () => {
+    expect(resolveQuoteGateError(false, null)).toBeNull();
   });
 });
 

@@ -10,7 +10,7 @@ import PaymentAttempt, {
 import Notification, { NotificationType } from '../models/Notification';
 import { accessibleBranchIds } from '../middlewares/authMiddleware';
 import { createNotification } from '../utils/notification';
-import { markOrderExpired } from '../services/orderLifecycle';
+import { isExpiredUnpaid, markOrderExpired } from '../services/orderLifecycle';
 import {
   PaymentServiceError,
   notifyOrderPaid,
@@ -23,6 +23,8 @@ import {
   serializePublicOrder,
 } from '../services/orderView';
 import { bankToPaymentMethod, normalizePhone } from '../services/verify/references';
+import { evaluateApprovalGuard } from '../services/paymentGuardrails';
+import { evaluateRefundPolicy } from '../services/refundPolicy';
 import type { VerifyScreenshot } from '../services/verify/provider';
 import cloudinary from '../utils/cloudinary';
 import { env } from '../config/env';
@@ -140,7 +142,12 @@ export const getPaymentsSummary = async (req: Request, res: Response) => {
               $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
             },
           },
-          { status: OrderStatus.EXPIRED, paymentStatus: PaymentStatus.UNPAID },
+          {
+            status: OrderStatus.EXPIRED,
+            paymentStatus: {
+              $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
+            },
+          },
         ],
       }),
     ]);
@@ -182,7 +189,12 @@ export const getPayments = async (req: Request, res: Response) => {
               $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
             },
           },
-          { status: OrderStatus.EXPIRED, paymentStatus: PaymentStatus.UNPAID },
+          {
+            status: OrderStatus.EXPIRED,
+            paymentStatus: {
+              $in: [PaymentStatus.UNPAID, PaymentStatus.FAILED, PaymentStatus.NEEDS_PROOF],
+            },
+          },
         ],
       })
         .sort({ createdAt: -1 })
@@ -322,6 +334,22 @@ export const approvePayment = async (req: Request, res: Response) => {
     const now = new Date();
     const attempt = await loadLatestAttemptDoc(order._id);
 
+    // Approval requires a fresh, reviewable payment proof. Orders without a
+    // proof (or with a decided one) must go through the audited cash exception
+    // path, and mismatched/unverified attempts need an explicit confirmation.
+    const guardError = evaluateApprovalGuard(
+      attempt,
+      Number(order.total) || 0,
+      body.confirmMismatch === true
+    );
+    if (guardError) {
+      return res.status(guardError.status).json({
+        success: false,
+        message: guardError.message,
+        code: guardError.code,
+      });
+    }
+
     order.status = OrderStatus.PAID;
     order.paymentStatus = PaymentStatus.PAID;
     order.paidAt = now;
@@ -352,12 +380,14 @@ export const approvePayment = async (req: Request, res: Response) => {
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note || undefined;
+    order.rejectionReason = undefined;
     order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: OrderStatus.PAID,
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: note ? `Payment approved manually: ${note}` : 'Payment approved manually',
+      code: 'PAYMENT_APPROVED',
     });
 
     if (attempt) {
@@ -386,6 +416,10 @@ export const approvePayment = async (req: Request, res: Response) => {
 export const rejectPayment = async (req: Request, res: Response) => {
   try {
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
+    const rejectionReason =
+      typeof req.body?.rejectionReason === 'string'
+        ? req.body.rejectionReason.trim().slice(0, 300)
+        : '';
 
     const order = await loadOrder(req);
     if (!order) {
@@ -409,8 +443,11 @@ export const rejectPayment = async (req: Request, res: Response) => {
     const alreadyRejected =
       order.paymentStatus === PaymentStatus.FAILED &&
       (attempt?.reviewDecision === PaymentAttemptDecision.REJECTED ||
-        statusHistory.some((entry: { note?: string }) =>
-          /payment rejected/i.test(entry.note || '')
+        Boolean(order.rejectionReason) ||
+        statusHistory.some(
+          (entry: { note?: string; code?: string }) =>
+            entry.code === 'PAYMENT_REJECTED' ||
+            /payment rejected/i.test(entry.note || '')
         ));
     if (alreadyRejected) {
       // One-click rejection is idempotent — repeated clicks should not append
@@ -423,12 +460,14 @@ export const rejectPayment = async (req: Request, res: Response) => {
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note || undefined;
+    order.rejectionReason = rejectionReason || undefined;
     order.statusHistory = statusHistory;
     order.statusHistory.push({
       status: order.status,
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: note ? `Payment rejected: ${note}` : 'Payment rejected',
+      code: 'PAYMENT_REJECTED',
     });
 
     if (attempt) {
@@ -510,12 +549,14 @@ export const requestPaymentProof = async (req: Request, res: Response) => {
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note || 'Please submit a new payment proof for this order.';
+    order.rejectionReason = undefined;
     order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: order.status,
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: `New payment proof requested${note ? `: ${note}` : ''}`,
+      code: 'PROOF_REQUESTED',
     });
 
     const attempt = await loadLatestAttemptDoc(order._id);
@@ -547,55 +588,162 @@ export const requestPaymentProof = async (req: Request, res: Response) => {
   }
 };
 
+// @desc    Reopen an expired order for payment review with a fresh payment window
+// @route   POST /api/admin/payments/:orderId/reopen
+// @route   POST /api/admin/orders/:orderId/payment/reopen
+// @access  Private
+export const reopenExpiredOrder = async (req: Request, res: Response) => {
+  try {
+    const order = await loadOrder(req);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (
+      order.paymentStatus === PaymentStatus.PAID ||
+      order.paymentStatus === PaymentStatus.REFUNDED ||
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.COMPLETED
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order has already been resolved',
+        code: 'ORDER_ALREADY_RESOLVED',
+      });
+    }
+
+    const expiredNow =
+      order.status === OrderStatus.EXPIRED || isExpiredUnpaid(order);
+    if (!expiredNow) {
+      return res.status(409).json({
+        success: false,
+        message: 'Only an expired order can be reopened',
+        code: 'ORDER_NOT_EXPIRED',
+      });
+    }
+
+    const note =
+      typeof req.body?.note === 'string'
+        ? req.body.note.trim().slice(0, 300)
+        : '';
+    if (!note) {
+      return res.status(400).json({
+        success: false,
+        message: 'A reason or note is required to reopen an expired order',
+        code: 'REOPEN_NOTE_REQUIRED',
+      });
+    }
+
+    // Persist the lazy expiry transition if the sweep had not run yet.
+    if (order.status !== OrderStatus.EXPIRED) {
+      markOrderExpired(order);
+    }
+
+    const now = new Date();
+    order.status = OrderStatus.AWAITING_PAYMENT;
+    order.expiresAt = new Date(
+      now.getTime() + env.ORDER_EXPIRY_MINUTES * 60 * 1000
+    );
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: OrderStatus.AWAITING_PAYMENT,
+      at: now,
+      by: req.user?._id as mongoose.Types.ObjectId,
+      note: `Order reopened: ${note}`,
+      code: 'ORDER_REOPENED',
+    });
+    await order.save();
+
+    await createNotification({
+      branchId: order.branchId,
+      type: NotificationType.SYSTEM,
+      title: 'Expired order reopened',
+      message: `Order ${order.orderNumber} was reopened for payment review: ${note}`,
+      data: {
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        note,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        expiresAt: order.expiresAt,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { ...order.toObject(), id: order._id },
+    });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
 // @desc    Record a refund (money is returned manually; status is audited)
 // @route   POST /api/admin/payments/:orderId/refund
 // @access  Private
 export const refundPayment = async (req: Request, res: Response) => {
   try {
     const body = req.body || {};
-    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
-    if (!note) {
-      return res.status(400).json({ success: false, message: 'A refund note is required' });
-    }
 
     const order = await loadOrder(req);
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
-    if (order.paymentStatus !== PaymentStatus.PAID) {
-      return res.status(409).json({ success: false, message: 'Only a paid order can be refunded' });
-    }
-
-    const paidAmount = order.paidAmount ?? order.total;
-    const requestedAmount =
-      body.amount === undefined || body.amount === null || body.amount === ''
-        ? paidAmount
-        : Number(body.amount);
-    if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
-      return res.status(400).json({ success: false, message: 'Refund amount must be greater than 0' });
-    }
-    if (requestedAmount > paidAmount + 0.005) {
-      return res.status(400).json({
+    if (order.paymentStatus === PaymentStatus.REFUNDED) {
+      return res.status(409).json({
         success: false,
-        message: `Refund amount cannot exceed the paid amount (${paidAmount})`,
+        message: 'This payment was already refunded',
+        code: 'PAYMENT_ALREADY_REFUNDED',
       });
     }
 
+    const wasPaid = order.paymentStatus === PaymentStatus.PAID;
+    let latePayment = false;
+    let attempt: any = null;
+
+    if (wasPaid) {
+      attempt = await loadLatestAttemptDoc(order._id);
+    } else {
+      const statusHistory = order.statusHistory || [];
+      const reopened =
+        order.status === OrderStatus.AWAITING_PAYMENT &&
+        statusHistory.some((entry: { code?: string }) => entry.code === 'ORDER_REOPENED');
+      const eligibleStatus =
+        order.status === OrderStatus.EXPIRED || reopened;
+      attempt = await loadLatestAttemptDoc(order._id);
+      if (!eligibleStatus || !attempt) {
+        return res.status(409).json({
+          success: false,
+          message:
+            'Only a paid order, or an expired/reopened order with a payment attempt, can be refunded',
+          code: 'REFUND_NOT_ELIGIBLE',
+        });
+      }
+      latePayment = true;
+    }
+
+    const policy = evaluateRefundPolicy(
+      body,
+      latePayment
+        ? Number(order.total ?? 0)
+        : Number(order.paidAmount ?? order.total ?? 0)
+    );
+    if (!policy.ok) {
+      return res.status(policy.status).json({
+        success: false,
+        message: policy.message,
+        code: policy.code,
+      });
+    }
+    const { note, method, reference } = policy;
+
     const now = new Date();
-    const method =
-      typeof body.method === 'string' && body.method.trim()
-        ? body.method.trim().slice(0, 40)
-        : order.paymentMethod || 'MANUAL';
-    const reference =
-      typeof body.reference === 'string' && body.reference.trim()
-        ? body.reference.trim().slice(0, 120)
-        : undefined;
 
     order.paymentStatus = PaymentStatus.REFUNDED;
     order.status = OrderStatus.CANCELLED;
     order.cancelledAt = now;
     order.cancelReason = `Refunded: ${note}`;
-    order.refundedAmount = Math.round(requestedAmount * 100) / 100;
+    order.refundedAmount = policy.amount;
     order.refundMethod = method;
     order.refundReference = reference;
     order.refundNote = note;
@@ -603,15 +751,16 @@ export const refundPayment = async (req: Request, res: Response) => {
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note;
+    order.rejectionReason = undefined;
     order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: OrderStatus.CANCELLED,
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: `Refunded ${order.refundedAmount} ETB via ${method}${reference ? ` (${reference})` : ''}: ${note}`,
+      code: 'PAYMENT_REFUNDED',
     });
 
-    const attempt = await loadLatestAttemptDoc(order._id);
     if (attempt) {
       attempt.reviewDecision = PaymentAttemptDecision.REFUNDED;
       attempt.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
@@ -624,7 +773,7 @@ export const refundPayment = async (req: Request, res: Response) => {
     await createNotification({
       branchId: order.branchId,
       type: NotificationType.ORDER_CANCELLED,
-      title: 'Order refunded',
+      title: latePayment ? 'Late payment refunded' : 'Order refunded',
       message: `Order ${order.orderNumber} was refunded (${order.refundedAmount} ETB)`,
       data: {
         orderId: order._id,
@@ -632,6 +781,7 @@ export const refundPayment = async (req: Request, res: Response) => {
         refundedAmount: order.refundedAmount,
         reason: note,
         status: order.status,
+        latePayment,
       },
     });
 
@@ -702,6 +852,13 @@ export const recordCashPayment = async (req: Request, res: Response) => {
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
     const reference =
       typeof body.reference === 'string' ? body.reference.trim().slice(0, 120) : '';
+    if (!note) {
+      return res.status(400).json({
+        success: false,
+        message: 'A reason or note is required to record a cash payment',
+        code: 'CASH_NOTE_REQUIRED',
+      });
+    }
 
     const now = new Date();
     order.status = OrderStatus.PAID;
@@ -712,6 +869,7 @@ export const recordCashPayment = async (req: Request, res: Response) => {
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note || 'Cash payment recorded';
+    order.rejectionReason = undefined;
     order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: OrderStatus.PAID,
@@ -720,6 +878,7 @@ export const recordCashPayment = async (req: Request, res: Response) => {
       note: `Cash payment recorded (${amount} ETB)${reference ? ` · ${reference}` : ''}${
         note ? ` — ${note}` : ''
       }`,
+      code: 'CASH_PAYMENT_RECORDED',
     });
     await order.save();
 

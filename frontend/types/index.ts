@@ -275,6 +275,12 @@ export type PaymentStatus =
   | "FAILED"
   | "REFUNDED";
 
+export type CancelRequestStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "DECLINED"
+  | "WITHDRAWN";
+
 export type OrderType = "DINE_IN" | "PICKUP" | "DELIVERY";
 
 export interface DeliveryAddress {
@@ -286,6 +292,8 @@ export interface DeliveryAddress {
 export interface OrderStatusEvent {
   status: OrderStatus;
   at: string;
+  /** Customer-safe machine code used on the public tracking timeline. */
+  code?: string;
   note?: string;
   by?: string;
 }
@@ -395,9 +403,14 @@ export interface AdminOrder {
   reviewedBy?: string;
   reviewedByName?: string;
   reviewedAt?: string;
+  /** Customer-safe rejection explanation (never the internal review note). */
+  rejectionReason?: string;
   expiresAt?: string;
   cancelRequestedAt?: string;
   cancelRequestNote?: string;
+  cancelRequestStatus?: CancelRequestStatus;
+  cancelRequestResolvedAt?: string;
+  cancelRequestDecisionNote?: string;
   cancelledAt?: string;
   cancelReason?: string;
   statusHistory?: OrderStatusEvent[];
@@ -460,6 +473,10 @@ export interface PublicOrder {
   orderType: OrderType;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  /** True when staff explicitly rejected the submitted payment. */
+  paymentRejected?: boolean;
+  /** Optional customer-safe rejection message from the branch. */
+  rejectionReason?: string;
   customerName: string;
   customerPhone?: string;
   tableNumber?: number;
@@ -478,6 +495,9 @@ export interface PublicOrder {
   paidAt?: string;
   cancelRequestedAt?: string;
   cancelRequestNote?: string;
+  cancelRequestStatus?: CancelRequestStatus;
+  cancelRequestResolvedAt?: string;
+  cancelRequestDecisionNote?: string;
   cancelledAt?: string;
   refundedAt?: string;
   paymentMethod?: string;

@@ -16,6 +16,7 @@ export {
   updateOrderStatusSchema,
   cancelOrderSchema,
   cancelRequestSchema,
+  cancelRequestDecisionSchema,
   adminOrdersQuerySchema,
   publicOrderTokenParamSchema,
 } from './order.schema';
@@ -46,6 +47,7 @@ export {
   approvePaymentSchema,
   rejectPaymentSchema,
   requestProofSchema,
+  reopenExpiredOrderSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
 } from './payment.schema';

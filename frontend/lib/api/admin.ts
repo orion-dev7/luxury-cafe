@@ -245,18 +245,18 @@ export interface ApprovePaymentInput {
   note?: string;
   reference?: string;
   account?: string;
+  confirmMismatch?: boolean;
 }
 
 export interface RefundPaymentInput {
   note: string;
-  amount?: number;
-  method?: string;
-  reference?: string;
+  method: string;
+  reference: string;
 }
 
 export interface RecordCashPaymentInput {
   amount?: number;
-  note?: string;
+  note: string;
   reference?: string;
 }
 
@@ -587,6 +587,18 @@ export const adminApi = {
       body: JSON.stringify({ reason }),
     }),
 
+  approveCancelRequest: (id: string, note?: string) =>
+    fetcher<AdminOrder>(`/api/admin/orders/${id}/cancel-request/approve`, {
+      method: "POST",
+      body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+    }),
+
+  declineCancelRequest: (id: string, note?: string) =>
+    fetcher<AdminOrder>(`/api/admin/orders/${id}/cancel-request/decline`, {
+      method: "POST",
+      body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+    }),
+
   /** Dev-only: mark an unpaid order as paid to test the kitchen flow. */
   devMarkOrderPaid: (id: string) =>
     fetcher<AdminOrder>(`/api/admin/orders/${id}/mark-paid`, {
@@ -617,10 +629,16 @@ export const adminApi = {
       body: JSON.stringify({ note: note?.trim() || undefined }),
     }),
 
-  refundPayment: (orderId: string, data: RefundPaymentInput | string) =>
+  reopenExpiredOrder: (orderId: string, note: string) =>
+    fetcher<AdminOrder>(`/api/admin/payments/${orderId}/reopen`, {
+      method: "POST",
+      body: JSON.stringify({ note: note.trim() }),
+    }),
+
+  refundPayment: (orderId: string, data: RefundPaymentInput) =>
     fetcher<AdminOrder>(`/api/admin/payments/${orderId}/refund`, {
       method: "POST",
-      body: JSON.stringify(typeof data === "string" ? { note: data } : data),
+      body: JSON.stringify(data),
     }),
 
   recordCashPayment: (orderId: string, data?: RecordCashPaymentInput) =>

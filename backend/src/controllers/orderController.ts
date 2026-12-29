@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import Order, {
+  CancelRequestStatus,
   OrderStatus,
   OrderType,
   PaymentStatus,
@@ -36,6 +37,12 @@ import {
   resolveReviewerNames,
   serializePublicOrder,
 } from '../services/orderView';
+import {
+  canRequestCancellation,
+  canSelfCancelImmediately,
+  cancelRequestStatusOf,
+  isCancelRequestPending,
+} from '../services/cancelRequest';
 
 const branchFilter = async (req: Request): Promise<Record<string, unknown>> => {
   if (req.branchId) return { branchId: req.branchId };
@@ -65,6 +72,7 @@ const attachItems = async (orders: any[]) => {
   return orders.map((order) => ({
     ...order,
     id: order._id,
+    cancelRequestStatus: cancelRequestStatusOf(order as any),
     items: byOrder.get(String(order._id)) || [],
   }));
 };
@@ -389,6 +397,7 @@ export const createPublicOrder = async (req: Request, res: Response) => {
               status: OrderStatus.AWAITING_PAYMENT,
               at: now,
               note: 'Order created — awaiting payment',
+              code: 'ORDER_CREATED',
             },
           ],
         });
@@ -489,17 +498,24 @@ export const requestCancelPublicOrder = async (req: Request, res: Response) => {
     }
 
     const branch = await Branch.findById(order.branchId).lean();
+    const requestStatus = cancelRequestStatusOf(order);
 
-    // Idempotent: repeated requests return the current order without creating
-    // a second audit notification.
-    if (order.cancelRequestedAt) {
+    // Idempotent: a repeated request while pending returns the current order
+    // without creating a second audit notification.
+    if (requestStatus === CancelRequestStatus.PENDING) {
       return sendPublicOrder(res, order, branch);
     }
 
-    if (
-      order.status !== OrderStatus.AWAITING_PAYMENT &&
-      order.status !== OrderStatus.PAID
-    ) {
+    if (requestStatus === CancelRequestStatus.DECLINED) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'The branch declined this cancellation request. Please contact the branch.',
+        code: 'CANCEL_REQUEST_DECLINED',
+      });
+    }
+
+    if (!canRequestCancellation(order)) {
       return res.status(409).json({
         success: false,
         message:
@@ -512,9 +528,54 @@ export const requestCancelPublicOrder = async (req: Request, res: Response) => {
       typeof req.body?.note === 'string' && req.body.note.trim()
         ? req.body.note.trim().slice(0, 300)
         : undefined;
+    const now = new Date();
 
-    order.cancelRequestedAt = new Date();
+    order.cancelRequestedAt = now;
     order.cancelRequestNote = note;
+    order.cancelRequestResolvedBy = undefined;
+    order.cancelRequestDecisionNote = undefined;
+
+    // Unpaid orders with no payment under review have no money to review or
+    // refund, so they can be cancelled immediately by the customer.
+    if (canSelfCancelImmediately(order)) {
+      order.status = OrderStatus.CANCELLED;
+      order.cancelledAt = now;
+      order.cancelReason = 'Cancelled by customer';
+      order.cancelRequestStatus = CancelRequestStatus.APPROVED;
+      order.cancelRequestResolvedAt = now;
+      order.statusHistory = order.statusHistory || [];
+      order.statusHistory.push({
+        status: OrderStatus.CANCELLED,
+        at: now,
+        note: 'Cancelled by customer',
+        code: 'CUSTOMER_CANCELLED',
+      });
+      await order.save();
+
+      try {
+        await createNotification({
+          branchId: order.branchId,
+          type: NotificationType.ORDER_CANCELLED,
+          title: 'Order cancelled by customer',
+          message: `Order ${order.orderNumber} was cancelled by the customer${note ? `: ${note}` : ''}`,
+          data: {
+            orderId: order._id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            reason: note,
+            cancelRequestNote: note,
+            source: 'customer',
+          },
+        });
+      } catch (error) {
+        console.error('[order] Customer cancellation notification failed:', error);
+      }
+
+      return sendPublicOrder(res, order, branch);
+    }
+
+    order.cancelRequestStatus = CancelRequestStatus.PENDING;
+    order.cancelRequestResolvedAt = undefined;
     await order.save();
 
     try {
@@ -537,6 +598,162 @@ export const requestCancelPublicOrder = async (req: Request, res: Response) => {
     }
 
     return sendPublicOrder(res, order, branch);
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Customer withdraws a pending cancellation request
+// @route   POST /api/public/orders/:token/cancel-request/withdraw
+// @access  Public (token-scoped)
+export const withdrawCancelPublicOrder = async (req: Request, res: Response) => {
+  try {
+    const order = await Order.findOne({ publicToken: req.params.token });
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (markOrderExpired(order)) {
+      await order.save();
+    }
+
+    const branch = await Branch.findById(order.branchId).lean();
+
+    if (!isCancelRequestPending(order)) {
+      return res.status(409).json({
+        success: false,
+        message: 'There is no pending cancellation request to withdraw.',
+        code: 'NO_PENDING_CANCEL_REQUEST',
+      });
+    }
+
+    order.cancelRequestStatus = CancelRequestStatus.WITHDRAWN;
+    order.cancelRequestResolvedAt = new Date();
+    order.cancelRequestResolvedBy = undefined;
+    await order.save();
+
+    return sendPublicOrder(res, order, branch);
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+const findOrderForCancelRequest = async (req: Request) => {
+  if (!isValidId(req.params.id)) return null;
+  return Order.findOne({
+    _id: req.params.id,
+    ...(await branchFilter(req)),
+    // Unpaid orders normally never appear on the board, but staff may open
+    // one from a customer cancellation-request notification.
+    status: { $in: [...PUBLIC_STATUSES, OrderStatus.AWAITING_PAYMENT] },
+  });
+};
+
+const decisionNoteOf = (req: Request): string | undefined =>
+  typeof req.body?.note === 'string' && req.body.note.trim()
+    ? req.body.note.trim().slice(0, 300)
+    : undefined;
+
+// @desc    Staff approves a pending customer cancellation request
+// @route   POST /api/admin/orders/:id/cancel-request/approve
+// @access  Private
+export const approveCancelRequest = async (req: Request, res: Response) => {
+  try {
+    const order = await findOrderForCancelRequest(req);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (!isCancelRequestPending(order)) {
+      return res.status(409).json({
+        success: false,
+        message: 'There is no pending cancellation request for this order.',
+        code: 'NO_PENDING_CANCEL_REQUEST',
+      });
+    }
+    if (
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.COMPLETED
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order can no longer be cancelled',
+        code: 'CANCEL_REQUEST_NOT_ALLOWED',
+      });
+    }
+
+    const now = new Date();
+    const decisionNote = decisionNoteOf(req);
+    const reason =
+      decisionNote ||
+      (order.cancelRequestNote
+        ? `Customer requested cancellation: ${order.cancelRequestNote}`.slice(0, 300)
+        : 'Customer requested cancellation');
+
+    order.status = OrderStatus.CANCELLED;
+    order.cancelledAt = now;
+    order.cancelReason = reason;
+    order.cancelRequestStatus = CancelRequestStatus.APPROVED;
+    order.cancelRequestResolvedAt = now;
+    order.cancelRequestResolvedBy = req.user?._id as mongoose.Types.ObjectId;
+    order.cancelRequestDecisionNote = decisionNote;
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: OrderStatus.CANCELLED,
+      at: now,
+      by: req.user?._id as mongoose.Types.ObjectId,
+      note: reason,
+      code: 'CANCEL_REQUEST_APPROVED',
+    });
+    await order.save();
+
+    try {
+      await createNotification({
+        branchId: order.branchId,
+        type: NotificationType.ORDER_CANCELLED,
+        title: 'Order cancelled',
+        message: `Order ${order.orderNumber} was cancelled`,
+        data: {
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+          reason: order.cancelReason,
+          source: 'admin',
+        },
+      });
+    } catch (error) {
+      console.error('[order] Cancel approval notification failed:', error);
+    }
+
+    res.status(200).json({ success: true, data: order });
+  } catch {
+    res.status(500).json({ success: false, message: 'Server Error' });
+  }
+};
+
+// @desc    Staff declines a pending customer cancellation request
+// @route   POST /api/admin/orders/:id/cancel-request/decline
+// @access  Private
+export const declineCancelRequest = async (req: Request, res: Response) => {
+  try {
+    const order = await findOrderForCancelRequest(req);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (!isCancelRequestPending(order)) {
+      return res.status(409).json({
+        success: false,
+        message: 'There is no pending cancellation request for this order.',
+        code: 'NO_PENDING_CANCEL_REQUEST',
+      });
+    }
+
+    const now = new Date();
+    order.cancelRequestStatus = CancelRequestStatus.DECLINED;
+    order.cancelRequestResolvedAt = now;
+    order.cancelRequestResolvedBy = req.user?._id as mongoose.Types.ObjectId;
+    order.cancelRequestDecisionNote = decisionNoteOf(req);
+    await order.save();
+
+    res.status(200).json({ success: true, data: order });
   } catch {
     res.status(500).json({ success: false, message: 'Server Error' });
   }
@@ -690,6 +907,7 @@ export const getOrder = async (req: Request, res: Response) => {
       data: {
         ...order,
         id: order._id,
+        cancelRequestStatus: cancelRequestStatusOf(order as any),
         reviewedByName: (order as any).reviewedBy
           ? names.get(String((order as any).reviewedBy)) || undefined
           : undefined,
@@ -766,15 +984,23 @@ export const cancelOrder = async (req: Request, res: Response) => {
       return res.status(409).json({ success: false, message: 'This order can no longer be cancelled' });
     }
 
+    const now = new Date();
     order.status = OrderStatus.CANCELLED;
-    order.cancelledAt = new Date();
+    order.cancelledAt = now;
     order.cancelReason =
       typeof req.body.reason === 'string' ? req.body.reason.slice(0, 300) : 'Cancelled by staff';
+    if (isCancelRequestPending(order)) {
+      order.cancelRequestStatus = CancelRequestStatus.APPROVED;
+      order.cancelRequestResolvedAt = now;
+      order.cancelRequestResolvedBy = req.user?._id as mongoose.Types.ObjectId;
+    }
+    order.statusHistory = order.statusHistory || [];
     order.statusHistory.push({
       status: OrderStatus.CANCELLED,
-      at: new Date(),
+      at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: order.cancelReason,
+      code: 'STAFF_CANCELLED',
     });
     await order.save();
 
@@ -880,6 +1106,7 @@ export const devMarkOrderPaid = async (req: Request, res: Response) => {
       at: now,
       by: req.user?._id as mongoose.Types.ObjectId,
       note: 'Marked paid (development)',
+      code: 'PAYMENT_CONFIRMED',
     });
     await order.save();
 

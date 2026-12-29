@@ -45,6 +45,7 @@ export const markOrderExpired = (
     status: OrderStatus.EXPIRED,
     at: now,
     note: EXPIRED_ORDER_NOTE,
+    code: 'PAYMENT_EXPIRED',
   });
   return true;
 };

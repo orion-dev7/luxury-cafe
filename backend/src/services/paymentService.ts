@@ -59,9 +59,15 @@ export const pickSettlementAccount = (branch: any): string | undefined => {
   return typeof number === 'string' && number.trim() ? number.trim() : undefined;
 };
 
-const appendHistory = (order: any, status: OrderStatus, note: string, at?: Date) => {
+const appendHistory = (
+  order: any,
+  status: OrderStatus,
+  note: string,
+  code: string,
+  at?: Date
+) => {
   order.statusHistory = order.statusHistory || [];
-  order.statusHistory.push({ status, at: at ?? new Date(), note });
+  order.statusHistory.push({ status, at: at ?? new Date(), note, code });
 };
 
 const safeNotify = async (fn: () => Promise<unknown>) => {
@@ -234,6 +240,7 @@ export const applyEvaluation = async (params: {
       `Payment verified automatically via Verify.ET (${BANK_LABELS[attempt.bank as VerifyBank] ?? attempt.bank} ${attempt.reference})${
         evaluation.overpaid ? ' — overpayment recorded' : ''
       }`,
+      'PAYMENT_CONFIRMED',
       now
     );
     await attempt.save();
@@ -250,6 +257,7 @@ export const applyEvaluation = async (params: {
       order,
       order.status,
       `Payment verification failed: ${evaluation.reason ?? 'reference not found'}`,
+      'PAYMENT_FAILED',
       now
     );
     await attempt.save();
@@ -266,6 +274,7 @@ export const applyEvaluation = async (params: {
     order,
     order.status,
     `Payment needs review: ${evaluation.reason ?? 'manual verification required'}`,
+    'PAYMENT_NEEDS_REVIEW',
     now
   );
   await attempt.save();
@@ -414,12 +423,15 @@ export const submitReference = async (
   order.paymentStatus = PaymentStatus.SUBMITTED;
   order.paymentMethod = bankToPaymentMethod(bank);
   order.paymentReference = referenceRaw;
+  // A fresh reference clears the previous customer-facing rejection message.
+  order.rejectionReason = undefined;
   appendHistory(
     order,
     order.status,
     `Payment reference submitted via ${BANK_LABELS[bank]}${
       order.status === OrderStatus.EXPIRED ? ' (order already expired)' : ''
     }`,
+    'PAYMENT_SUBMITTED',
     now
   );
   await order.save();
@@ -474,6 +486,7 @@ export const submitReference = async (
       order,
       order.status,
       'Payment submitted — verification in progress',
+      'PAYMENT_VERIFYING',
       now
     );
     await attempt.save();

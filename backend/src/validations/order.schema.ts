@@ -110,6 +110,14 @@ export const cancelRequestSchema = z.object({
     .optional(),
 });
 
+export const cancelRequestDecisionSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .max(300, 'Note must be 300 characters or fewer')
+    .optional(),
+});
+
 /** Accessible statuses only — unpaid statuses can never be queried on the board. */
 const publicOrderStatus = z.enum([
   OrderStatus.PAID,

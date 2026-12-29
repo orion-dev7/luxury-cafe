@@ -176,13 +176,26 @@ export const publicApi = {
   getOrder: (token: string) =>
     fetcher<PublicOrder>(`/api/public/orders/${encodeURIComponent(token)}`),
 
-  /** Ask the branch to cancel an unpaid or paid order (status stays unchanged until staff confirm). */
+  /**
+   * Cancel an unpaid order immediately, or ask the branch to review a
+   * cancellation for an order with money involved.
+   */
   requestCancel: (token: string, note?: string) =>
     fetcher<PublicOrder>(
       `/api/public/orders/${encodeURIComponent(token)}/cancel-request`,
       {
         method: "POST",
         body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+      },
+    ),
+
+  /** Withdraw a pending cancellation request — the order stays active. */
+  withdrawCancel: (token: string) =>
+    fetcher<PublicOrder>(
+      `/api/public/orders/${encodeURIComponent(token)}/cancel-request/withdraw`,
+      {
+        method: "POST",
+        body: JSON.stringify({}),
       },
     ),
 

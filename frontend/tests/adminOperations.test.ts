@@ -45,6 +45,7 @@ import {
   sseToastType,
 } from "@/lib/adminSse";
 import {
+  approvalGuardOf,
   buildDecisionAudit,
   isPaymentRejected,
   latestAttemptOf,
@@ -742,6 +743,57 @@ describe("payment review helpers", () => {
     );
     expect(pending.code).toBe("pending");
     expect(pending.tone).toBe("info");
+  });
+
+  it("gates approval on a reviewable attempt and mismatch confirmation", () => {
+    expect(
+      approvalGuardOf(
+        makeOrder({ paymentStatus: "UNPAID", latestAttempt: null }),
+      ).code,
+    ).toBe("no_attempt");
+
+    expect(
+      approvalGuardOf(
+        makeOrder({
+          paymentStatus: "FAILED",
+          latestAttempt: makeAttempt({ reviewDecision: "REJECTED" }),
+        }),
+      ).code,
+    ).toBe("not_reviewable");
+
+    const unverified = approvalGuardOf(
+      makeOrder({
+        paymentStatus: "NEEDS_REVIEW",
+        latestAttempt: makeAttempt({ verifyStatus: "ERROR" }),
+      }),
+    );
+    expect(unverified.code).toBe("confirmation_required");
+    expect(unverified.requiresConfirmation).toBe(true);
+
+    const mismatched = approvalGuardOf(
+      makeOrder({
+        paymentStatus: "NEEDS_REVIEW",
+        latestAttempt: makeAttempt({
+          verifyStatus: "VERIFIED",
+          verifiedAmount: 100,
+        }),
+      }),
+    );
+    expect(mismatched.code).toBe("confirmation_required");
+
+    const verified = approvalGuardOf(
+      makeOrder({
+        paymentStatus: "NEEDS_REVIEW",
+        latestAttempt: makeAttempt({
+          verifyStatus: "VERIFIED",
+          verifiedAmount: 115,
+        }),
+      }),
+    );
+    expect(verified).toMatchObject({
+      code: null,
+      requiresConfirmation: false,
+    });
   });
 
   it("builds decision audits for approved, rejected, refunded, and cash", () => {

@@ -1,4 +1,9 @@
 import type { OrderType, PublicOrder } from "@/types";
+import {
+  cancelRequestStatusOf,
+  isCancelRequestPending,
+} from "@/lib/cancelRequest";
+import { isPublicPaymentRejected } from "@/lib/paymentState";
 
 export type Triple = readonly [string, string, string];
 
@@ -30,7 +35,7 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
   const type: OrderType = order.orderType;
 
   if (
-    order.cancelRequestedAt &&
+    isCancelRequestPending(order) &&
     (order.status === "AWAITING_PAYMENT" || order.status === "PAID")
   ) {
     return {
@@ -45,6 +50,26 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
         "The branch is reviewing your request to cancel this order. It is not cancelled until they confirm — this page will update automatically.",
         "ቅርንጫፉ ይህን ትዕዛዝ ስለማሰረዝ ያቀረቡትን ጥያቄ በመመርመር ላይ ነው። እስኪያረጋግጥ ድረስ አልተሰረዘም — ይህ ገጽ በራሱ ይታደሳል።",
         "Dameen gaaffii ajaja kana haquuf dhiyeessitan gamaggamaa jira. Yeroo mirkaneessu qofa haqama — fuulli kun ofumaan ni haaroma.",
+      ],
+    };
+  }
+
+  if (
+    cancelRequestStatusOf(order) === "DECLINED" &&
+    (order.status === "AWAITING_PAYMENT" || order.status === "PAID")
+  ) {
+    return {
+      tone: "warning",
+      icon: "x",
+      title: [
+        "Cancellation declined",
+        "ስረዛ አልተፈቀደም",
+        "Haquun hin hayyamamne",
+      ],
+      body: [
+        "The branch did not approve your cancellation request. Your order is still active — contact the branch if you have questions.",
+        "ቅርንጫፉ የስረዛ ጥያቄዎን አልፈቀደም። ትዕዛዝዎ አሁንም ንቁ ነው — ጥያቄ ካለዎት ቅርንጫፉን ያገናኙ።",
+        "Dameen gaaffii haquu kee hin hayyamne. Ajajni kee amma illee hojii irra jira — gaaffii yoo qabaatte damee qunnami.",
       ],
     };
   }
@@ -98,6 +123,22 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
           ],
         };
       case "FAILED":
+        if (isPublicPaymentRejected(order)) {
+          return {
+            tone: "danger",
+            icon: "x",
+            title: [
+              "Payment not accepted",
+              "ክፍያው ተቀባይነት አልተሰጠውም",
+              "Kaffaltiin hin fudhatamne",
+            ],
+            body: [
+              "The branch reviewed your payment and could not confirm it. Check the note below and submit a new transaction reference — the kitchen starts only after payment is confirmed.",
+              "ቅርንጫፉ ክፍያዎን መርምሮ ማረጋገጥ አልቻለም። ከዚህ በታች ያለውን ማስታወሻ ያንብቡና አዲስ የግብይት ማጣቀሻ ያስገቡ — ክፍያው ከተረጋገጠ በኋላ ብቻ ኩሽና ይጀምራል።",
+              "Dameen kaffaltii kee gamaggamee mirkaneessuu hin dandeenye. Yaadannoo jalaa dubbisiitii wabii daldalaa haaraa galchi — kushinaan kaffaltiin mirkanaa'e booda qofa jalqaba.",
+            ],
+          };
+        }
         return {
           tone: "danger",
           icon: "x",
@@ -285,6 +326,22 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
         ],
       };
     case "CANCELLED":
+      if (order.paymentStatus === "REFUNDED") {
+        return {
+          tone: "neutral",
+          icon: "check",
+          title: [
+            "Payment refunded",
+            "ክፍያ ተመላሽ ሆኗል",
+            "Kaffaltiin deebi'eera",
+          ],
+          body: [
+            "This order was cancelled and the branch marked your payment as refunded. Contact the branch if you have questions about the refund.",
+            "ይህ ትዕዛዝ ተሰርዟል እና ቅርንጫፉ ክፍያዎን እንደተመላሽ ምልክት አድርጓል። ስለተመላሹ ጥያቄ ካለዎት ቅርንጫፉን ያገናኙ።",
+            "Ajajni kun haqameera, dameenis kaffaltii kee akka deebi'etti mallattoo godheera. Waa'ee deebii gaaffii yoo qabaatte damee qunnami.",
+          ],
+        };
+      }
       return {
         tone: "danger",
         icon: "x",
@@ -299,7 +356,89 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
           "Ajajni kun amma hojii irra hin jiru. Yoo kaffaltiin fudhatame dameen deebisa — bal'inaaf damee qunnami.",
         ],
       };
-    case "EXPIRED":
+    case "EXPIRED": {
+      if (
+        order.paymentStatus === "SUBMITTED" ||
+        order.paymentStatus === "VERIFYING"
+      ) {
+        return {
+          tone: "info",
+          icon: "refresh",
+          title: [
+            "Late payment submitted",
+            "የዘገየ ክፍያ ቀርቧል",
+            "Kaffaltiin barfame dhiyaateera",
+          ],
+          body: [
+            "Your reference was submitted after this order expired. The branch will review it manually — this page updates automatically. Do not send another payment.",
+            "ማጣቀሻዎ ይህ ትዕዛዝ ጊዜው ካለፈ በኋላ ቀርቧል። ቅርንጫፉ በእጅ ይመረምረዋል — ይህ ገጽ በራሱ ይታደሳል። ሌላ ክፍያ አይላኩ።",
+            "Wabiin kee ajajni kun yeroon darre booda dhiyaateera. Dameen harkaan ni gamaggama — fuulli kun ofumaan haaroma. Kaffaltii biraa hin ergin.",
+          ],
+        };
+      }
+      if (order.paymentStatus === "NEEDS_REVIEW") {
+        return {
+          tone: "warning",
+          icon: "clock",
+          title: [
+            "Late payment under review",
+            "የዘገየ ክፍያ በመመርመር ላይ",
+            "Kaffaltiin barfame gamaggama keessa jira",
+          ],
+          body: [
+            "The branch is reviewing the payment you sent after this order expired. Do not send another payment — this page updates automatically.",
+            "ቅርንጫፉ ይህ ትዕዛዝ ጊዜው ካለፈ በኋላ የላኩትን ክፍያ በመመርመር ላይ ነው። ሌላ ክፍያ አይላኩ — ይህ ገጽ በራሱ ይታደሳል።",
+            "Dameen kaffaltii ajajni kun yeroon darre booda ergite gamaggamaa jira. Kaffaltii biraa hin ergin — fuulli kun ofumaan ni haaroma.",
+          ],
+        };
+      }
+      if (order.paymentStatus === "FAILED") {
+        if (isPublicPaymentRejected(order)) {
+          return {
+            tone: "danger",
+            icon: "x",
+            title: [
+              "Payment not accepted",
+              "ክፍያው ተቀባይነት አልተሰጠውም",
+              "Kaffaltiin hin fudhatamne",
+            ],
+            body: [
+              "The branch reviewed the late payment submitted for this expired order and could not confirm it. Submit the correct receipt reference below if you already paid, or contact the branch — do not send a new payment.",
+              "ቅርንጫፉ ለዚህ ጊዜው ያለፈበት ትዕዛዝ የቀረበውን የዘገየ ክፍያ መርምሮ ማረጋገጥ አልቻለም። ክፍያ ልከው ከሆነ ትክክለኛውን የደረሰኝ ማጣቀሻ ከዚህ በታች ያስገቡ፣ ወይም ቅርንጫፉን ያገናኙ — አዲስ ክፍያ አይላኩ።",
+              "Dameen kaffaltii barfame ajaja yeroon darbe kanaaf dhiyaate gamaggamee mirkaneessuu hin dandeenye. Yoo kaffaltii ergite wabii nagahee sirrii jalaa galchi, ykn damee qunnami — kaffaltii haaraa hin ergin.",
+            ],
+          };
+        }
+        return {
+          tone: "danger",
+          icon: "x",
+          title: [
+            "Payment could not be verified",
+            "ክፍያው ሊረጋገጥ አልቻለም",
+            "Kaffaltiin hin mirkaneeffamne",
+          ],
+          body: [
+            "The late payment submitted for this expired order could not be verified. Check the receipt reference and submit it below, or contact the branch — do not send a new payment.",
+            "ለዚህ ጊዜው ያለፈበት ትዕዛዝ የቀረበው የዘገየ ክፍያ ሊረጋገጥ አልቻለም። የደረሰኝ ማጣቀሻውን ያረጋግጡና ከዚህ በታች ያስገቡ፣ ወይም ቅርንጫፉን ያገናኙ — አዲስ ክፍያ አይላኩ።",
+            "Kaffaltiin barfame ajaja yeroon darbe kanaaf dhiyaate hin mirkaneeffamne. Wabii nagahee ilaaliitii jalaa galchi, ykn damee qunnami — kaffaltii haaraa hin ergin.",
+          ],
+        };
+      }
+      return {
+        tone: "warning",
+        icon: "clock",
+        title: [
+          "This order expired",
+          "ይህ ትዕዛዝ ጊዜው አልፏል",
+          "Ajajni kun yeroon darbeera",
+        ],
+        body: [
+          "The payment window closed before a transfer was confirmed. Place a new order, or submit a late reference below if you already paid.",
+          "ዝውውሩ ከመረጋገጡ በፊት የክፍያ ጊዜው አልፏል። አዲስ ትዕዛዝ ያስቀምጡ፣ ወይም ክፍያ ልከው ከሆነ ከዚህ በታች የዘገየ ማጣቀሻ ያስገቡ።",
+          "Dabarsi osoo hin mirkaneeffamin yeroon kaffaltii cufameera. Ajaja haaraa kenni, ykn yoo kaffaltii ergite wabii barfame jalaa galchi.",
+        ],
+      };
+    }
     default:
       return {
         tone: "warning",
@@ -315,6 +454,133 @@ export function nextStepFor(order: PublicOrder): NextStepCopy {
           "Dabarsi osoo hin mirkaneeffamin yeroon kaffaltii cufameera. Ajaja haaraa kenni, ykn yoo kaffaltii ergite wabii barfame jalaa galchi.",
         ],
       };
+  }
+}
+
+/**
+ * Plain-language description of a customer-safe timeline code. Unknown codes
+ * return null so internal data can never be rendered on the public timeline.
+ */
+export function timelineCodeFor(code: string | undefined): Triple | null {
+  switch (code) {
+    case "ORDER_CREATED":
+      return [
+        "Order placed — awaiting payment",
+        "ትዕዛዝ ተመዝግቧል — ክፍያ በመጠበቅ ላይ",
+        "Ajajni galmeeffameera — kaffaltii eegaa jira",
+      ];
+    case "PAYMENT_SUBMITTED":
+      return [
+        "Payment reference submitted",
+        "የክፍያ ማጣቀሻ ተልኳል",
+        "Wabii kaffaltii ergameera",
+      ];
+    case "PAYMENT_VERIFYING":
+      return [
+        "Checking your payment",
+        "ክፍያውን በማረጋገጥ ላይ",
+        "Kaffaltii mirkaneessaa jira",
+      ];
+    case "PAYMENT_NEEDS_REVIEW":
+      return [
+        "Payment under manual review",
+        "ክፍያ በእጅ በመመርመር ላይ",
+        "Kaffaltiin harkaan gamaggamaa jira",
+      ];
+    case "PAYMENT_APPROVED":
+    case "PAYMENT_CONFIRMED":
+      return [
+        "Payment confirmed",
+        "ክፍያ ተረጋግጧል",
+        "Kaffaltiin mirkaneeffameera",
+      ];
+    case "PAYMENT_REJECTED":
+      return [
+        "Payment not accepted — submit a new reference",
+        "ክፍያ ተቀባይነት አልተሰጠውም — አዲስ ማጣቀሻ ያስገቡ",
+        "Kaffaltiin hin fudhatamne — wabii haaraa galchi",
+      ];
+    case "PAYMENT_FAILED":
+      return [
+        "Payment verification failed",
+        "የክፍያ ማረጋገጥ አልተሳካም",
+        "Mirkaneessi kaffaltii hin milkoofne",
+      ];
+    case "CASH_PAYMENT_RECORDED":
+      return [
+        "Payment confirmed — cash recorded at the branch",
+        "ክፍያ ተረጋግጧል — ጥሬ ገንዘብ በቅርንጫፉ ተመዝግቧል",
+        "Kaffaltiin mirkaneeffameera — maallaqni harkaa damee irratti galmeeffameera",
+      ];
+    case "PROOF_REQUESTED":
+      return [
+        "New payment proof requested",
+        "አዲስ የክፍያ ማስረጃ ተጠይቋል",
+        "Ragaan kaffaltii haaraa gaafatameera",
+      ];
+    case "PAYMENT_REFUNDED":
+      return [
+        "Payment refunded",
+        "ክፍያ ተመላሽ ሆኗል",
+        "Kaffaltiin deebi'eera",
+      ];
+    case "ORDER_REOPENED":
+      return [
+        "Order reopened for payment",
+        "ትዕዛዝ ለክፍያ እንደገና ተከፍቷል",
+        "Ajajni kaffaltiif irra deebi'amee banameera",
+      ];
+    case "PAYMENT_EXPIRED":
+      return [
+        "Payment window expired",
+        "የክፍያ ጊዜው አልፏል",
+        "Yeroon kaffaltii darbeera",
+      ];
+    case "ORDER_PREPARING":
+      return [
+        "Kitchen started preparing your order",
+        "ኩሽና ትዕዛዝዎን ማዘጋጀት ጀምሯል",
+        "Kushinaan ajaja kee qopheessuu jalqabdeera",
+      ];
+    case "ORDER_READY":
+      return [
+        "Order is ready",
+        "ትዕዛዝዎ ዝግጁ ነው",
+        "Ajajni kee qophaa'eera",
+      ];
+    case "ORDER_OUT_FOR_DELIVERY":
+      return [
+        "Order is out for delivery",
+        "ትዕዛዝዎ ለማድረስ ተልኳል",
+        "Ajajni kee geessuuf ergameera",
+      ];
+    case "ORDER_COMPLETED":
+      return [
+        "Order completed",
+        "ትዕዛዝ ተጠናቅቋል",
+        "Ajajni xumurameera",
+      ];
+    case "CUSTOMER_CANCELLED":
+      return [
+        "Order cancelled by you",
+        "ትዕዛዝ በእርስዎ ተሰርዟል",
+        "Ajajni isiniin haqameera",
+      ];
+    case "CANCEL_REQUEST_APPROVED":
+    case "STAFF_CANCELLED":
+      return [
+        "Order cancelled by the branch",
+        "ትዕዛዝ በቅርንጫፉ ተሰርዟል",
+        "Ajajni dameen haqameera",
+      ];
+    case "ORDER_CANCELLED":
+      return [
+        "Order cancelled",
+        "ትዕዛዝ ተሰርዟል",
+        "Ajajni haqameera",
+      ];
+    default:
+      return null;
   }
 }
 

@@ -16,6 +16,7 @@ export const expireStaleOrders = async (now: Date = new Date()): Promise<number>
           status: OrderStatus.EXPIRED,
           at: now,
           note: EXPIRED_ORDER_NOTE,
+          code: 'PAYMENT_EXPIRED',
         },
       },
     }

@@ -20,6 +20,13 @@ export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
   [OrderStatus.OUT_FOR_DELIVERY]: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
 };
 
+const STATUS_HISTORY_CODE: Partial<Record<OrderStatus, string>> = {
+  [OrderStatus.PREPARING]: 'ORDER_PREPARING',
+  [OrderStatus.READY]: 'ORDER_READY',
+  [OrderStatus.OUT_FOR_DELIVERY]: 'ORDER_OUT_FOR_DELIVERY',
+  [OrderStatus.COMPLETED]: 'ORDER_COMPLETED',
+};
+
 export class OrderTransitionError extends Error {
   status: number;
   code: string;
@@ -103,6 +110,7 @@ export const applyOrderStatusTransition = async (
         ? new mongoose.Types.ObjectId(String(options.actorId))
         : undefined,
     note,
+    code: STATUS_HISTORY_CODE[nextStatus],
   });
   await order.save();
 

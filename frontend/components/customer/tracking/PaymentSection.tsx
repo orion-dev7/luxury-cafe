@@ -23,6 +23,7 @@ import {
   bankOptionsForAccounts,
   defaultVerificationBank,
 } from "@/lib/payment";
+import { isPublicPaymentRejected } from "@/lib/paymentState";
 import Button from "@/components/shared/Button";
 import PaymentInstructions from "@/components/customer/PaymentInstructions";
 import VerificationForm from "@/components/customer/VerificationForm";
@@ -155,7 +156,6 @@ export default function PaymentSection({
   const isExpired = order.status === "EXPIRED";
   const isAwaitingPayment = order.status === "AWAITING_PAYMENT";
   const isCancelled = order.status === "CANCELLED";
-  const cancelRequested = Boolean(order.cancelRequestedAt);
   const showExpiredForm =
     showVerification && canSubmitReference && !isCancelled;
 
@@ -176,7 +176,7 @@ export default function PaymentSection({
 
   /* ─── NEEDS_PROOF: the branch asked for a corrected reference ─────────── */
 
-  if (order.paymentStatus === "NEEDS_PROOF" && !isCancelled && !cancelRequested) {
+  if (order.paymentStatus === "NEEDS_PROOF" && !isCancelled) {
     const proofNote =
       order.proofRequestNote ?? latestAttempt?.reason ?? undefined;
     return (
@@ -358,7 +358,8 @@ export default function PaymentSection({
   if (
     (order.paymentStatus === "SUBMITTED" ||
       order.paymentStatus === "VERIFYING") &&
-    !isCancelled
+    !isCancelled &&
+    !isExpired
   ) {
     return (
       <section className="rounded-2xl border border-info/30 bg-info-container/60 p-5 shadow-xs sm:p-6">
@@ -398,7 +399,7 @@ export default function PaymentSection({
 
   /* ─── NEEDS_REVIEW ─────────────────────────────────────────────────────── */
 
-  if (order.paymentStatus === "NEEDS_REVIEW" && !isCancelled) {
+  if (order.paymentStatus === "NEEDS_REVIEW" && !isCancelled && !isExpired) {
     const reason = localizePaymentReason(latestAttempt?.reason, tr);
     return (
       <section className="rounded-2xl border border-warning/35 bg-warning-container/70 p-5 shadow-xs sm:p-6">
@@ -453,8 +454,60 @@ export default function PaymentSection({
   /* ─── EXPIRED: late reference submission ───────────────────────────────── */
 
   if (isExpired && canSubmitReference) {
+    const paymentRejected = isPublicPaymentRejected(order);
+    const failureReason = paymentRejected
+      ? order.rejectionReason ??
+        t(
+          "The branch reviewed your payment and could not confirm it. Check your transaction reference and submit a new one, or contact the branch.",
+          "ቅርንጫፉ ክፍያዎን መርምሮ ማረጋገጥ አልቻለም። የግብይት ማጣቀሻዎን ያረጋግጡና አዲስ ያስገቡ፣ ወይም ቅርንጫፉን ያገናኙ።",
+          "Dameen kaffaltii kee gamaggamee mirkaneessuu hin dandeenye. Wabii daldalaa kee ilaaliitii haaraa galchi, ykn damee qunnami.",
+        )
+      : localizePaymentReason(latestAttempt?.reason, tr);
     return (
       <div className="space-y-4">
+        {order.paymentStatus === "FAILED" && (
+          <section
+            role="alert"
+            className="rounded-2xl border border-danger/30 bg-danger-container/70 p-5 shadow-xs sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-lowest text-danger">
+                <XCircle className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1.5">
+                <h2 className="font-display text-xl font-semibold text-on-surface">
+                  {paymentRejected
+                    ? t(
+                        "Payment not accepted",
+                        "ክፍያው ተቀባይነት አልተሰጠውም",
+                        "Kaffaltiin hin fudhatamne",
+                      )
+                    : t(
+                        "Payment could not be verified",
+                        "ክፍያው ሊረጋገጥ አልቻለም",
+                        "Kaffaltiin hin mirkaneeffamne",
+                      )}
+                </h2>
+                <p className="text-xs leading-relaxed text-on-surface-muted">
+                  {failureReason ??
+                    t(
+                      "Check the transaction reference on your receipt and submit it again.",
+                      "በደረሰኝዎ ላይ ያለውን የግብይት ማጣቀሻ ያረጋግጡና እንደገና ይሞክሩ።",
+                      "Wabii daldalaa nagahee kee irra jiru ilaaliitii irra deebi'ii yaali.",
+                    )}
+                </p>
+                <p className="text-[11px] leading-relaxed text-on-surface-faint">
+                  {t(
+                    "What to do next: if you already sent a payment before this order expired, submit the receipt reference below and the branch will review it manually. Do not send a new payment for an expired order.",
+                    "ቀጣዩ እርምጃ፦ ይህ ትዕዛዝ ከማለፉ በፊት ክፍያ ልከው ከሆነ ከዚህ በታች የደረሰኝ ማጣቀሻውን ያስገቡ፤ ቅርንጫፉ በእጅ ይመረምረዋል። ጊዜው ላለፈው ትዕዛዝ አዲስ ክፍያ አይላኩ።",
+                    "Tarkaanfii itti aanu: ajajni kun osoo hin xumuramin kaffaltii ergite yoo ta'e, wabii nagahee jalaa galchi; dameen harkaan ni gamaggama. Ajaja yeroon darbeef kaffaltii haaraa hin ergin.",
+                  )}
+                </p>
+              </div>
+            </div>
+            <AttemptLine order={order} />
+          </section>
+        )}
         <section className="rounded-2xl border border-warning/35 bg-warning-container/60 p-5 shadow-xs sm:p-6">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-lowest text-warning">
@@ -499,15 +552,110 @@ export default function PaymentSection({
     );
   }
 
+  /* ─── EXPIRED: submitted / verifying late payment ──────────────────────── */
+
+  if (
+    isExpired &&
+    (order.paymentStatus === "SUBMITTED" ||
+      order.paymentStatus === "VERIFYING") &&
+    !isCancelled
+  ) {
+    return (
+      <section className="rounded-2xl border border-info/30 bg-info-container/60 p-5 shadow-xs sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-lowest text-info">
+            <RefreshCw className="h-5 w-5 animate-spin" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h2 className="font-display text-xl font-semibold text-on-surface">
+              {t(
+                "Late payment submitted",
+                "የዘገየ ክፍያ ቀርቧል",
+                "Kaffaltiin barfame dhiyaateera",
+              )}
+            </h2>
+            <p className="text-xs leading-relaxed text-on-surface-muted">
+              {t(
+                "Your reference was submitted after this order expired. The branch will review it manually — this page updates automatically. Do not send another payment.",
+                "ማጣቀሻዎ ይህ ትዕዛዝ ጊዜው ካለፈ በኋላ ቀርቧል። ቅርንጫፉ በእጅ ይመረምረዋል — ይህ ገጽ በራሱ ይታደሳል። ሌላ ክፍያ አይላኩ።",
+                "Wabiin kee ajajni kun yeroon darre booda dhiyaateera. Dameen harkaan ni gamaggama — fuulli kun ofumaan haaroma. Kaffaltii biraa hin ergin.",
+              )}
+            </p>
+          </div>
+        </div>
+        <PaymentProgress paymentStatus={order.paymentStatus} />
+        <AttemptLine order={order} />
+      </section>
+    );
+  }
+
+  /* ─── EXPIRED: late payment under manual review ────────────────────────── */
+
+  if (
+    isExpired &&
+    order.paymentStatus === "NEEDS_REVIEW" &&
+    !isCancelled
+  ) {
+    const reason = localizePaymentReason(latestAttempt?.reason, tr);
+    return (
+      <section className="rounded-2xl border border-warning/35 bg-warning-container/70 p-5 shadow-xs sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-lowest text-warning">
+            <Clock className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="font-display text-xl font-semibold text-on-surface">
+              {t(
+                "Late payment under review",
+                "የዘገየ ክፍያ በመመርመር ላይ",
+                "Kaffaltiin barfame gamaggama keessa jira",
+              )}
+            </h2>
+            <p className="text-xs leading-relaxed text-on-surface-muted">
+              {t(
+                "The branch is reviewing the payment you sent after this order expired. Do not send another payment — this page updates automatically.",
+                "ቅርንጫፉ ይህ ትዕዛዝ ጊዜው ካለፈ በኋላ የላኩትን ክፍያ በመመርመር ላይ ነው። ሌላ ክፍያ አይላኩ — ይህ ገጽ በራሱ ይታደሳል።",
+                "Dameen kaffaltii ajajni kun yeroon darre booda ergite gamaggamaa jira. Kaffaltii biraa hin ergin — fuulli kun ofumaan ni haaroma.",
+              )}
+            </p>
+            {reason && (
+              <p className="rounded-xl border border-warning/20 bg-surface-container-lowest/80 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-on-surface">
+                {reason}
+              </p>
+            )}
+          </div>
+        </div>
+        <AttemptLine order={order} />
+        {order.branch?.phone && (
+          <a
+            href={`tel:${order.branch.phone}`}
+            className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:text-primary"
+          >
+            <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("Call branch", "ቅርንጫፉን ይደውሉ", "Damee bilbili")} ·{" "}
+            <span className="tabular-nums">{order.branch.phone}</span>
+          </a>
+        )}
+      </section>
+    );
+  }
+
   /* ─── UNPAID / FAILED while the order can still be paid ────────────────── */
 
   if (
     canSubmitReference &&
     !isCancelled &&
-    !cancelRequested &&
     (isAwaitingPayment || order.paymentStatus === "FAILED")
   ) {
-    const failureReason = localizePaymentReason(latestAttempt?.reason, tr);
+    const paymentRejected = isPublicPaymentRejected(order);
+    const failureReason = paymentRejected
+      ? order.rejectionReason ??
+        t(
+          "The branch reviewed your payment and could not confirm it. Check your transaction reference and submit a new one, or contact the branch.",
+          "ቅርንጫፉ ክፍያዎን መርምሮ ማረጋገጥ አልቻለም። የግብይት ማጣቀሻዎን ያረጋግጡና አዲስ ያስገቡ፣ ወይም ቅርንጫፉን ያገናኙ።",
+          "Dameen kaffaltii kee gamaggamee mirkaneessuu hin dandeenye. Wabii daldalaa kee ilaaliitii haaraa galchi, ykn damee qunnami.",
+        )
+      : localizePaymentReason(latestAttempt?.reason, tr);
     return (
       <div className="space-y-4">
         {order.paymentStatus === "FAILED" && (
@@ -521,11 +669,17 @@ export default function PaymentSection({
               </span>
               <div className="min-w-0 space-y-1.5">
                 <h2 className="font-display text-xl font-semibold text-on-surface">
-                  {t(
-                    "Payment could not be verified",
-                    "ክፍያው ሊረጋገጥ አልቻለም",
-                    "Kaffaltiin hin mirkaneeffamne",
-                  )}
+                  {paymentRejected
+                    ? t(
+                        "Payment not accepted",
+                        "ክፍያው ተቀባይነት አልተሰጠውም",
+                        "Kaffaltiin hin fudhatamne",
+                      )
+                    : t(
+                        "Payment could not be verified",
+                        "ክፍያው ሊረጋገጥ አልቻለም",
+                        "Kaffaltiin hin mirkaneeffamne",
+                      )}
                 </h2>
                 <p className="text-xs leading-relaxed text-on-surface-muted">
                   {failureReason ??
@@ -536,11 +690,17 @@ export default function PaymentSection({
                     )}
                 </p>
                 <p className="text-[11px] leading-relaxed text-on-surface-faint">
-                  {t(
-                    "What to do next: check the reference carefully and submit it again, or transfer the exact total and submit the new reference.",
-                    "ቀጣዩ እርምጃ፦ ማጣቀሻውን በጥንቃቄ ያረጋግጡና እንደገና ያስገቡ፣ ወይም ትክክለኛውን መጠን አስተላልፈው አዲሱን ማጣቀሻ ያስገቡ።",
-                    "Tarkaanfii itti aanu: wabii kee sirriitti ilaaliitii irra deebi'ii galchi, ykn hangii sirrii dabarsiitii wabii haaraa galchi.",
-                  )}
+                  {paymentRejected
+                    ? t(
+                        "What to do next: submit a new transaction reference from your receipt below, or contact the branch if you believe this is a mistake. Do not send another payment unless the branch asks you to.",
+                        "ቀጣዩ እርምጃ፦ ከዚህ በታች ከደረሰኝዎ አዲስ የግብይት ማጣቀሻ ያስገቡ፣ ወይም ስህተት ነው ብለው ካመኑ ቅርንጫፉን ያገናኙ። ቅርንጫፉ ካልጠየቀዎት በስተቀር ሌላ ክፍያ አይላኩ።",
+                        "Tarkaanfii itti aanu: wabii daldalaa haaraa nagahee kee irraa jalaa galchi, ykn dogoggora jettee yoo amante damee qunnami. Dameen yoo si hin gaafanne kaffaltii biraa hin ergin.",
+                      )
+                    : t(
+                        "What to do next: check the reference carefully and submit it again, or transfer the exact total and submit the new reference.",
+                        "ቀጣዩ እርምጃ፦ ማጣቀሻውን በጥንቃቄ ያረጋግጡና እንደገና ያስገቡ፣ ወይም ትክክለኛውን መጠን አስተላልፈው አዲሱን ማጣቀሻ ያስገቡ።",
+                        "Tarkaanfii itti aanu: wabii kee sirriitti ilaaliitii irra deebi'ii galchi, ykn hangii sirrii dabarsiitii wabii haaraa galchi.",
+                      )}
                 </p>
               </div>
             </div>

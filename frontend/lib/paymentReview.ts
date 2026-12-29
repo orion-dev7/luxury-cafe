@@ -121,6 +121,48 @@ export function summarizeVerifyResult(order: ReviewOrder): VerifyResultSummary {
   return { ...base, code: "pending", tone: "info" };
 }
 
+export type ApprovalGuardCode =
+  | "no_attempt"
+  | "not_reviewable"
+  | "confirmation_required"
+  | null;
+
+export interface ApprovalGuardState {
+  code: ApprovalGuardCode;
+  requiresConfirmation: boolean;
+  reasonCode?: VerifyResultCode;
+}
+
+type GuardOrder = Pick<
+  AdminOrder,
+  "total" | "paymentStatus" | "latestAttempt" | "paymentAttempts"
+>;
+
+/**
+ * Mirrors the server approval guard so staff see the block before clicking.
+ * Approval needs an open payment attempt; mismatched or unverified attempts
+ * additionally require an explicit mismatch confirmation checkbox.
+ */
+export function approvalGuardOf(order: GuardOrder): ApprovalGuardState {
+  const attempt = latestAttemptOf(order);
+  if (!attempt) {
+    return { code: "no_attempt", requiresConfirmation: false };
+  }
+  if (
+    attempt.reviewDecision &&
+    ["APPROVED", "REJECTED", "REFUNDED"].includes(attempt.reviewDecision)
+  ) {
+    return { code: "not_reviewable", requiresConfirmation: false };
+  }
+  const summary = summarizeVerifyResult(order);
+  const requiresConfirmation = summary.code !== "verified";
+  return {
+    code: requiresConfirmation ? "confirmation_required" : null,
+    requiresConfirmation,
+    reasonCode: summary.code,
+  };
+}
+
 export type DecisionKind =
   | "approved"
   | "rejected"

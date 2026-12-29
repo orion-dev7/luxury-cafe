@@ -31,7 +31,6 @@ import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import Button from "@/components/shared/Button";
 import StatusBadge from "@/components/shared/StatusBadge";
-import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { SkeletonList } from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/Toast";
 import { formatMinutesLabel } from "@/components/admin/OrderAge";
@@ -79,7 +78,6 @@ function PaymentsPageInner() {
     orderId: string;
     mode: PaymentActionMode;
   } | null>(null);
-  const [cashTarget, setCashTarget] = useState<AdminOrder | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -192,41 +190,7 @@ function PaymentsPageInner() {
     },
   });
 
-  const cashMutation = useMutation({
-    mutationFn: (order: AdminOrder) =>
-      adminApi.recordCashPayment(order.id, { amount: order.total }),
-    onSuccess: () => {
-      invalidate();
-      setCashTarget(null);
-      toast({
-        title: t(
-          "Cash payment recorded",
-          "የጥሬ ገንዘብ ክፍያ ተመዝግቧል",
-          "Kaffaltiin maallaqa harkaa galmeeffameera",
-        ),
-        description: t(
-          "The order is now paid and sent to the kitchen.",
-          "ትዕዛዙ አሁን ተከፍሏል እና ወደ ኩሽና ተልኳል።",
-          "Ajajni amma kaffalameera fi gara kushinaa ergameera.",
-        ),
-        type: "success",
-      });
-    },
-    onError: (err: Error) => {
-      setCashTarget(null);
-      toast({
-        title: t(
-          "Could not record cash payment",
-          "የጥሬ ገንዘብ ክፍያ መመዝገብ አልተቻለም",
-          "Kaffaltii maallaqa harkaa galmeessuu hin dandeenye",
-        ),
-        description: adminErrorMessage(err, t),
-        type: "error",
-      });
-    },
-  });
-
-  const isBusy = cashMutation.isPending || devMarkPaidMutation.isPending;
+  const isBusy = devMarkPaidMutation.isPending;
   const showDevActions = process.env.NODE_ENV !== "production";
 
   const branchName = useMemo(() => {
@@ -497,7 +461,7 @@ function PaymentsPageInner() {
                             size="sm"
                             icon={<Banknote className="min-h-11 h-3.5 w-3.5" />}
                             disabled={isBusy}
-                            onClick={() => setCashTarget(order)}
+                            onClick={() => openOrder(order, "cash")}
                           >
                             {t("Cash", "ጥሬ ገንዘብ", "Maallaqa Harkaa")}
                           </Button>
@@ -617,40 +581,6 @@ function PaymentsPageInner() {
           onClose={closeOrder}
         />
       )}
-
-      <ConfirmDialog
-        isOpen={Boolean(cashTarget)}
-        onClose={() => setCashTarget(null)}
-        onConfirm={() => {
-          if (cashTarget) cashMutation.mutate(cashTarget);
-        }}
-        title={
-          cashTarget
-            ? `${t("Record cash payment", "የጥሬ ገንዘብ ክፍያ መዝግብ", "Kaffaltii maallaqa harkaa galmeessi")} · #${cashTarget.orderNumber}`
-            : t(
-                "Record cash payment",
-                "የጥሬ ገንዘብ ክፍያ መዝግብ",
-                "Kaffaltii maallaqa harkaa galmeessi",
-              )
-        }
-        description={
-          cashTarget
-            ? t(
-                `Confirm ${formatCurrency(cashTarget.total)} was received in cash. The order will be marked paid and sent to the kitchen.`,
-                `${formatCurrency(cashTarget.total)} በጥሬ ገንዘብ መቀበሉን ያረጋግጡ። ትዕዛዙ የተከፈለ ሆኖ ወደ ኩሽና ይላካል።`,
-                `${formatCurrency(cashTarget.total)} maallaqa harkaan fudhatamuu isaa mirkaneessi. Ajajni kaffalamee gara kushinaa ergama.`,
-              )
-            : undefined
-        }
-        confirmLabel={t(
-          "Confirm cash payment",
-          "የጥሬ ገንዘብ ክፍያን አረጋግጥ",
-          "Kaffaltii maallaqa harkaa mirkaneessi",
-        )}
-        cancelLabel={t("Cancel", "ሰርዝ", "Haqi")}
-        variant="info"
-        loading={cashMutation.isPending}
-      />
     </div>
   );
 }

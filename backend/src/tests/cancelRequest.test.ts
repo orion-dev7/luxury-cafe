@@ -6,14 +6,18 @@ import OrderItem from '../models/OrderItem';
 import Branch from '../models/Branch';
 import PaymentAttempt from '../models/PaymentAttempt';
 import Order, {
+  CancelRequestStatus,
   OrderStatus,
   OrderType,
   PaymentStatus,
 } from '../models/Order';
 import { NotificationType } from '../models/Notification';
 import {
+  approveCancelRequest,
   cancelOrder,
+  declineCancelRequest,
   requestCancelPublicOrder,
+  withdrawCancelPublicOrder,
 } from '../controllers/orderController';
 import { createNotification } from '../utils/notification';
 
@@ -109,6 +113,7 @@ describe('customer cancel request', () => {
     expect(order.status).toBe(OrderStatus.AWAITING_PAYMENT);
     expect(order.cancelRequestedAt).toBeInstanceOf(Date);
     expect(order.cancelRequestNote).toBe('Ordered by mistake');
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.PENDING);
     expect(createNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         branchId: BRANCH_ID,
@@ -127,6 +132,7 @@ describe('customer cancel request', () => {
     expect(body.success).toBe(true);
     expect(body.data.cancelRequestedAt).toBe(order.cancelRequestedAt);
     expect(body.data.cancelRequestNote).toBe('Ordered by mistake');
+    expect(body.data.cancelRequestStatus).toBe(CancelRequestStatus.PENDING);
     expect(body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
   });
 
@@ -270,5 +276,239 @@ describe('staff cancellation from a request notification', () => {
       expect.objectContaining({ type: NotificationType.ORDER_CANCELLED })
     );
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+});
+
+
+describe('customer cancellation lifecycle', () => {
+  it('cancels an unpaid order immediately with no staff round-trip', async () => {
+    const order = makeOrder();
+    mockOrderLookup(order);
+    const res = makeRes();
+
+    await requestCancelPublicOrder(
+      { params: { token: 'valid-public-token' }, body: { note: 'Changed mind' } } as any,
+      res
+    );
+
+    expect(order.save).toHaveBeenCalledTimes(1);
+    expect(order.status).toBe(OrderStatus.CANCELLED);
+    expect(order.cancelledAt).toBeInstanceOf(Date);
+    expect(order.cancelReason).toBe('Cancelled by customer');
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.APPROVED);
+    expect(order.cancelRequestResolvedAt).toBeInstanceOf(Date);
+    expect(order.statusHistory[0]).toMatchObject({
+      status: OrderStatus.CANCELLED,
+      code: 'CUSTOMER_CANCELLED',
+    });
+    expect(createNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: NotificationType.ORDER_CANCELLED,
+        data: expect.objectContaining({ source: 'customer' }),
+      })
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    const body = (res.json as jest.Mock).mock.calls[0][0];
+    expect(body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(body.data.cancelRequestStatus).toBe(CancelRequestStatus.APPROVED);
+  });
+
+  it('also self-cancels a FAILED unpaid order immediately', async () => {
+    const order = makeOrder({ paymentStatus: PaymentStatus.FAILED });
+    mockOrderLookup(order);
+    const res = makeRes();
+
+    await requestCancelPublicOrder(
+      { params: { token: 'valid-public-token' }, body: {} } as any,
+      res
+    );
+
+    expect(order.status).toBe(OrderStatus.CANCELLED);
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.APPROVED);
+  });
+
+  it('blocks a new request after staff declined a previous one', async () => {
+    const order = makeOrder({
+      paymentStatus: PaymentStatus.PAID,
+      status: OrderStatus.PAID,
+      cancelRequestedAt: new Date('2026-01-01T11:00:00Z'),
+      cancelRequestStatus: CancelRequestStatus.DECLINED,
+    });
+    mockOrderLookup(order);
+    const res = makeRes();
+
+    await requestCancelPublicOrder(
+      { params: { token: 'valid-public-token' }, body: {} } as any,
+      res
+    );
+
+    expect(order.save).not.toHaveBeenCalled();
+    expect(createNotificationMock).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect((res.json as jest.Mock).mock.calls[0][0]).toMatchObject({
+      success: false,
+      code: 'CANCEL_REQUEST_DECLINED',
+    });
+  });
+
+  it('withdraws a pending request and allows a fresh request later', async () => {
+    const order = makeOrder({
+      paymentStatus: PaymentStatus.NEEDS_REVIEW,
+      cancelRequestedAt: new Date('2026-01-01T11:00:00Z'),
+      cancelRequestStatus: CancelRequestStatus.PENDING,
+    });
+    mockOrderLookup(order);
+    const res = makeRes();
+
+    await withdrawCancelPublicOrder(
+      { params: { token: 'valid-public-token' }, body: {} } as any,
+      res
+    );
+
+    expect(order.save).toHaveBeenCalledTimes(1);
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.WITHDRAWN);
+    expect(order.cancelRequestResolvedAt).toBeInstanceOf(Date);
+    expect(res.status).toHaveBeenCalledWith(200);
+    const body = (res.json as jest.Mock).mock.calls[0][0];
+    expect(body.data.cancelRequestStatus).toBe(CancelRequestStatus.WITHDRAWN);
+  });
+
+  it('refuses to withdraw when no request is pending', async () => {
+    const order = makeOrder();
+    mockOrderLookup(order);
+    const res = makeRes();
+
+    await withdrawCancelPublicOrder(
+      { params: { token: 'valid-public-token' }, body: {} } as any,
+      res
+    );
+
+    expect(order.save).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect((res.json as jest.Mock).mock.calls[0][0]).toMatchObject({
+      code: 'NO_PENDING_CANCEL_REQUEST',
+    });
+  });
+});
+
+describe('staff resolution of cancellation requests', () => {
+  it('approves a pending request, cancels the order, and notifies staff', async () => {
+    const order = makeOrder({
+      status: OrderStatus.PAID,
+      paymentStatus: PaymentStatus.PAID,
+      cancelRequestedAt: new Date('2026-01-01T11:00:00Z'),
+      cancelRequestNote: 'Ordered by mistake',
+      cancelRequestStatus: CancelRequestStatus.PENDING,
+    });
+    findOrderSpy.mockReturnValue(order);
+    const res = makeRes();
+
+    await approveCancelRequest(
+      {
+        params: { id: ORDER_ID },
+        body: { note: 'Approved, refund pending' },
+        branchId: BRANCH_ID,
+        user: { _id: STAFF_ID },
+      } as any,
+      res
+    );
+
+    expect(order.save).toHaveBeenCalledTimes(1);
+    expect(order.status).toBe(OrderStatus.CANCELLED);
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.APPROVED);
+    expect(order.cancelRequestResolvedAt).toBeInstanceOf(Date);
+    expect(order.cancelRequestResolvedBy).toBe(STAFF_ID);
+    expect(order.cancelRequestDecisionNote).toBe('Approved, refund pending');
+    expect(order.cancelReason).toBe('Approved, refund pending');
+    expect(order.statusHistory[0]).toMatchObject({
+      status: OrderStatus.CANCELLED,
+      code: 'CANCEL_REQUEST_APPROVED',
+    });
+    expect(createNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: NotificationType.ORDER_CANCELLED })
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it('declines a pending request without changing the order status', async () => {
+    const order = makeOrder({
+      status: OrderStatus.PAID,
+      paymentStatus: PaymentStatus.PAID,
+      cancelRequestedAt: new Date('2026-01-01T11:00:00Z'),
+      cancelRequestStatus: CancelRequestStatus.PENDING,
+    });
+    findOrderSpy.mockReturnValue(order);
+    const res = makeRes();
+
+    await declineCancelRequest(
+      {
+        params: { id: ORDER_ID },
+        body: { note: 'Already in the kitchen' },
+        branchId: BRANCH_ID,
+        user: { _id: STAFF_ID },
+      } as any,
+      res
+    );
+
+    expect(order.save).toHaveBeenCalledTimes(1);
+    expect(order.status).toBe(OrderStatus.PAID);
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.DECLINED);
+    expect(order.cancelRequestResolvedAt).toBeInstanceOf(Date);
+    expect(order.cancelRequestResolvedBy).toBe(STAFF_ID);
+    expect(order.cancelRequestDecisionNote).toBe('Already in the kitchen');
+    expect(createNotificationMock).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it('rejects approve/decline when there is no pending request', async () => {
+    for (const handler of [approveCancelRequest, declineCancelRequest]) {
+      jest.clearAllMocks();
+      const order = makeOrder({ status: OrderStatus.PAID, paymentStatus: PaymentStatus.PAID });
+      findOrderSpy.mockReturnValue(order);
+      const res = makeRes();
+
+      await handler(
+        {
+          params: { id: ORDER_ID },
+          body: {},
+          branchId: BRANCH_ID,
+          user: { _id: STAFF_ID },
+        } as any,
+        res
+      );
+
+      expect(order.save).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect((res.json as jest.Mock).mock.calls[0][0]).toMatchObject({
+        code: 'NO_PENDING_CANCEL_REQUEST',
+      });
+    }
+  });
+
+  it('resolves a pending request as APPROVED when staff cancels directly', async () => {
+    const order = makeOrder({
+      cancelRequestedAt: new Date('2026-01-01T11:00:00Z'),
+      cancelRequestStatus: CancelRequestStatus.PENDING,
+    });
+    findOrderSpy.mockReturnValue(order);
+    const res = makeRes();
+
+    await cancelOrder(
+      {
+        params: { id: ORDER_ID },
+        body: { reason: 'Customer requested cancellation' },
+        branchId: BRANCH_ID,
+        user: { _id: STAFF_ID },
+      } as any,
+      res
+    );
+
+    expect(order.cancelRequestStatus).toBe(CancelRequestStatus.APPROVED);
+    expect(order.cancelRequestResolvedAt).toBeInstanceOf(Date);
+    expect(order.cancelRequestResolvedBy).toBe(STAFF_ID);
+    expect(order.statusHistory[0]).toMatchObject({
+      code: 'STAFF_CANCELLED',
+      note: 'Customer requested cancellation',
+    });
   });
 });

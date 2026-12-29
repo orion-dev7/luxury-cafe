@@ -4,6 +4,7 @@ import {
   quotePublicOrder,
   getPublicOrder,
   requestCancelPublicOrder,
+  withdrawCancelPublicOrder,
 } from '../controllers/orderController';
 import { submitPublicPayment } from '../controllers/paymentController';
 import { validate } from '../middlewares/validate';
@@ -52,6 +53,12 @@ router.post(
   validate(publicOrderTokenParamSchema, 'params'),
   validate(cancelRequestSchema),
   requestCancelPublicOrder
+);
+router.post(
+  '/:token/cancel-request/withdraw',
+  cancelRequestLimiter,
+  validate(publicOrderTokenParamSchema, 'params'),
+  withdrawCancelPublicOrder
 );
 router.get(
   '/:token',

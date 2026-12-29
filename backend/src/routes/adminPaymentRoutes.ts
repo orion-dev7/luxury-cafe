@@ -5,6 +5,7 @@ import {
   approvePayment,
   rejectPayment,
   requestPaymentProof,
+  reopenExpiredOrder,
   refundPayment,
   recordCashPayment,
 } from '../controllers/paymentController';
@@ -15,6 +16,7 @@ import {
   approvePaymentSchema,
   rejectPaymentSchema,
   requestProofSchema,
+  reopenExpiredOrderSchema,
   refundPaymentSchema,
   recordCashPaymentSchema,
   idParamSchema,
@@ -43,6 +45,12 @@ router.post(
   validate(idParamSchema('orderId'), 'params'),
   validate(requestProofSchema),
   requestPaymentProof
+);
+router.post(
+  '/:orderId/reopen',
+  validate(idParamSchema('orderId'), 'params'),
+  validate(reopenExpiredOrderSchema),
+  reopenExpiredOrder
 );
 router.post(
   '/:orderId/refund',

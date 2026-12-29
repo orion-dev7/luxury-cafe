@@ -82,7 +82,8 @@ export interface TrackingTimelineStep {
   status: OrderStatus;
   state: TimelineState;
   at?: string;
-  note?: string;
+  /** Customer-safe code for localized timeline copy. */
+  code?: string;
 }
 
 type TimelineOrder = Pick<
@@ -132,7 +133,7 @@ export function buildTrackingTimeline(
       status,
       state,
       ...(at ? { at } : {}),
-      ...(state !== "upcoming" && event?.note ? { note: event.note } : {}),
+      ...(state !== "upcoming" && event?.code ? { code: event.code } : {}),
     };
   });
 }

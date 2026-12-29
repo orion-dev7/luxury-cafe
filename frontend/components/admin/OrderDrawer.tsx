@@ -10,6 +10,7 @@ import {
   MapPin,
   Phone,
   Receipt,
+  RefreshCw,
   RotateCcw,
   XCircle,
 } from "lucide-react";
@@ -28,7 +29,23 @@ import ErrorState from "@/components/shared/ErrorState";
 import { useToast } from "@/components/shared/Toast";
 import OrderAge from "@/components/admin/OrderAge";
 import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
+import {
+  CashPaymentForm,
+  RefundPaymentForm,
+  ReopenOrderForm,
+  type CashPaymentSubmission,
+  type RefundPaymentSubmission,
+  type ReopenOrderSubmission,
+} from "@/components/admin/PaymentActionForms";
+import {
+  canReopenExpiredOrder,
+  isLatePaymentRefundable,
+} from "@/lib/paymentActions";
 import { nextOrderActions } from "@/lib/orderTransitions";
+import {
+  cancelRequestStatusOf,
+  isCancelRequestPending,
+} from "@/lib/cancelRequest";
 import { isPaymentRejected } from "@/lib/paymentReview";
 import { itemDisplayName, itemOptionSummary } from "@/lib/orderDisplay";
 import {
@@ -77,15 +94,10 @@ function OrderDrawerContent({
 
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [cancelDecisionNote, setCancelDecisionNote] = useState("");
   const [showRefund, setShowRefund] = useState(false);
-  const [refundNote, setRefundNote] = useState("");
-  const [refundAmount, setRefundAmount] = useState("");
-  const [refundMethod, setRefundMethod] = useState("");
-  const [refundReference, setRefundReference] = useState("");
   const [showCash, setShowCash] = useState(false);
-  const [cashAmount, setCashAmount] = useState(String(order.total));
-  const [cashNote, setCashNote] = useState("");
-  const [cashReference, setCashReference] = useState("");
+  const [showReopen, setShowReopen] = useState(false);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
@@ -140,20 +152,118 @@ function OrderDrawerContent({
     },
   });
 
+  const approveCancelMutation = useMutation({
+    mutationFn: (note?: string) =>
+      adminApi.approveCancelRequest(order.id, note),
+    onSuccess: () => {
+      invalidate();
+      setCancelDecisionNote("");
+      toast({
+        title: t(
+          "Cancellation approved",
+          "ስረዛው ተፈቅዷል",
+          "Haquun hayyamameera",
+        ),
+        description:
+          order.paymentStatus === "PAID"
+            ? t(
+                "The order was cancelled. Record the refund next.",
+                "ትዕዛዙ ተሰርዟል። ቀጥሎ መመላሹን ይመዝግቡ።",
+                "Ajajni haqameera. Itti aansee deebisuu galmeessi.",
+              )
+            : t(
+                "The order was cancelled and the customer will see it on tracking.",
+                "ትዕዛዙ ተሰርዟል እና ደንበኛው በክትትል ገጹ ላይ ያየዋል።",
+                "Ajajni haqameera, maamillis fuula hordoffii irratti ni argata.",
+              ),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t(
+          "Could not approve cancellation",
+          "ስረዛውን ማፅደቅ አልተቻለም",
+          "Haquu hayyamuu hin dandeenye",
+        ),
+        description: adminErrorMessage(err, t),
+        type: "error",
+      });
+    },
+  });
+
+  const declineCancelMutation = useMutation({
+    mutationFn: (note?: string) =>
+      adminApi.declineCancelRequest(order.id, note),
+    onSuccess: () => {
+      invalidate();
+      setCancelDecisionNote("");
+      toast({
+        title: t(
+          "Cancellation declined",
+          "ስረዛው አልተፈቀደም",
+          "Haquun hin hayyamamne",
+        ),
+        description: t(
+          "The customer will see your message on tracking.",
+          "ደንበኛው መልእክትዎን በክትትል ገጹ ላይ ያየዋል።",
+          "Maamilli ergaa keessan fuula hordoffii irratti ni argata.",
+        ),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t(
+          "Could not decline cancellation",
+          "ስረዛውን መከልከል አልተቻለም",
+          "Haquu diduu hin dandeenye",
+        ),
+        description: adminErrorMessage(err, t),
+        type: "error",
+      });
+    },
+  });
+
+  const reopenMutation = useMutation({
+    mutationFn: (data: ReopenOrderSubmission) =>
+      adminApi.reopenExpiredOrder(order.id, data.note),
+    onSuccess: () => {
+      invalidate();
+      setShowReopen(false);
+      toast({
+        title: t(
+          "Expired order reopened",
+          "ጊዜው ያለፈበት ትዕዛዝ እንደገና ተከፍቷል",
+          "Ajajni yeroon darbe irra deebi'amee banameera",
+        ),
+        description: t(
+          "The order is back in Awaiting payment with a fresh payment window. Open payment review to approve the late payment or record a full refund.",
+          "ትዕዛዙ አዲስ የክፍያ ጊዜ ይዞ ወደ ክፍያ በመጠበቅ ላይ ተመልሷል። የዘገየውን ክፍያ ለማጽደቅ ወይም ሙሉ መመላሽ ለመመዝገብ የክፍያ ግምገማን ክፈት።",
+          "Ajajni kun yeroo kaffaltii haaraa waliin gara Kaffaltii Eegaa Jiraatti deebi'eera. Kaffaltii barfame mirkaneessuuf ykn deebisuu guutuu galmeessuuf gamaggama kaffaltii bani.",
+        ),
+        type: "success",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: t(
+          "Could not reopen order",
+          "ትዕዛዙን እንደገና መክፈት አልተቻለም",
+          "Ajaja irra deebi'ii banuu hin dandeenye",
+        ),
+        description: adminErrorMessage(err, t),
+        type: "error",
+      });
+    },
+  });
+
   const refundMutation = useMutation({
-    mutationFn: (data: {
-      note: string;
-      amount?: number;
-      method?: string;
-      reference?: string;
-    }) => adminApi.refundPayment(order.id, data),
+    mutationFn: (data: RefundPaymentSubmission) =>
+      adminApi.refundPayment(order.id, data),
     onSuccess: () => {
       invalidate();
       setShowRefund(false);
-      setRefundNote("");
-      setRefundAmount("");
-      setRefundMethod("");
-      setRefundReference("");
       toast({
         title: t("Refund recorded", "መመላሽ ተመዝግቧል", "Deebisuun galmeeffameera"),
         description: t(
@@ -174,7 +284,7 @@ function OrderDrawerContent({
   });
 
   const cashMutation = useMutation({
-    mutationFn: (data: { amount?: number; note?: string; reference?: string }) =>
+    mutationFn: (data: CashPaymentSubmission) =>
       adminApi.recordCashPayment(order.id, data),
     onSuccess: () => {
       invalidate();
@@ -209,17 +319,24 @@ function OrderDrawerContent({
   const isBusy =
     statusMutation.isPending ||
     cancelMutation.isPending ||
+    approveCancelMutation.isPending ||
+    declineCancelMutation.isPending ||
+    reopenMutation.isPending ||
     refundMutation.isPending ||
     cashMutation.isPending;
+  const cancelStatus = cancelRequestStatusOf(order);
 
   const actions = nextOrderActions(order);
   const canCancel =
-    !["CANCELLED", "COMPLETED"].includes(order.status) &&
+    !["CANCELLED", "COMPLETED", "EXPIRED"].includes(order.status) &&
     order.paymentStatus !== "REFUNDED";
   const cancelRequestReason = order.cancelRequestNote
     ? `Customer requested cancellation: ${order.cancelRequestNote}`.slice(0, 300)
     : "Customer requested cancellation";
-  const canRefund = order.paymentStatus === "PAID";
+  const canRefundPaid = order.paymentStatus === "PAID";
+  const lateRefundable = isLatePaymentRefundable(order);
+  const canRefund = canRefundPaid || lateRefundable;
+  const canReopen = canReopenExpiredOrder(order);
   const canRecordCash =
     order.status === "AWAITING_PAYMENT" &&
     order.paymentStatus !== "PAID" &&
@@ -241,18 +358,6 @@ function OrderDrawerContent({
   const branchLabel = branch
     ? t(branch.name, branch.nameAm || branch.name, branch.nameOm || branch.name)
     : "";
-
-  const parsedRefundAmount = Number(refundAmount);
-  const refundAmountValid =
-    refundAmount.trim() === "" ||
-    (Number.isFinite(parsedRefundAmount) && parsedRefundAmount > 0);
-  const parsedCashAmount = Number(cashAmount);
-  const cashAmountValid = Boolean(
-    cashAmount.trim() &&
-      Number.isFinite(parsedCashAmount) &&
-      parsedCashAmount > 0 &&
-      parsedCashAmount + 0.005 >= order.total,
-  );
 
   return (
     <div className="space-y-5">
@@ -397,31 +502,139 @@ function OrderDrawerContent({
         </div>
       )}
 
-      {order.cancelRequestedAt && order.status !== "CANCELLED" && (
-        <div
-          role="status"
-          className="space-y-1 rounded-xl border border-warning/35 bg-warning-container/60 p-3.5 text-xs"
-        >
-          <p className="flex items-center gap-1.5 font-bold text-on-warning-container">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {t(
-              "Customer requested cancellation",
-              "ደንበኛው ስረዛ ጠይቋል",
-              "Maamilli haquu gaafateera",
-            )}
-          </p>
-          {order.cancelRequestNote && (
-            <p className="text-on-surface">
-              {t("Customer note", "የደንበኛ ማስታወሻ", "Yaadannoo maamilaa")}:{" "}
-              {order.cancelRequestNote}
+      {isCancelRequestPending(order) &&
+        order.status !== "CANCELLED" &&
+        order.status !== "COMPLETED" && (
+          <div
+            role="status"
+            className="space-y-2.5 rounded-xl border border-warning/35 bg-warning-container/60 p-3.5 text-xs"
+          >
+            <p className="flex items-center gap-1.5 font-bold text-on-warning-container">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t(
+                "Customer requested cancellation",
+                "ደንበኛው ስረዛ ጠይቋል",
+                "Maamilli haquu gaafateera",
+              )}
             </p>
-          )}
-          <p className="text-[11px] text-on-surface-muted">
-            {t("Requested at", "የተጠየቀበት", "Yeroo gaafatame")}:{" "}
-            {formatDateTime(order.cancelRequestedAt)}
-          </p>
-        </div>
-      )}
+            {order.cancelRequestNote && (
+              <p className="text-on-surface">
+                {t("Customer note", "የደንበኛ ማስታወሻ", "Yaadannoo maamilaa")}:{" "}
+                {order.cancelRequestNote}
+              </p>
+            )}
+            {order.cancelRequestedAt && (
+              <p className="text-[11px] text-on-surface-muted">
+                {t("Requested at", "የተጠየቀበት", "Yeroo gaafatame")}:{" "}
+                {formatDateTime(order.cancelRequestedAt)}
+              </p>
+            )}
+            <div>
+              <label
+                htmlFor="drawer-cancel-decision-note"
+                className="mb-1 block text-[11px] font-bold text-on-surface"
+              >
+                {t(
+                  "Message to customer (optional)",
+                  "ለደንበኛው መልእክት (አማራጭ)",
+                  "Ergaa maamilaaf (filannoo)",
+                )}
+              </label>
+              <textarea
+                id="drawer-cancel-decision-note"
+                rows={2}
+                maxLength={300}
+                value={cancelDecisionNote}
+                onChange={(event) => setCancelDecisionNote(event.target.value)}
+                placeholder={t(
+                  "e.g. Payment already verified; refund will follow",
+                  "ለምሳሌ ክፍያው ተረጋግጧል፤ ተመላሹ ይከተላል",
+                  "fkn Kaffaltiin mirkaneeffameera; deebisuun ni hordofa",
+                )}
+                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              />
+              <p className="mt-1 text-[10px] text-on-surface-muted">
+                {t(
+                  "The customer sees this note on their tracking page.",
+                  "ደንበኛው ይህን ማስታወሻ በክትትል ገጹ ላይ ያያል።",
+                  "Maamilli yaadannoo kana fuula hordoffii isaa irratti ni argata.",
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                disabled={isBusy}
+                loading={declineCancelMutation.isPending}
+                onClick={() =>
+                  declineCancelMutation.mutate(
+                    cancelDecisionNote.trim() || undefined,
+                  )
+                }
+              >
+                {t("Decline request", "ጥያቄውን አትቀበል", "Gaaffii didi")}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                className="min-h-11"
+                disabled={isBusy}
+                loading={approveCancelMutation.isPending}
+                onClick={() =>
+                  approveCancelMutation.mutate(
+                    cancelDecisionNote.trim() || undefined,
+                  )
+                }
+              >
+                {t("Approve cancellation", "ስረዛውን ፍቀድ", "Haquu hayyami")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+      {cancelStatus &&
+        cancelStatus !== "PENDING" &&
+        cancelStatus !== "APPROVED" &&
+        order.status !== "CANCELLED" && (
+          <div
+            role="status"
+            className="space-y-1 rounded-xl border border-outline-variant/50 bg-surface-container/50 p-3.5 text-xs"
+          >
+            <p className="font-bold text-on-surface">
+              {cancelStatus === "DECLINED"
+                ? t(
+                    "Cancellation request declined",
+                    "የስረዛ ጥያቄ አልተፈቀደም",
+                    "Gaaffiin haquu hin hayyamamne",
+                  )
+                : t(
+                    "Cancellation request withdrawn",
+                    "የስረዛ ጥያቄ ተመልሷል",
+                    "Gaaffiin haquu deebi'eera",
+                  )}
+            </p>
+            {order.cancelRequestNote && (
+              <p className="text-on-surface-muted">
+                {t("Customer note", "የደንበኛ ማስታወሻ", "Yaadannoo maamilaa")}:{" "}
+                {order.cancelRequestNote}
+              </p>
+            )}
+            {order.cancelRequestDecisionNote && (
+              <p className="text-on-surface">
+                {t("Message to customer", "ለደንበኛው መልእክት", "Ergaa maamilaaf")}:{" "}
+                {order.cancelRequestDecisionNote}
+              </p>
+            )}
+            {order.cancelRequestResolvedAt && (
+              <p className="text-[11px] text-on-surface-muted">
+                {t("Resolved at", "የተወሰነበት", "Yeroo murtaa'e")}:{" "}
+                {formatDateTime(order.cancelRequestResolvedAt)}
+              </p>
+            )}
+          </div>
+        )}
 
       {/* Items */}
       <div>
@@ -564,10 +777,22 @@ function OrderDrawerContent({
               {formatDateTime(order.expiresAt)}
             </p>
           )}
+          {order.status === "AWAITING_PAYMENT" && order.expiresAt && (
+            <p className="text-on-surface-faint">
+              {t("Expires", "ያበቃል", "Yeroon xumurama")}:{" "}
+              {formatDateTime(order.expiresAt)}
+            </p>
+          )}
           {order.cancelReason && (
             <p className="font-medium text-danger">
               {t("Cancellation reason", "የስረዛ ምክንያት", "Sababa Haquu")}:{" "}
               {order.cancelReason}
+            </p>
+          )}
+          {order.cancelRequestDecisionNote && (
+            <p className="text-on-surface-muted">
+              {t("Message to customer", "ለደንበኛው መልእክት", "Ergaa maamilaaf")}:{" "}
+              {order.cancelRequestDecisionNote}
             </p>
           )}
           {order.refundedAmount !== undefined && (
@@ -655,108 +880,13 @@ function OrderDrawerContent({
 
       {/* Forms */}
       {showCash && canRecordCash && (
-        <div className="space-y-3 rounded-xl border border-success/30 bg-success-container/30 p-3.5">
-          <p className="text-xs font-bold text-on-surface">
-            {t("Record a cash payment", "የጥሬ ገንዘብ ክፍያ መዝግብ", "Kaffaltii maallaqa harkaa galmeessi")}
-          </p>
-          <p className="text-[11px] leading-relaxed text-on-surface-muted">
-            {t(
-              "Cash is not a customer-facing option. Record it here as an audited exception — the order will be marked paid and sent to the kitchen.",
-              "ጥሬ ገንዘብ ለደንበኛ የሚቀርብ አማራጭ አይደለም። እንደ ተመዝጋቢ ልዩ ሁኔታ እዚህ ይመዝገቡ — ትዕዛዙ የተከፈለ ሆኖ ወደ ኩሽና ይላካል።",
-              "Maallaqni harkaa filannoo maamilaa miti. Akka ol'aantummaa galmeeffameetti asitti galmeessi — ajajni kaffalamee gara kushinaa ergama.",
-            )}
-          </p>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="drawer-cash-amount"
-                className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-              >
-                {t("Amount received (ETB)", "የተቀበለው መጠን (ብር)", "Hangii fudhatame (ETB)")}
-              </label>
-              <input
-                id="drawer-cash-amount"
-                type="number"
-                min={order.total}
-                step="0.01"
-                value={cashAmount}
-                onChange={(e) => setCashAmount(e.target.value)}
-                className={`w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none ${
-                  cashAmountValid
-                    ? "border-outline-variant/60 focus:border-primary"
-                    : "border-danger/60 focus:border-danger"
-                }`}
-              />
-              <p className="mt-1 text-[10px] text-on-surface-faint">
-                {t("Order total", "የትዕዛዝ ድምር", "Waliigala ajajaa")}:{" "}
-                <span className="tabular-nums">{formatCurrency(order.total)}</span>
-                {cashAmount.trim() &&
-                  Number.isFinite(parsedCashAmount) &&
-                  parsedCashAmount + 0.005 < order.total && (
-                    <span className="ml-1 font-semibold text-danger">
-                      — {t("cannot be less than the total", "ከድምሩ ማነስ አይችልም", "waliigalaa gadi ta'uu hin danda'u")}
-                    </span>
-                  )}
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="drawer-cash-reference"
-                className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-              >
-                {t("Reference (optional)", "ማጣቀሻ (አማራጭ)", "Wabii (filannoo)")}
-              </label>
-              <input
-                id="drawer-cash-reference"
-                type="text"
-                value={cashReference}
-                onChange={(e) => setCashReference(e.target.value)}
-                placeholder={t("e.g. Receipt no.", "ለምሳሌ የደረሰኝ ቁጥር", "fkn lakkoofsa nagahee")}
-                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-          </div>
-          <div>
-            <label
-              htmlFor="drawer-cash-note"
-              className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-            >
-              {t("Note (optional)", "ማስታወሻ (አማራጭ)", "Yaadannoo (filannoo)")}
-            </label>
-            <textarea
-              id="drawer-cash-note"
-              rows={2}
-              value={cashNote}
-              onChange={(e) => setCashNote(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm" className="min-h-11"
-              disabled={isBusy}
-              onClick={() => setShowCash(false)}
-            >
-              {t("Cancel", "ሰርዝ", "Haqi")}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm" className="min-h-11"
-              loading={cashMutation.isPending}
-              disabled={isBusy || !cashAmountValid}
-              onClick={() =>
-                cashMutation.mutate({
-                  amount: parsedCashAmount,
-                  note: cashNote.trim() || undefined,
-                  reference: cashReference.trim() || undefined,
-                })
-              }
-            >
-              {t("Confirm cash payment", "የጥሬ ገንዘብ ክፍያን አረጋግጥ", "Kaffaltii maallaqa harkaa mirkaneessi")}
-            </Button>
-          </div>
-        </div>
+        <CashPaymentForm
+          order={order}
+          busy={isBusy}
+          pending={cashMutation.isPending}
+          onCancel={() => setShowCash(false)}
+          onSubmit={(input) => cashMutation.mutate(input)}
+        />
       )}
 
       {showCancel && canCancel && (
@@ -802,126 +932,33 @@ function OrderDrawerContent({
         </div>
       )}
 
+      {showReopen && canReopen && (
+        <ReopenOrderForm
+          order={order}
+          busy={isBusy}
+          pending={reopenMutation.isPending}
+          onCancel={() => setShowReopen(false)}
+          onSubmit={(input) => reopenMutation.mutate(input)}
+        />
+      )}
+
       {showRefund && canRefund && (
-        <div className="space-y-2.5 rounded-xl border border-warning/30 bg-warning-container/30 p-3.5">
-          <p className="text-xs font-bold text-on-surface">
-            {t("Record a refund", "መመላሽ መዝግብ", "Deebisuu galmeessi")}
-          </p>
-          <p className="text-[11px] leading-relaxed text-on-surface-muted">
-            {t(
-              "Recording a refund cancels the order and marks the payment as refunded.",
-              "መመላሽ መመዝገብ ትዕዛዙን ይሰርዛል እና ክፍያውን ተመላሽ ሆኗል ብሎ ይምልከታል።",
-              "Deebisuu galmeessuun ajaja haqee kaffaltii deebi'eera jedhee mallattoo godha.",
-            )}
-          </p>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="drawer-refund-amount"
-                className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-              >
-                {t("Refund amount (ETB)", "የመመላሽ መጠን (ብር)", "Hangii deebisuu (ETB)")}
-              </label>
-              <input
-                id="drawer-refund-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={refundAmount}
-                onChange={(e) => setRefundAmount(e.target.value)}
-                className={`w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none ${
-                  refundAmountValid
-                    ? "border-outline-variant/60 focus:border-primary"
-                    : "border-danger/60 focus:border-danger"
-                }`}
-              />
-              {!refundAmountValid && (
-                <p className="mt-1 text-[10px] font-semibold text-danger">
-                  {t("Refund amount must be greater than 0.", "የመመላሽ መጠን ከ0 በላይ መሆን አለበት።", "Hangiin deebisuu 0 ol ta'uu qaba.")}
-                </p>
-              )}
-            </div>
-            <div>
-              <label
-                htmlFor="drawer-refund-method"
-                className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-              >
-                {t("Refund method (optional)", "የመመላሽ ዘዴ (አማራጭ)", "Mala deebisuu (filannoo)")}
-              </label>
-              <input
-                id="drawer-refund-method"
-                type="text"
-                value={refundMethod}
-                onChange={(e) => setRefundMethod(e.target.value)}
-                placeholder={t("e.g. Telebirr, cash", "ለምሳሌ ቴሌብር፣ ጥሬ ገንዘብ", "fkn Telebirr, maallaqa harkaa")}
-                className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-          </div>
-          <div>
-            <label
-              htmlFor="drawer-refund-reference"
-              className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-            >
-              {t("Refund reference (optional)", "የመመላሽ ማጣቀሻ (አማራጭ)", "Wabii deebisuu (filannoo)")}
-            </label>
-            <input
-              id="drawer-refund-reference"
-              type="text"
-              value={refundReference}
-              onChange={(e) => setRefundReference(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="drawer-refund-note"
-              className="mb-1 block text-[11px] font-semibold text-on-surface-muted"
-            >
-              {t("Refund note (required)", "የመመላሽ ማስታወሻ (ያስፈልጋል)", "Yaadannoo deebisuu (barbaachisa)")}
-            </label>
-            <textarea
-              id="drawer-refund-note"
-              rows={2}
-              value={refundNote}
-              onChange={(e) => setRefundNote(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm" className="min-h-11"
-              disabled={isBusy}
-              onClick={() => setShowRefund(false)}
-            >
-              {t("Cancel", "ሰርዝ", "Haqi")}
-            </Button>
-            <Button
-              variant="danger"
-              size="sm" className="min-h-11"
-              loading={refundMutation.isPending}
-              disabled={isBusy || !refundNote.trim() || !refundAmountValid}
-              onClick={() =>
-                refundMutation.mutate({
-                  note: refundNote.trim(),
-                  amount: refundAmount.trim() ? parsedRefundAmount : undefined,
-                  method: refundMethod.trim() || undefined,
-                  reference: refundReference.trim() || undefined,
-                })
-              }
-            >
-              {t("Confirm refund", "መመላሽን አረጋግጥ", "Deebisuu mirkaneessi")}
-            </Button>
-          </div>
-        </div>
+        <RefundPaymentForm
+          order={order}
+          busy={isBusy}
+          pending={refundMutation.isPending}
+          latePayment={!canRefundPaid}
+          onCancel={() => setShowRefund(false)}
+          onSubmit={(input) => refundMutation.mutate(input)}
+        />
       )}
 
       {/* Action footer */}
-      {(actions.length > 0 || canCancel || canRefund || canRecordCash) &&
+      {(actions.length > 0 || canCancel || canRefund || canRecordCash || canReopen) &&
         !showCancel &&
         !showRefund &&
-        !showCash && (
+        !showCash &&
+        !showReopen && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-outline-variant/40 pt-3">
             {canRecordCash && (
               <Button
@@ -932,11 +969,27 @@ function OrderDrawerContent({
                 onClick={() => {
                   setShowRefund(false);
                   setShowCancel(false);
+                  setShowReopen(false);
                   setShowCash(true);
-                  setCashAmount(String(order.total));
                 }}
               >
                 {t("Record cash", "ጥሬ ገንዘብ መዝግብ", "Maallaqa harkaa galmeessi")}
+              </Button>
+            )}
+            {canReopen && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isBusy}
+                icon={<RefreshCw className="min-h-11 h-4 w-4" />}
+                onClick={() => {
+                  setShowRefund(false);
+                  setShowCancel(false);
+                  setShowCash(false);
+                  setShowReopen(true);
+                }}
+              >
+                {t("Reopen order", "ትዕዛዙን እንደገና ክፈት", "Ajaja irra deebi'ii bani")}
               </Button>
             )}
             {canRefund && (
@@ -948,12 +1001,17 @@ function OrderDrawerContent({
                 onClick={() => {
                   setShowCancel(false);
                   setShowCash(false);
+                  setShowReopen(false);
                   setShowRefund(true);
-                  setRefundAmount(String(order.paidAmount ?? order.total));
-                  setRefundMethod(order.paymentMethod ?? "");
                 }}
               >
-                {t("Refund payment", "ክፍያ መላሽ አድርግ", "Kaffaltii deebisi")}
+                {lateRefundable && !canRefundPaid
+                  ? t(
+                      "Refund late payment",
+                      "የዘገየ ክፍያ መላሽ አድርግ",
+                      "Kaffaltii barfame deebisi",
+                    )
+                  : t("Refund payment", "ክፍያ መላሽ አድርግ", "Kaffaltii deebisi")}
               </Button>
             )}
             {canCancel && (
@@ -965,8 +1023,9 @@ function OrderDrawerContent({
                 onClick={() => {
                   setShowRefund(false);
                   setShowCash(false);
+                  setShowReopen(false);
                   setCancelReason(
-                    order.cancelRequestedAt ? cancelRequestReason : "",
+                    isCancelRequestPending(order) ? cancelRequestReason : "",
                   );
                   setShowCancel(true);
                 }}
@@ -996,9 +1055,9 @@ function OrderDrawerContent({
         <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-container/30 px-3 py-2.5 text-[11px] leading-relaxed text-on-surface-muted">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
           {t(
-            "This order expired before payment. Payments for expired orders cannot be approved; reject or refund manually if money was sent.",
-            "ይህ ትዕዛዝ ከመከፈሉ በፊት ጊዜው አልፏል። ለጊዜው ያለፉ ትዕዛዞች ክፍያ ማጽደቅ አይቻልም፤ ገንዘብ ከተላከ ውድቅ ያድርጉ ወይም በእጅ ይመልሱ።",
-            "Ajajni kun osoo hin kaffalamne yeroon darbeera. Kaffaltii ajajawwan yeroon darbaniif mirkaneessuun hin danda'amu; maallaqni ergame yoo ta'e kufi ykn harkaan deebisi.",
+            "This order expired before payment. Reopen it to give it a fresh payment window and review late payment proof, or record a full late-payment refund if money was sent. Do not approve or cancel it while it is expired.",
+            "ይህ ትዕዛዝ ከመከፈሉ በፊት ጊዜው አልፏል። አዲስ የክፍያ ጊዜ ሰጥቶ የዘገየውን የክፍያ ማስረጃ ለመገምገም እንደገና ይክፈቱት፣ ወይም ገንዘብ ከተላከ ሙሉ የዘገየ ክፍያ መመላሽ ይመዝግቡ። ጊዜው ካለፈ ማጽደቅ ወይም መሰርዝ አይደለም።",
+            "Ajajni kun osoo hin kaffalamne yeroon darbeera. Yeroo kaffaltii haaraa kennuudhaan ragaa kaffaltii barfame gamaggamuuf irra deebi'ii bani, ykn maallaqni ergame yoo ta'e deebisuu kaffaltii barfame guutuu galmeessi. Yeroo darbe mirkaneessuu ykn haquu hin qabdu.",
           )}
         </p>
       )}

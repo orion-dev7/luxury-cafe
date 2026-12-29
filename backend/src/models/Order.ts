@@ -29,6 +29,13 @@ export enum OrderType {
   DELIVERY = 'DELIVERY',
 }
 
+export enum CancelRequestStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  DECLINED = 'DECLINED',
+  WITHDRAWN = 'WITHDRAWN',
+}
+
 export interface IDeliveryAddress {
   line1: string;
   landmark?: string;
@@ -67,18 +74,31 @@ export interface IOrder extends Document {
   refundNote?: string;
   refundedAt?: Date;
   reviewNote?: string;
+  /** Customer-safe explanation shown on public tracking when staff rejects a payment. */
+  rejectionReason?: string;
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
   expiresAt?: Date;
-  /** Set when the customer asks the branch to cancel; status stays unchanged until staff confirm. */
+  /**
+   * Customer cancellation request lifecycle. Unpaid orders are cancelled
+   * immediately (APPROVED); paid/under-review orders wait as PENDING until
+   * staff approve or decline. Customers may withdraw a PENDING request.
+   */
   cancelRequestedAt?: Date;
   cancelRequestNote?: string;
+  cancelRequestStatus?: CancelRequestStatus;
+  cancelRequestResolvedAt?: Date;
+  cancelRequestResolvedBy?: mongoose.Types.ObjectId;
+  /** Optional short message from staff shown to the customer with the decision. */
+  cancelRequestDecisionNote?: string;
   cancelledAt?: Date;
   cancelReason?: string;
   statusHistory: {
     status: OrderStatus;
     at: Date;
     note?: string;
+    /** Machine-readable code used for customer-safe public timelines. */
+    code?: string;
     by?: mongoose.Types.ObjectId;
   }[];
   createdAt: Date;
@@ -139,11 +159,19 @@ const orderSchema: Schema = new Schema(
     refundNote: { type: String, trim: true, maxlength: 300 },
     refundedAt: { type: Date },
     reviewNote: { type: String },
+    rejectionReason: { type: String, trim: true, maxlength: 300 },
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },
     expiresAt: { type: Date },
     cancelRequestedAt: { type: Date },
     cancelRequestNote: { type: String, trim: true, maxlength: 300 },
+    cancelRequestStatus: {
+      type: String,
+      enum: Object.values(CancelRequestStatus),
+    },
+    cancelRequestResolvedAt: { type: Date },
+    cancelRequestResolvedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    cancelRequestDecisionNote: { type: String, trim: true, maxlength: 300 },
     cancelledAt: { type: Date },
     cancelReason: { type: String },
     statusHistory: [
@@ -151,6 +179,7 @@ const orderSchema: Schema = new Schema(
         status: { type: String, enum: Object.values(OrderStatus) },
         at: { type: Date, default: Date.now },
         note: { type: String },
+        code: { type: String, maxlength: 60 },
         by: { type: Schema.Types.ObjectId, ref: 'User' },
       },
     ],

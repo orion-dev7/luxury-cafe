@@ -167,6 +167,16 @@ describe('Critical-path E2E smoke', () => {
     expect(boardBeforePay.statusCode).toBe(200);
     expect(boardBeforePay.body.data.orders.map(idOf)).not.toContain(orderId);
 
+    // Approval without a payment attempt is blocked — cash is the audited
+    // exception path for no-attempt payments.
+    const noAttemptApprove = await request(app)
+      .post(`/api/admin/payments/${orderId}/approve`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({});
+    expect(noAttemptApprove.statusCode).toBe(409);
+    expect(noAttemptApprove.body.code).toBe('NO_PAYMENT_ATTEMPT');
+
     // ── 5. Customer submits a payment reference ───────────────────────────
     const payRes = await request(app)
       .post(`/api/public/orders/${publicToken}/payment`)
@@ -208,7 +218,7 @@ describe('Critical-path E2E smoke', () => {
       .post(`/api/admin/payments/${orderId}/approve`)
       .set('Cookie', cookie)
       .set('x-branch-id', branchId)
-      .send({ note: 'Smoke test manual approval' });
+      .send({ note: 'Smoke test manual approval', confirmMismatch: true });
     expect(approveRes.statusCode).toBe(200);
     expect(approveRes.body.data.status).toBe(OrderStatus.PAID);
     expect(approveRes.body.data.paymentStatus).toBe(PaymentStatus.PAID);
@@ -281,7 +291,8 @@ describe('Critical-path E2E smoke', () => {
       ])
     );
 
-    // ── 10. Customer cancellation request → staff confirmation ────────────
+    // ── 10. Customer cancellation lifecycle ───────────────────────────────
+    // Unpaid orders with no payment under review self-cancel immediately.
     const cancelCreate = await request(app).post('/api/public/orders').send({
       branchSlug: 'smoke-bole',
       orderType: OrderType.PICKUP,
@@ -291,7 +302,6 @@ describe('Critical-path E2E smoke', () => {
       clientRequestId: 'smoke-request-0002',
     });
     expect(cancelCreate.statusCode).toBe(201);
-    const cancelOrderId = String(cancelCreate.body.data.id);
     const cancelToken = String(cancelCreate.body.data.publicToken);
     expect(cancelCreate.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
 
@@ -299,51 +309,120 @@ describe('Critical-path E2E smoke', () => {
       .post(`/api/public/orders/${cancelToken}/cancel-request`)
       .send({ note: 'Ordered by mistake' });
     expect(cancelReq.statusCode).toBe(200);
-    expect(cancelReq.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(cancelReq.body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(cancelReq.body.data.cancelRequestStatus).toBe('APPROVED');
     expect(cancelReq.body.data.cancelRequestedAt).toBeTruthy();
     expect(cancelReq.body.data.cancelRequestNote).toBe('Ordered by mistake');
-
-    // Repeating the request is idempotent and leaves the original timestamp.
-    const repeatReq = await request(app)
-      .post(`/api/public/orders/${cancelToken}/cancel-request`)
-      .send({});
-    expect(repeatReq.statusCode).toBe(200);
-    expect(repeatReq.body.data.cancelRequestedAt).toBe(
-      cancelReq.body.data.cancelRequestedAt
-    );
-
-    // Staff can open the otherwise-hidden unpaid order from the request alert.
-    const requestedOrder = await request(app)
-      .get(`/api/admin/orders/${cancelOrderId}`)
-      .set('Cookie', cookie)
-      .set('x-branch-id', branchId);
-    expect(requestedOrder.statusCode).toBe(200);
-    expect(requestedOrder.body.data.cancelRequestedAt).toBe(
-      cancelReq.body.data.cancelRequestedAt
-    );
-    expect(requestedOrder.body.data.cancelRequestNote).toBe('Ordered by mistake');
-
-    const staffCancel = await request(app)
-      .post(`/api/admin/orders/${cancelOrderId}/cancel`)
-      .set('Cookie', cookie)
-      .set('x-branch-id', branchId)
-      .send({ reason: 'Customer requested cancellation' });
-    expect(staffCancel.statusCode).toBe(200);
-    expect(staffCancel.body.data.status).toBe(OrderStatus.CANCELLED);
-    expect(staffCancel.body.data.cancelReason).toBe(
-      'Customer requested cancellation'
-    );
 
     const cancelTracking = await request(app).get(
       `/api/public/orders/${cancelToken}`
     );
     expect(cancelTracking.statusCode).toBe(200);
     expect(cancelTracking.body.data.status).toBe(OrderStatus.CANCELLED);
-    expect(cancelTracking.body.data.cancelRequestedAt).toBe(
-      cancelReq.body.data.cancelRequestedAt
+    expect(cancelTracking.body.data.cancelRequestStatus).toBe('APPROVED');
+    expect(cancelTracking.body.data.cancelRequestNote).toBe('Ordered by mistake');
+
+    // Under-review orders need staff resolution: pending → withdraw → pending
+    // → decline, and a declined request blocks a repeat.
+    const reviewCancelCreate = await request(app).post('/api/public/orders').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      customerName: 'Smoke Reviewer Cancel',
+      customerPhone: '0911223356',
+      items: [{ foodId, quantity: 1 }],
+      clientRequestId: 'smoke-request-0002b',
+    });
+    const reviewCancelId = String(reviewCancelCreate.body.data.id);
+    const reviewCancelToken = String(reviewCancelCreate.body.data.publicToken);
+    const reviewCancelPay = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/payment`)
+      .send({ bank: 'telebirr', reference: 'SMOKE-CANCEL-9003', phone: '0911223356' });
+    expect(reviewCancelPay.statusCode).toBe(200);
+    expect(reviewCancelPay.body.data.paymentStatus).toBe(PaymentStatus.NEEDS_REVIEW);
+
+    const pendingReq = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/cancel-request`)
+      .send({ note: 'Please cancel my order' });
+    expect(pendingReq.statusCode).toBe(200);
+    expect(pendingReq.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(pendingReq.body.data.cancelRequestStatus).toBe('PENDING');
+
+    const repeatReq = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/cancel-request`)
+      .send({});
+    expect(repeatReq.statusCode).toBe(200);
+    expect(repeatReq.body.data.cancelRequestStatus).toBe('PENDING');
+    expect(repeatReq.body.data.cancelRequestedAt).toBe(
+      pendingReq.body.data.cancelRequestedAt
     );
-    expect(cancelTracking.body.data.cancelRequestNote).toBe(
-      'Ordered by mistake'
+
+    const withdrawRes = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/cancel-request/withdraw`)
+      .send({});
+    expect(withdrawRes.statusCode).toBe(200);
+    expect(withdrawRes.body.data.cancelRequestStatus).toBe('WITHDRAWN');
+
+    const reReq = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/cancel-request`)
+      .send({ note: 'Actually please cancel' });
+    expect(reReq.statusCode).toBe(200);
+    expect(reReq.body.data.cancelRequestStatus).toBe('PENDING');
+
+    const declineRes = await request(app)
+      .post(`/api/admin/orders/${reviewCancelId}/cancel-request/decline`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({ note: 'Payment is already being verified' });
+    expect(declineRes.statusCode).toBe(200);
+    expect(declineRes.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(declineRes.body.data.cancelRequestStatus).toBe('DECLINED');
+    expect(declineRes.body.data.cancelRequestDecisionNote).toBe(
+      'Payment is already being verified'
+    );
+
+    const trackingDeclined = await request(app).get(
+      `/api/public/orders/${reviewCancelToken}`
+    );
+    expect(trackingDeclined.body.data.cancelRequestStatus).toBe('DECLINED');
+    expect(trackingDeclined.body.data.cancelRequestDecisionNote).toBe(
+      'Payment is already being verified'
+    );
+
+    const blockedRepeat = await request(app)
+      .post(`/api/public/orders/${reviewCancelToken}/cancel-request`)
+      .send({});
+    expect(blockedRepeat.statusCode).toBe(409);
+    expect(blockedRepeat.body.code).toBe('CANCEL_REQUEST_DECLINED');
+
+    // Staff can approve a pending under-review request directly.
+    const approveCancelCreate = await request(app).post('/api/public/orders').send({
+      branchSlug: 'smoke-bole',
+      orderType: OrderType.PICKUP,
+      customerName: 'Smoke Approve Cancel',
+      customerPhone: '0911223357',
+      items: [{ foodId, quantity: 1 }],
+      clientRequestId: 'smoke-request-0002c',
+    });
+    const approveCancelId = String(approveCancelCreate.body.data.id);
+    const approveCancelToken = String(approveCancelCreate.body.data.publicToken);
+    await request(app)
+      .post(`/api/public/orders/${approveCancelToken}/payment`)
+      .send({ bank: 'telebirr', reference: 'SMOKE-CANCEL-9004', phone: '0911223357' });
+    const approvePending = await request(app)
+      .post(`/api/public/orders/${approveCancelToken}/cancel-request`)
+      .send({ note: 'No longer needed' });
+    expect(approvePending.body.data.cancelRequestStatus).toBe('PENDING');
+
+    const approveCancelRes = await request(app)
+      .post(`/api/admin/orders/${approveCancelId}/cancel-request/approve`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({ note: 'Cancelled as requested' });
+    expect(approveCancelRes.statusCode).toBe(200);
+    expect(approveCancelRes.body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(approveCancelRes.body.data.cancelRequestStatus).toBe('APPROVED');
+    expect(approveCancelRes.body.data.cancelRequestDecisionNote).toBe(
+      'Cancelled as requested'
     );
 
     // ── 11. One-click payment rejection (no reason required) ──────────────
@@ -380,7 +459,8 @@ describe('Critical-path E2E smoke', () => {
     expect(rejectRes.body.data.reviewNote).toBeUndefined();
     expect(
       rejectRes.body.data.statusHistory.some(
-        (entry: any) => entry.note === 'Payment rejected'
+        (entry: any) =>
+          entry.note === 'Payment rejected' && entry.code === 'PAYMENT_REJECTED'
       )
     ).toBe(true);
 
@@ -427,5 +507,17 @@ describe('Critical-path E2E smoke', () => {
     expect(rejectTracking.statusCode).toBe(200);
     expect(rejectTracking.body.data.paymentStatus).toBe(PaymentStatus.FAILED);
     expect(rejectTracking.body.data.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(rejectTracking.body.data.paymentRejected).toBe(true);
+    expect(rejectTracking.body.data.rejectionReason).toBeUndefined();
+    expect(
+      rejectTracking.body.data.statusHistory.some(
+        (entry: any) => entry.code === 'PAYMENT_REJECTED'
+      )
+    ).toBe(true);
+    for (const entry of rejectTracking.body.data.statusHistory) {
+      expect(entry).not.toHaveProperty('note');
+      expect(entry).not.toHaveProperty('by');
+    }
+    expect(JSON.stringify(rejectTracking.body.data)).not.toContain('Payment rejected');
   });
 });

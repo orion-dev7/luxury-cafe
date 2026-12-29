@@ -132,6 +132,7 @@ const buildReport = async (req: Request) => {
     topItems,
     refunds,
     orders: orders as any[],
+    refundedOrders: refundedOrders as any[],
   };
 };
 
@@ -141,7 +142,7 @@ const buildReport = async (req: Request) => {
 export const getReports = async (req: Request, res: Response) => {
   try {
     const report = await buildReport(req);
-    const { orders: _orders, ...payload } = report;
+    const { orders: _orders, refundedOrders: _refundedOrders, ...payload } = report;
     res.status(200).json({ success: true, data: payload });
   } catch (error) {
     if (error instanceof DateRangeError) {
@@ -163,7 +164,7 @@ export const getTodayReport = async (req: Request, res: Response) => {
     } as unknown as Request;
 
     const report = await buildReport(reqLike);
-    const { orders: _orders, ...payload } = report;
+    const { orders: _orders, refundedOrders: _refundedOrders, ...payload } = report;
     res.status(200).json({ success: true, data: payload });
   } catch (error) {
     if (error instanceof DateRangeError) {
@@ -198,7 +199,9 @@ export const exportReportCSV = async (req: Request, res: Response) => {
         revenue: row.revenue,
       }));
     } else if (type === 'payments') {
-      rows = report.orders.map((o: any) => ({
+      // Refunded orders are netted out of revenue metrics above, but they must
+      // still appear in the payments export with their refund audit columns.
+      rows = [...report.orders, ...report.refundedOrders].map((o: any) => ({
         orderNumber: o.orderNumber,
         paidAt: o.paidAt || '',
         orderType: o.orderType,
@@ -209,7 +212,7 @@ export const exportReportCSV = async (req: Request, res: Response) => {
         paymentAccount: o.paymentAccount || '',
         total: o.total,
         paidAmount: o.paidAmount ?? o.total,
-        refundedAmount: o.refundedAmount ?? '',
+        refundedAmount: o.paymentStatus === PaymentStatus.REFUNDED ? o.refundedAmount ?? o.total : '',
         refundMethod: o.refundMethod || '',
         refundReference: o.refundReference || '',
         refundedAt: o.refundedAt || '',
