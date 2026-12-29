@@ -14,27 +14,40 @@ const socialLinkSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
+// Settings forms send every optional field, so a cleared field arrives as an
+// empty string. Accept "" (and keep it, so clearing a value persists) while
+// still rejecting malformed non-empty values.
+const optionalEmailSchema = z.union([
+  z.literal(''),
+  z.string().trim().email('Enter a valid email address'),
+]);
+
+const optionalUrlSchema = z.union([
+  z.literal(''),
+  z.string().trim().url('Enter a valid URL'),
+]);
+
 export const updateSettingsSchema = z.object({
   name: z.string().max(200).optional(),
   nameAm: z.string().max(200).optional(),
   nameOm: z.string().max(200).optional(),
   tin: z.string().max(50).optional(),
   description: z.string().max(1000).optional(),
-  websiteUrl: z.string().url().optional(),
+  websiteUrl: optionalUrlSchema.optional(),
   address: z.string().max(500).optional(),
   phone: z.string().max(50).optional(),
-  email: z.string().email().optional(),
+  email: optionalEmailSchema.optional(),
   operatingHours: z.string().max(200).optional(),
   taxRate: z.number().min(0).max(100).optional(),
   isOpen: z.boolean().optional(),
   isAcceptingOrders: z.boolean().optional(),
-  bannerUrl: z.string().url().optional(),
+  bannerUrl: optionalUrlSchema.optional(),
   settings: z
     .object({
-      logoUrl: z.string().url().optional(),
+      logoUrl: optionalUrlSchema.optional(),
       primaryColor: z.string().optional(),
       secondaryColor: z.string().optional(),
-      bannerUrl: z.string().url().optional(),
+      bannerUrl: optionalUrlSchema.optional(),
       printProfile: z
         .object({
           paperWidth: z.number().int().optional(),

@@ -419,6 +419,12 @@ describe("admin settings section decomposition", () => {
     expect(page).not.toContain("function TelegramPairingSection");
     expect(page).not.toContain("function PreferenceSwitch");
 
+    expect(page).toContain("error instanceof ApiError && error.fieldErrors");
+    expect(page).toContain("setFieldErrors(serverFieldErrors)");
+    const client = read("lib/api/client.ts");
+    expect(client).toContain("fieldErrors?: Record<string, string>");
+    expect(client).toContain("fieldErrors,");
+
     const device = read(
       "components/admin/settings/DevicePreferencesSection.tsx",
     );

@@ -28,6 +28,16 @@ export const deliveryZoneSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
+const optionalEmailSchema = z.union([
+  z.literal(''),
+  z.string().trim().email('Enter a valid email address'),
+]);
+
+const optionalUrlSchema = z.union([
+  z.literal(''),
+  z.string().trim().url('Enter a valid URL'),
+]);
+
 export const createBranchSchema = z.object({
   name: z.string().min(1, 'Branch name is required').max(200),
   nameAm: z.string().max(200).optional(),
@@ -37,20 +47,20 @@ export const createBranchSchema = z.object({
   description: z.string().max(1000).optional(),
   address: z.string().max(500).optional(),
   phone: z.string().max(50).optional(),
-  email: z.string().email().optional(),
-  websiteUrl: z.string().url().optional(),
+  email: optionalEmailSchema.optional(),
+  websiteUrl: optionalUrlSchema.optional(),
   taxRate: z.number().min(0).max(100).optional(),
   operatingHours: z.string().max(200).optional(),
   isOpen: z.boolean().optional(),
   isAcceptingOrders: z.boolean().optional(),
-  bannerUrl: z.string().url().optional(),
+  bannerUrl: optionalUrlSchema.optional(),
   isActive: z.boolean().optional(),
   settings: z
     .object({
-      logoUrl: z.string().url().optional(),
+      logoUrl: optionalUrlSchema.optional(),
       primaryColor: z.string().optional(),
       secondaryColor: z.string().optional(),
-      bannerUrl: z.string().url().optional(),
+      bannerUrl: optionalUrlSchema.optional(),
       printProfile: z
         .object({
           paperWidth: z.number().int().optional(),

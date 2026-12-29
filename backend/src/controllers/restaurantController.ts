@@ -85,7 +85,8 @@ export const updateSettings = async (req: Request, res: Response) => {
     await branch.save();
     invalidateMenuCache(branch._id);
     res.status(200).json({ success: true, data: toRestaurantSettings(branch) });
-  } catch {
+  } catch (error) {
+    console.error('Update settings error:', error);
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };

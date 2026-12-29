@@ -2,11 +2,18 @@
 export class ApiError extends Error {
   status: number;
   code?: string;
+  fieldErrors?: Record<string, string>;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    fieldErrors?: Record<string, string>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -119,10 +126,18 @@ export async function fetcher<T>(
       );
     }
 
+    const fieldErrors =
+      errorData &&
+      typeof errorData.fieldErrors === "object" &&
+      errorData.fieldErrors !== null
+        ? (errorData.fieldErrors as Record<string, string>)
+        : undefined;
+
     throw new ApiError(
       errorData.message || "API Request failed",
       response.status,
       typeof errorData.code === "string" ? errorData.code : undefined,
+      fieldErrors,
     );
   }
 

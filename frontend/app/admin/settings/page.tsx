@@ -23,6 +23,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { adminApi, type SettingsInput } from "@/lib/api/admin";
+import { ApiError } from "@/lib/api/client";
 import type {
   DeliveryZone,
   OpeningHour,
@@ -592,13 +593,37 @@ export default function AdminSettingsPage() {
     },
     onError: (error) => {
       console.error("Failed to save settings", error);
+      const serverFieldErrors =
+        error instanceof ApiError && error.fieldErrors
+          ? error.fieldErrors
+          : null;
+      const hasServerFieldErrors = Boolean(
+        serverFieldErrors && Object.keys(serverFieldErrors).length > 0,
+      );
+
+      if (serverFieldErrors && hasServerFieldErrors) {
+        setFieldErrors(serverFieldErrors);
+        const firstField = FIELD_FOCUS_ORDER.find(
+          (field) => serverFieldErrors[field],
+        );
+        if (firstField) {
+          document.getElementById(FIELD_ELEMENT_IDS[firstField])?.focus();
+        }
+      }
+
       setStatus({
         type: "error",
-        text: t(
-          "Could not save settings. Please check your connection and try again.",
-          "ቅንብሮቹን ማስቀመጥ አልተቻለም። እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
-          "Qindaa'ina olkaawuu hin dandeenye. Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
-        ),
+        text: hasServerFieldErrors
+          ? t(
+              "Please fix the highlighted fields before saving.",
+              "ከማስቀመጥ በፊት የተመለከቱትን መስኮች ያስተካክሉ።",
+              "Olkaa'uu dura dirreewwan mallattoo qaban sirreessi.",
+            )
+          : t(
+              "Could not save settings. Please check your connection and try again.",
+              "ቅንብሮቹን ማስቀመጥ አልተቻለም። እባክዎ ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+              "Qindaa'ina olkaawuu hin dandeenye. Maaloo wal qunnamtii keessan mirkaneessaa irra deebi'ii yaalaa.",
+            ),
       });
       toast({
         title: t(
@@ -606,7 +631,13 @@ export default function AdminSettingsPage() {
           "ቅንብሮቹን ማስቀመጥ አልተቻለም",
           "Qindaa'ina olkaawuu hin dandeenye",
         ),
-        description: tryAgainMessage,
+        description: hasServerFieldErrors
+          ? t(
+              "Please fix the highlighted fields.",
+              "እባክዎ የተመለከቱትን መስኮች ያስተካክሉ።",
+              "Maaloo dirreewwan mallattoo qaban sirreessaa.",
+            )
+          : tryAgainMessage,
         type: "error",
       });
     },

@@ -130,6 +130,78 @@ describe('Validation & Error Handling', () => {
     expect(res.body.success).toBe(false);
   });
 
+  it('saves settings with blank optional fields and clears existing values', async () => {
+    const basePayload = {
+      name: 'Validation Branch Updated',
+      nameAm: '',
+      nameOm: '',
+      tin: '',
+      description: '',
+      address: '',
+      phone: '',
+      email: '',
+      websiteUrl: '',
+      operatingHours: '',
+      taxRate: 15,
+      isOpen: true,
+      isAcceptingOrders: true,
+      settings: {
+        primaryColor: '#123456',
+        secondaryColor: '#654321',
+        printProfile: {
+          paperWidth: 80,
+          showLogo: true,
+          itemNameLanguage: 'en',
+        },
+      },
+      openingHours: [],
+      socialLinks: [],
+      paymentAccounts: [],
+      deliveryEnabled: false,
+      deliveryHours: '',
+      telegramGroupId: '',
+      deliveryZones: [],
+    };
+
+    // The settings form always sends blank optional fields.
+    const first = await request(app)
+      .patch('/api/admin/settings')
+      .set('Cookie', sessionCookie)
+      .set('x-branch-id', branchId)
+      .send(basePayload);
+    expect(first.statusCode).toBe(200);
+    expect(first.body.data.name).toBe('Validation Branch Updated');
+    expect(first.body.data.settings.primaryColor).toBe('#123456');
+    expect(first.body.data.email).toBe('');
+
+    const filled = await request(app)
+      .patch('/api/admin/settings')
+      .set('Cookie', sessionCookie)
+      .set('x-branch-id', branchId)
+      .send({
+        ...basePayload,
+        email: 'branch@example.com',
+        websiteUrl: 'https://example.com',
+      });
+    expect(filled.statusCode).toBe(200);
+    expect(filled.body.data.email).toBe('branch@example.com');
+    expect(filled.body.data.websiteUrl).toBe('https://example.com');
+
+    // Clearing an optional value persists instead of being rejected or ignored.
+    const cleared = await request(app)
+      .patch('/api/admin/settings')
+      .set('Cookie', sessionCookie)
+      .set('x-branch-id', branchId)
+      .send({ ...basePayload, email: '', websiteUrl: '' });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.body.data.email).toBe('');
+    expect(cleared.body.data.websiteUrl).toBeUndefined();
+
+    const saved = await Branch.findById(branchId).lean();
+    expect(saved?.email).toBe('');
+    expect(saved?.websiteUrl).toBe('');
+  });
+
   it('returns 404 for unknown routes via centralized handler', async () => {
     const res = await request(app).get('/api/nonexistent-route');
 
