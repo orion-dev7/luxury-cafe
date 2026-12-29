@@ -28,7 +28,10 @@ are verified with [Verify.ET](https://verify.et) or reviewed manually by staff.
   then opens a small centered branch chooser after a short delay; QR visitors at
   `/b/<slug>` go straight to that branch without a prompt. At checkout the customer
   confirms “Is this branch correct?” before the order is created and can switch
-  to another branch (which clears the cart and opens that branch's menu).
+  to another branch. The active branch is shown prominently at the top of
+  checkout; switching clears only branch-specific values (cart, table number,
+  delivery zone), keeps the customer’s name/phone/address, and opens that
+  branch’s menu.
 - **QR codes:** one QR code per branch, printable/downloadable from Admin →
   Branches; there is no per-table QR or Tables admin.
 - **Pricing:** server-owned, ETB numbers, VAT-inclusive 15%, no service charge.

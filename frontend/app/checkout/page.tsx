@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Info,
+  MapPin,
   MessageSquarePlus,
   PencilLine,
   Phone,
@@ -34,6 +35,7 @@ import type { OrderType, PublicBranch } from "@/types";
 import { formatCurrency } from "@/lib/format";
 import { saveRecentOrder } from "@/lib/recentOrder";
 import {
+  clearCheckoutMemory,
   loadCheckoutMemory,
   saveCheckoutMemory,
 } from "@/lib/checkoutMemory";
@@ -683,8 +685,20 @@ export default function CheckoutPage() {
   const handleChooseAnotherBranch = (next: PublicBranch) => {
     setBranchPickerOpen(false);
     if (!branchId || next.id === branchId) return;
+    // Keep customer name, phone and delivery address for the next checkout.
+    // Only branch-specific values — cart, table number and delivery zone — are
+    // cleared, because menus, tables and zones belong to the old branch.
+    const remembered = saveCheckoutMemory({
+      customerName,
+      customerPhone,
+      deliveryZoneName: "",
+      deliveryLine1,
+      deliveryLandmark,
+    });
+    if (!remembered) clearCheckoutMemory();
     clearCart();
     setTableNumber("");
+    setDeliveryZoneName("");
     setBranchId(next.id);
     router.push(`/b/${next.slug}`);
   };
@@ -947,35 +961,72 @@ export default function CheckoutPage() {
                     "Akkamii fi eessatti akka barbaaddu mirkaneessiitii gara kaffaltiitti itti fufi.",
                   )}
                 </p>
-                {branch && (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-on-surface-muted">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-on-surface">
-                      <Store
-                        className="h-3.5 w-3.5 shrink-0 text-primary"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{branchName}</span>
-                    </span>
-                    {branch.phone && (
-                      <a
-                        href={`tel:${branch.phone}`}
-                        className="inline-flex h-11 items-center gap-1.5 font-semibold text-primary transition-colors hover:text-primary-light"
-                      >
-                        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="tabular-nums">{branch.phone}</span>
-                      </a>
-                    )}
+              </div>
+
+              {branch && (
+                <section
+                  aria-labelledby="checkout-branch-heading"
+                  className="rounded-2xl border border-primary/30 bg-primary-container/40 p-4 shadow-xs sm:p-5"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+                        {t(
+                          "Ordering from",
+                          "እየታዘዙበት ቅርንጫፍ",
+                          "Damee irraa ajajaa jirta",
+                        )}
+                      </p>
+                      <div className="flex items-start gap-2">
+                        <Store
+                          className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <h2
+                            id="checkout-branch-heading"
+                            className="font-display text-lg font-semibold leading-tight text-on-surface"
+                          >
+                            {branchName}
+                          </h2>
+                          {branch.address && (
+                            <p className="mt-0.5 flex items-start gap-1.5 text-xs text-on-surface-muted">
+                              <MapPin
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{branch.address}</span>
+                            </p>
+                          )}
+                          {branch.phone && (
+                            <a
+                              href={`tel:${branch.phone}`}
+                              className="mt-1 inline-flex h-11 items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary-light"
+                            >
+                              <Phone
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span className="tabular-nums">{branch.phone}</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setBranchPickerOpen(true)}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant/70 bg-surface-container-lowest px-3 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:bg-surface-container-low"
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:border-primary/50 hover:bg-surface-container-low"
                     >
-                      <Store className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      <Store
+                        className="h-3.5 w-3.5 text-primary"
+                        aria-hidden="true"
+                      />
                       {t("Change branch", "ቅርንጫፍ ቀይር", "Damee Jijjiiri")}
                     </button>
                   </div>
-                )}
-              </div>
+                </section>
+              )}
 
               {(branchClosed || serverError === "branchClosed") && (
                 <div

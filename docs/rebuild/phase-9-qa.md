@@ -252,7 +252,7 @@ Backend pure Jest suites (24 suites / 232 tests):
 | **404 routes** — trilingual customer 404 + localized admin not-found | `phase9g.test.ts`; route/proxy build + runtime curl | pass |
 | **Print/receipt** — shared receipt layout, profile, TIN, language, 58/80 mm | `i18n.test.ts` receipt maths, `adminTools.test.ts` receipt helpers; visual print check pending (§7) | logic pass; visual pending |
 | **One QR per branch + optional table number** — branch QR endpoint/UI on Branches (copy/download/print), Tables admin removed, old `/b/<slug>?t=...` opens the menu, dine-in table number optional and free-form | `phase9g.test.ts` static assertions; backend QR/table tests; manual print/scan pending (§7) | code audit pass; manual pending |
-| **Online branch chooser + checkout branch confirmation** — root `/` renders the default branch menu immediately and opens a centered small chooser after 3 s; QR `/b/<slug>` never prompts; checkout asks “Is this branch correct?” before order creation/payment and allows choosing another branch (clears cart/table and opens that menu) | `phase9g.test.ts` static assertions; manual browser pass pending (§7.2) | code audit pass; manual pending |
+| **Online branch chooser + checkout branch confirmation** — root `/` renders the default branch menu immediately and opens a centered small chooser after 3 s; QR `/b/<slug>` never prompts; checkout shows the active branch prominently at the top and asks “Is this branch correct?” before order creation/payment; switching clears only cart/table/zone, keeps name/phone/address, and opens that menu | `phase9g.test.ts` static assertions; manual browser pass pending (§7.2) | code audit pass; manual pending |
 | **Launch readiness/smoke/load** — secret-free 14-check env readiness, blocking production errors, read-only smoke runner, load summary | `launchReadiness.test.ts`; `npm run env:check`; manual `smoke:launch`/`load:smoke` against deployed stack pending | pure pass; deployed checks pending |
 | **No KDS, no Chapa/SantimPay, no customer accounts** | route/schema/client review; no KDS components or gateway references | pass |
 
@@ -292,12 +292,16 @@ least once per device and language.
   navigates to `/b/<slug>` and any cross-branch cart is handled with the notice.
   Opening `/b/<slug>` or an old `/b/<slug>?t=...` QR link never prompts. Verify
   `en`/`am`/`om` copy, focus/Escape handling and mobile sizing.
-- [ ] **Checkout branch confirmation:** press **Continue to Payment**; the
-  “Is this branch correct?” modal shows the current branch and address. Confirm
-  proceeds to order creation/payment instructions; **Choose another branch**
-  opens the chooser, and selecting another branch clears the cart/table number and
-  opens that branch’s menu. The **Change branch** button next to branch info opens
-  the same chooser. No order is created before confirmation.
+- [ ] **Checkout branch confirmation:** the active branch card (“Ordering
+  from”, name/address/phone) is visible at the top of checkout before any fields,
+  with a **Change branch** control. Fill name/phone/address/zone, then press
+  **Continue to Payment**; the “Is this branch correct?” modal shows the current
+  branch and address. Confirm proceeds to order creation/payment instructions;
+  **Choose another branch** opens the chooser. Selecting another branch clears
+  the cart, table number and delivery zone only, keeps the customer name/phone
+  and delivery address, and opens that branch’s menu; returning to checkout
+  restores the kept details with no stale zone. No order is created before
+  confirmation.
 - [ ] **Keyboard path (desktop):** skip link → header → branch switcher →
   search → category rail → food card → item sheet (gallery, option groups,
   quantity, add to cart, close) → cart sheet (steppers, notes, remove, upsell) →

@@ -232,10 +232,14 @@ human/browser or real environment:
       slug) on mobile and desktop: the default menu shows immediately, then the
       small centered “Which branch…” modal opens after ~3 s; cancel keeps browsing
       and selecting another branch opens `/b/<slug>` (with the cross-branch cart
-      notice). A `/b/<slug>` or old `?t=` QR link never prompts. At checkout press
-      **Continue to Payment** and confirm the “Is this branch correct?” modal shows
-      the right branch; test **Choose another branch** (clears cart/table and opens
-      that menu) and **Change branch**. Check `en`/`am`/`om` copy and keyboard/Escape use.
+      notice). A `/b/<slug>` or old `?t=` QR link never prompts. On checkout,
+      confirm the prominent **Ordering from** branch card (name/address/phone +
+      **Change branch**) appears at the top before the fields. Enter name/phone/
+      address/zone, fill the form, press **Continue to Payment** and confirm the
+      “Is this branch correct?” modal shows the right branch; test **Choose
+      another branch** (clears only cart/table/zone, keeps name/phone/address,
+      opens that menu) and the top **Change branch** control. Check `en`/`am`/`om`
+      copy and keyboard/Escape use.
 - [ ] **Keyboard + screen-reader spot check** — tab through header, category
       rail, item sheet, cart sheet, checkout, tracking, admin drawer and command
       palette; confirm visible focus, focus return on close, skip links (menu,

@@ -121,7 +121,13 @@ describe("Phase 9G accessibility audit", () => {
     expect(checkout).toContain("confirmBranchAndSubmit");
     expect(checkout).toContain("handleChooseAnotherBranch");
     expect(checkout).toContain('t("Change branch"');
+    expect(checkout).toContain('aria-labelledby="checkout-branch-heading"');
+    expect(checkout).toContain('"Ordering from"');
+    expect(checkout).toContain("saveCheckoutMemory({");
+    expect(checkout).toContain('deliveryZoneName: ""');
+    expect(checkout).toContain('setDeliveryZoneName("")');
     expect(checkout).toContain("clearCart();");
+    expect(checkout).toContain('setTableNumber("")');
     expect(checkout).toContain("router.push(`/b/${next.slug}`)");
   });
 
