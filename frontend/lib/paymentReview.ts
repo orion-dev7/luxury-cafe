@@ -170,6 +170,10 @@ export function buildDecisionAudit(order: AuditOrder): DecisionAudit {
     /cash payment recorded/i.test(order.reviewNote || "") ||
     /cash payment recorded/i.test(historyNote || "");
 
+  const rejectedNote =
+    /payment rejected/i.test(order.reviewNote || "") ||
+    /payment rejected/i.test(historyNote || "");
+
   let decision: DecisionKind = "none";
   if (cashRecorded) decision = "cash";
   else if (
@@ -178,7 +182,11 @@ export function buildDecisionAudit(order: AuditOrder): DecisionAudit {
     attempt?.reviewDecision === "REFUNDED"
   ) {
     decision = "refunded";
-  } else if (attempt?.reviewDecision === "REJECTED") {
+  } else if (order.paymentStatus === "NEEDS_PROOF") {
+    // Requesting new proof reuses the REJECTED attempt decision internally,
+    // but it is not a final payment rejection.
+    decision = "none";
+  } else if (attempt?.reviewDecision === "REJECTED" || rejectedNote) {
     decision = "rejected";
   } else if (
     order.paymentStatus === "PAID" ||
@@ -203,6 +211,22 @@ export function buildDecisionAudit(order: AuditOrder): DecisionAudit {
       historyNote,
     cashRecorded,
   };
+}
+
+/**
+ * True when staff explicitly rejected the submitted payment (as opposed to
+ * Verify.ET simply failing to find the reference). Used to make the rejected
+ * state visible in lists and to hide the repeat "Reject payment" action.
+ */
+export function isPaymentRejected(order: AuditOrder): boolean {
+  if (
+    order.paymentStatus === "PAID" ||
+    order.paymentStatus === "REFUNDED" ||
+    order.paymentStatus === "NEEDS_PROOF"
+  ) {
+    return false;
+  }
+  return buildDecisionAudit(order).decision === "rejected";
 }
 
 /** Branch default receiving account (falls back to the first configured one). */

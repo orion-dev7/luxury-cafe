@@ -38,7 +38,11 @@ import { formatMinutesLabel } from "@/components/admin/OrderAge";
 import dynamic from "next/dynamic";
 import type { PaymentActionMode } from "@/components/admin/PaymentReviewDrawer";
 import { paymentUrgency } from "@/lib/orderUrgency";
-import { sortPaymentQueue } from "@/lib/paymentReview";
+import {
+  buildDecisionAudit,
+  isPaymentRejected,
+  sortPaymentQueue,
+} from "@/lib/paymentReview";
 import { itemDisplayName, itemOptionSummary } from "@/lib/orderDisplay";
 import {
   ORDER_STATUS_META,
@@ -240,6 +244,8 @@ function PaymentsPageInner() {
   ) => {
     const urgency = paymentUrgency(order, now);
     const waitingLabel = formatMinutesLabel(urgency.waitingMs / 60_000, t);
+    const rejected = isPaymentRejected(order);
+    const audit = rejected ? buildDecisionAudit(order) : null;
     const itemsSummary = order.items
       .map((item) => {
         const options = itemOptionSummary(item, t);
@@ -263,11 +269,16 @@ function PaymentsPageInner() {
             >
               #{order.orderNumber}
             </button>
-            <StatusBadge
-              tone={statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).tone}
-              size="sm"
-            >
-              {t(...statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).label)}
+            <StatusBadge tone={rejected ? "danger" : statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).tone} size="sm">
+              {rejected
+                ? t(
+                    "Rejected",
+                    "ተቀባይነት አላገኘም",
+                    "Kufeera",
+                  )
+                : t(
+                    ...statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).label,
+                  )}
             </StatusBadge>
             <span className="text-[10px] font-semibold text-on-surface-muted">
               {t(...statusMetaOf(ORDER_STATUS_META, order.status).label)}
@@ -306,6 +317,17 @@ function PaymentsPageInner() {
           {order.latestAttempt?.reason && (
             <p className="mt-0.5 truncate text-[10px] font-medium text-warning">
               {order.latestAttempt.reason}
+            </p>
+          )}
+          {rejected && (
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-danger">
+              {t(
+                "Payment rejected",
+                "ክፍያ ተቀባይነት አላገኘም",
+                "Kaffaltiin kufeera",
+              )}
+              {audit?.decidedBy ? ` · ${audit.decidedBy}` : ""}
+              {audit?.decidedAt ? ` · ${formatDateTime(audit.decidedAt)}` : ""}
             </p>
           )}
         </div>

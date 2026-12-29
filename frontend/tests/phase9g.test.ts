@@ -272,7 +272,7 @@ describe("PWA manifest and localized admin 404", () => {
     const icon = read("public/icon.svg");
     expect(icon).toContain("#8c5e24");
     expect(icon).not.toContain("#1E3A8A");
-    expect(read("public/sw.js")).toContain('CACHE_VERSION = "v3"');
+    expect(read("public/sw.js")).toContain('CACHE_VERSION = "v4"');
   });
 
   it("renders the hard-404 admin page in en, am and om", () => {
@@ -359,6 +359,13 @@ describe("payment rejection flow", () => {
     );
     expect(drawer).toContain("onClick={() => rejectMutation.mutate()}");
     expect(drawer).toContain("loading={rejectMutation.isPending}");
+    expect(drawer).toContain("const alreadyRejected = isPaymentRejected(order)");
+    expect(drawer).toContain("!alreadyRejected");
+    expect(drawer).toContain("It remains in Awaiting payment");
+
+    const paymentsPage = read("app/admin/payments/page.tsx");
+    expect(paymentsPage).toContain("isPaymentRejected(order)");
+    expect(paymentsPage).toContain("Payment rejected");
 
     const api = read("lib/api/admin.ts");
     expect(api).toContain("rejectPayment: (orderId: string, note?: string)");

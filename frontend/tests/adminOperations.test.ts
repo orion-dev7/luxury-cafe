@@ -46,6 +46,7 @@ import {
 } from "@/lib/adminSse";
 import {
   buildDecisionAudit,
+  isPaymentRejected,
   latestAttemptOf,
   pickExpectedAccount,
   sortPaymentQueue,
@@ -783,6 +784,57 @@ describe("payment review helpers", () => {
       decidedBy: "Dawit",
       note: "Reference not found",
     });
+
+    const rejectedFromHistory = buildDecisionAudit(
+      makeOrder({
+        status: "AWAITING_PAYMENT",
+        paymentStatus: "FAILED",
+        reviewedByName: "Café Owner",
+        reviewedAt: NOW.toISOString(),
+        statusHistory: [
+          { status: "AWAITING_PAYMENT", at: minutesAgo(5), note: "Payment reference submitted" },
+          { status: "AWAITING_PAYMENT", at: minutesAgo(1), note: "Payment rejected" },
+        ],
+        latestAttempt: null,
+      }),
+    );
+    expect(rejectedFromHistory).toMatchObject({
+      decision: "rejected",
+      decidedBy: "Café Owner",
+      note: "Payment rejected",
+    });
+
+    const rejectedOrder = makeOrder({
+      status: "AWAITING_PAYMENT",
+      paymentStatus: "FAILED",
+      statusHistory: [
+        { status: "AWAITING_PAYMENT", at: minutesAgo(1), note: "Payment rejected" },
+      ],
+      latestAttempt: null,
+    });
+    expect(isPaymentRejected(rejectedOrder)).toBe(true);
+
+    const verifyFailed = makeOrder({
+      status: "AWAITING_PAYMENT",
+      paymentStatus: "FAILED",
+      statusHistory: [
+        {
+          status: "AWAITING_PAYMENT",
+          at: minutesAgo(1),
+          note: "Payment verification failed: not found",
+        },
+      ],
+      latestAttempt: makeAttempt({ verifyStatus: "NOT_FOUND" }),
+    });
+    expect(isPaymentRejected(verifyFailed)).toBe(false);
+
+    const needsProof = makeOrder({
+      status: "AWAITING_PAYMENT",
+      paymentStatus: "NEEDS_PROOF",
+      latestAttempt: makeAttempt({ reviewDecision: "REJECTED" }),
+    });
+    expect(buildDecisionAudit(needsProof).decision).toBe("none");
+    expect(isPaymentRejected(needsProof)).toBe(false);
 
     const refunded = buildDecisionAudit(
       makeOrder({

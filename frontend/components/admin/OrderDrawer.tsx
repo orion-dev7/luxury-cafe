@@ -29,6 +29,7 @@ import { useToast } from "@/components/shared/Toast";
 import OrderAge from "@/components/admin/OrderAge";
 import { PaymentEvidenceCard } from "@/components/admin/PaymentEvidenceCard";
 import { nextOrderActions } from "@/lib/orderTransitions";
+import { isPaymentRejected } from "@/lib/paymentReview";
 import { itemDisplayName, itemOptionSummary } from "@/lib/orderDisplay";
 import {
   ORDER_STATUS_META,
@@ -227,6 +228,7 @@ function OrderDrawerContent({
     (order.paymentStatus !== "PAID" &&
       order.paymentStatus !== "UNPAID") ||
     order.status === "EXPIRED";
+  const paymentRejected = isPaymentRejected(order);
 
   const paymentAttempts =
     order.paymentAttempts && order.paymentAttempts.length > 0
@@ -263,11 +265,17 @@ function OrderDrawerContent({
           {t(...statusMetaOf(ORDER_STATUS_META, order.status).label)}
         </StatusBadge>
         <StatusBadge
-          tone={statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).tone}
+          tone={
+            paymentRejected
+              ? "danger"
+              : statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).tone
+          }
           size="md"
         >
           {t("Payment", "ክፍያ", "Kaffaltii")}:{" "}
-          {t(...statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).label)}
+          {paymentRejected
+            ? t("Rejected", "ተቀባይነት አላገኘም", "Kufeera")
+            : t(...statusMetaOf(PAYMENT_STATUS_META, order.paymentStatus).label)}
         </StatusBadge>
         <span className="text-[11px] font-semibold text-on-surface-muted">
           {t(...labelOf(ORDER_TYPE_LABELS, order.orderType))}
@@ -289,17 +297,23 @@ function OrderDrawerContent({
         >
           <Receipt className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            {order.paymentStatus === "NEEDS_PROOF"
+            {paymentRejected
               ? t(
-                  "Waiting for a new payment proof — open payment review",
-                  "አዲስ የክፍያ ማስረጃ በመጠበቅ ላይ — የክፍያ ግምገማን ክፈት",
-                  "Ragaa kaffaltii haaraa eegaa jira — gamaggama kaffaltii bani",
+                  "Payment rejected — open payment review",
+                  "ክፍያ ተቀባይነት አላገኘም — የክፍያ ግምገማን ክፈት",
+                  "Kaffaltiin kufeera — gamaggama kaffaltii bani",
                 )
-              : t(
-                  "Open payment review",
-                  "የክፍያ ግምገማን ክፈት",
-                  "Gamaggama kaffaltii bani",
-                )}
+              : order.paymentStatus === "NEEDS_PROOF"
+                ? t(
+                    "Waiting for a new payment proof — open payment review",
+                    "አዲስ የክፍያ ማስረጃ በመጠበቅ ላይ — የክፍያ ግምገማን ክፈት",
+                    "Ragaa kaffaltii haaraa eegaa jira — gamaggama kaffaltii bani",
+                  )
+                : t(
+                    "Open payment review",
+                    "የክፍያ ግምገማን ክፈት",
+                    "Gamaggama kaffaltii bani",
+                  )}
           </span>
           <span className="text-primary">
             {t("Review", "ግምገማ", "Gamaggama")}

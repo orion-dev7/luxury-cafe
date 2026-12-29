@@ -393,6 +393,34 @@ describe('Critical-path E2E smoke', () => {
       queueAfterReject.body.data.queue.map((order: any) => idOf(order))
     ).not.toContain(rejectOrderId);
 
+    // The summary badge endpoint must aggregate the same scoped lists.
+    const summaryAfterReject = await request(app)
+      .get('/api/admin/payments/summary')
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId);
+    expect(summaryAfterReject.statusCode).toBe(200);
+    expect(summaryAfterReject.body.data.queueCount).toBe(
+      queueAfterReject.body.data.queue.length
+    );
+    expect(summaryAfterReject.body.data.awaitingCount).toBe(
+      queueAfterReject.body.data.awaiting.length
+    );
+    expect(summaryAfterReject.body.data.awaitingCount).toBeGreaterThanOrEqual(1);
+
+    // One-click rejection is idempotent: a second click must not duplicate
+    // the audit entry.
+    const secondReject = await request(app)
+      .post(`/api/admin/payments/${rejectOrderId}/reject`)
+      .set('Cookie', cookie)
+      .set('x-branch-id', branchId)
+      .send({});
+    expect(secondReject.statusCode).toBe(200);
+    expect(
+      secondReject.body.data.statusHistory.filter(
+        (entry: any) => entry.note === 'Payment rejected'
+      )
+    ).toHaveLength(1);
+
     const rejectTracking = await request(app).get(
       `/api/public/orders/${rejectToken}`
     );

@@ -49,8 +49,10 @@ queue → manual approve (`PAID`) → kitchen board → `PREPARING` → `READY` 
 unpaid order → idempotent repeat → staff opens the hidden unpaid order from the
 alert → staff cancel → tracking shows `CANCELLED`, then a third order whose
 payment is rejected in one click with an empty body (`{}`) → `FAILED` while the
-order stays `AWAITING_PAYMENT` and leaves the review queue. It also asserts the
-pay-first invariant (unpaid orders never appear on the kitchen board). It has a
+order stays `AWAITING_PAYMENT` and leaves the review queue; a repeat reject is
+idempotent, and `/api/admin/payments/summary` returns counts matching the scoped
+lists. It also asserts the pay-first invariant (unpaid orders never appear on
+the kitchen board). It has a
 120 s per-suite timeout so it still passes when run against a remote Atlas test
 database; CI runs it in the backend job against the fast local `mongo:7` service
 via `npm test`.
@@ -229,7 +231,7 @@ Backend pure Jest suites (20 suites / 198 tests):
 | --- | --- | --- |
 | **Pay-first** — unpaid orders never reach kitchen/board lists or preparation | `orderLifecycle.test.ts`, `phase9.test.ts`, admin order filtering; UI queries paid/allowed statuses; `e2eSmoke.test.ts` (CI Mongo) | pass (pure); E2E in CI |
 | **Critical-path order journey** — menu → order → payment submit → manual approve → kitchen board → tracking updates | `e2eSmoke.test.ts` (CI `mongo:7`, Verify.ET mocked unconfigured) | pass locally against Atlas (120 s timeout); runs in CI |
-| **One-click payment rejection** — no reason prompt; `{}` body accepted; order stays unpaid, attempt marked rejected, audit entry recorded, order leaves review queue | `paymentSchemas.test.ts`, `phase9g.test.ts`, `e2eSmoke.test.ts` (step 11) | pass |
+| **One-click payment rejection** — no reason prompt; `{}` body accepted; order stays unpaid, attempt marked rejected, audit entry recorded, order leaves review queue; rejected state stays visible in Payments/Orders lists with repeat reject hidden; sidebar summary endpoint works | `paymentSchemas.test.ts`, `phase9g.test.ts`, frontend `adminOperations.test.ts`, `e2eSmoke.test.ts` (step 11) | pass |
 | **Customer cancellation request** — request on `AWAITING_PAYMENT`/`PAID` leaves status unchanged, notifies staff, idempotent repeats, 409 later stages; staff cancels from alert and tracking reflects `CANCELLED` | `cancelRequest.test.ts`, `notifications.test.ts`, `rateLimit.test.ts`, `orderSchemas.test.ts`, `phase9.test.ts`, frontend `tracking.test.ts`/`adminOperations.test.ts`, `e2eSmoke.test.ts` (CI) | pass (pure); E2E in CI |
 | **Self-service password change** — wrong current password returns `INVALID_CURRENT_PASSWORD` inline without logout; success rotates `tokenVersion`, keeps current session and revokes other sessions | `auth.test.ts` (CI Mongo), frontend `adminOperations.test.ts`, `phase9g.test.ts`; manual row in §7.3 | pure pass; DB test in CI |
 | **Reports depth** — hourly breakdown in Addis time, refunds summary excluded from paid revenue, top items ranked by quantity, hours CSV export | `reportMetrics.test.ts`, frontend `adminTools.test.ts`; manual row in §7.3 | pass |

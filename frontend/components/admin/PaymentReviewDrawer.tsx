@@ -40,6 +40,7 @@ import {
 } from "@/lib/labels";
 import {
   buildDecisionAudit,
+  isPaymentRejected,
   latestAttemptOf,
   type DecisionKind,
 } from "@/lib/paymentReview";
@@ -97,10 +98,12 @@ function ReviewContent({
     order.paymentStatus !== "PAID" &&
     order.paymentStatus !== "REFUNDED" &&
     !["EXPIRED", "CANCELLED", "COMPLETED"].includes(order.status);
+  const alreadyRejected = isPaymentRejected(order);
   const canReject =
     order.paymentStatus !== "PAID" &&
     order.paymentStatus !== "REFUNDED" &&
-    order.status !== "CANCELLED";
+    order.status !== "CANCELLED" &&
+    !alreadyRejected;
   const canRequestProof =
     ["SUBMITTED", "VERIFYING", "NEEDS_REVIEW"].includes(order.paymentStatus) &&
     !["EXPIRED", "CANCELLED", "COMPLETED"].includes(order.status);
@@ -190,9 +193,9 @@ function ReviewContent({
       toast({
         title: t("Payment rejected", "ክፍያ ተቀባይነት አላገኘም", "Kaffaltiin kufeera"),
         description: t(
-          "The decision was recorded. The order stays unpaid.",
-          "ውሳኔው ተመዝግቧል። ትዕዛዙ ያልተከፈለ ሆኖ ይቆያል።",
-          "Murtiin galmeeffameera. Ajajni osoo hin kaffalamne tura.",
+          "The submitted payment was rejected. The order stays unpaid in Awaiting payment and is not sent to the kitchen.",
+          "የቀረበው ክፍያ ተቀባይነት አላገኘም። ትዕዛዙ በክፍያ በመጠበቅ ላይ ያልተከፈለ ሆኖ ይቆያል እና ወደ ኩሽና አይላክም።",
+          "Kaffaltiin dhiyaate kufeera. Ajajni Kaffaltii Eegaa Jira keessatti osoo hin kaffalamne tura, gara kushinaas hin ergamu.",
         ),
         type: "success",
       });
@@ -376,6 +379,36 @@ function ReviewContent({
           </span>
         )}
       </div>
+
+      {alreadyRejected && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-container/40 px-3.5 py-3 text-[11px] leading-relaxed text-on-surface"
+        >
+          <XCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+            aria-hidden="true"
+          />
+          <span>
+            <strong>
+              {t(
+                "Payment rejected",
+                "ክፍያ ተቀባይነት አላገኘም",
+                "Kaffaltiin kufeera",
+              )}
+              .
+            </strong>{" "}
+            {t(
+              "The order stays unpaid and is not sent to the kitchen. It remains in Awaiting payment until the customer submits a new reference or it expires.",
+              "ትዕዛዙ ያልተከፈለ ሆኖ ይቆያል እና ወደ ኩሽና አይላክም። ደንበኛው አዲስ ማጣቀሻ እስኪያስገባ ወይም ጊዜው እስኪያልፍ ድረስ በክፍያ በመጠበቅ ላይ ይቆያል።",
+              "Ajajni osoo hin kaffalamne tura, gara kushinaas hin ergamu. Maamilli wabii haaraa galchuutti ykn yeroon xumuramutti Kaffaltii Eegaa Jira keessatti tura.",
+            )}
+            {audit.decidedBy
+              ? ` ${t("Rejected by", "ውድቅ ያደረገው", "Kufeera kan")}: ${audit.decidedBy}`
+              : ""}
+          </span>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <OrderAge order={order} />

@@ -1,6 +1,6 @@
 /* Luxury Café service worker — offline menu shell + Web Push display. */
 
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `luxury-cafe-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `luxury-cafe-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline";

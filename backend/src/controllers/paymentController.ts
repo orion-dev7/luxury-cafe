@@ -119,14 +119,14 @@ export const getPaymentsSummary = async (req: Request, res: Response) => {
     const [needsReviewCount, queueCount, awaitingCount] = await Promise.all([
       Order.countDocuments({
         ...scope,
-        ...openStatus,
+        status: openStatus,
         paymentStatus: {
           $in: [PaymentStatus.SUBMITTED, PaymentStatus.VERIFYING, PaymentStatus.NEEDS_REVIEW],
         },
       }),
       Order.countDocuments({
         ...scope,
-        ...openStatus,
+        status: openStatus,
         paymentStatus: {
           $in: [PaymentStatus.SUBMITTED, PaymentStatus.VERIFYING, PaymentStatus.NEEDS_REVIEW],
         },
@@ -149,7 +149,8 @@ export const getPaymentsSummary = async (req: Request, res: Response) => {
       success: true,
       data: { needsReviewCount, queueCount, awaitingCount },
     });
-  } catch {
+  } catch (error) {
+    console.error('Payments summary error:', error);
     res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
@@ -403,12 +404,26 @@ export const rejectPayment = async (req: Request, res: Response) => {
       return res.status(409).json({ success: false, message: 'This order was cancelled' });
     }
 
+    const statusHistory = order.statusHistory || [];
+    const attempt = await loadLatestAttemptDoc(order._id);
+    const alreadyRejected =
+      order.paymentStatus === PaymentStatus.FAILED &&
+      (attempt?.reviewDecision === PaymentAttemptDecision.REJECTED ||
+        statusHistory.some((entry: { note?: string }) =>
+          /payment rejected/i.test(entry.note || '')
+        ));
+    if (alreadyRejected) {
+      // One-click rejection is idempotent — repeated clicks should not append
+      // duplicate audit entries or notifications.
+      return res.status(200).json({ success: true, data: { ...order.toObject(), id: order._id } });
+    }
+
     const now = new Date();
     order.paymentStatus = PaymentStatus.FAILED;
     order.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
     order.reviewedAt = now;
     order.reviewNote = note || undefined;
-    order.statusHistory = order.statusHistory || [];
+    order.statusHistory = statusHistory;
     order.statusHistory.push({
       status: order.status,
       at: now,
@@ -416,7 +431,6 @@ export const rejectPayment = async (req: Request, res: Response) => {
       note: note ? `Payment rejected: ${note}` : 'Payment rejected',
     });
 
-    const attempt = await loadLatestAttemptDoc(order._id);
     if (attempt) {
       attempt.reviewDecision = PaymentAttemptDecision.REJECTED;
       attempt.reviewedBy = req.user?._id as mongoose.Types.ObjectId;
