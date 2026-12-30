@@ -159,7 +159,8 @@ needed.
 3. Create the Compose settings:
    ```bash
    cp deploy/env.example deploy/.env
-   # edit APP_DOMAIN and NEXT_PUBLIC_API_URL (same https:// origin, no trailing slash)
+   # edit APP_DOMAIN; keep NEXT_PUBLIC_API_URL=same-origin for the single-origin
+   # stack (or use a full https:// API origin if web and API are on separate hosts)
    ```
 4. Build and start (from repo root):
    ```bash

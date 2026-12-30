@@ -1,4 +1,4 @@
-import { fetcher, ApiError } from "./client";
+import { fetcher, ApiError, resolveApiBaseUrl } from "./client";
 import type {
   AdminOrder,
   AdminOrderItem,
@@ -42,18 +42,6 @@ function toQuery(params: Record<string, QueryValue>): string {
   }
   const qs = search.toString();
   return qs ? `?${qs}` : "";
-}
-
-function resolveApiBaseUrl(): string {
-  let baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname !== "localhost" &&
-    baseUrl.includes("localhost")
-  ) {
-    baseUrl = baseUrl.replace("localhost", window.location.hostname);
-  }
-  return baseUrl;
 }
 
 /* ─── Auth ──────────────────────────────────────────────────────────── */

@@ -42,6 +42,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      # Server-side fetches use the private Compose network; browsers use the
+      # same public origin (NEXT_PUBLIC_API_URL=same-origin).
+      API_INTERNAL_URL: http://api:5001
     expose:
       - "4000"
     depends_on:
@@ -49,7 +52,7 @@ services:
         condition: service_healthy
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.10.2-alpine
     restart: unless-stopped
     ports:
       - "80:80"

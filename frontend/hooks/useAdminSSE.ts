@@ -13,6 +13,7 @@ import { pushAdminAlert } from "@/lib/adminAlerts";
 import { isAdminAutoPrintEnabled } from "@/lib/adminAutoPrint";
 import { playAdminChime } from "@/lib/adminSound";
 import { adminApi } from "@/lib/api/admin";
+import { resolveApiBaseUrl } from "@/lib/api/client";
 import { NOTIFICATION_TYPE_LABELS, labelOf } from "@/lib/labels";
 
 export interface AdminToastData {
@@ -87,8 +88,7 @@ export function useAdminSSE(branchId: string | undefined) {
       return;
     }
 
-    const API_BASE_URL =
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
+    const API_BASE_URL = resolveApiBaseUrl();
     let cancelled = false;
     let retryTimeout: ReturnType<typeof setTimeout> | undefined;
     let reconnectAttempt = 0;

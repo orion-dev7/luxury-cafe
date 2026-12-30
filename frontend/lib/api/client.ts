@@ -18,7 +18,19 @@ export class ApiError extends Error {
 }
 
 export function resolveApiBaseUrl(): string {
-  let baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+  // Production uses a single origin (Caddy routes /api/* to the API), so the
+  // browser can call the API relative to wherever the app is served. This also
+  // keeps preview/tunnel URLs working without rebuilding the bundle.
+  if (configured === "same-origin" || configured === "/") {
+    if (typeof window !== "undefined") return window.location.origin;
+    // Server Components run inside the web container/process, where a relative
+    // fetch has no origin. Use the internal API URL in Compose/production.
+    return process.env.API_INTERNAL_URL || "http://localhost:5001";
+  }
+
+  let baseUrl = configured || "http://localhost:5001";
 
   // Auto-resolve localhost to the actual IP if accessed from another device (e.g., phone)
   if (
