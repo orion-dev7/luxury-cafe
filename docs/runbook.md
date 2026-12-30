@@ -138,7 +138,60 @@ in-memory rate limiting and menu cache, designed for a single API instance; if
 scaling horizontally, move the rate-limit store to Redis and verify menu cache
 invalidation across instances.
 
-### Deploy order
+The repo ships a Docker Compose stack (`docker-compose.prod.yml`, `deploy/`)
+that runs the API, web app and Caddy on one VPS. Caddy terminates HTTPS and
+serves the web app and API from **one origin** (`/api/*` → API, everything else
+→ web), so the admin session cookie is first-party and only one certificate is
+needed.
+
+### Option A — Docker Compose on a VPS (recommended)
+
+1. Point the domain's DNS `A`/`AAAA` record at the VPS and allow inbound ports
+   `80`/`443` in the firewall (Caddy obtains/renews TLS automatically).
+2. Fill `backend/.env` with the production values from §1.1. For the single
+   origin `https://menu.example.com`, set:
+   - `PUBLIC_BASE_URL=https://menu.example.com`
+   - `ADMIN_BASE_URL=https://menu.example.com`
+   - `API_BASE_URL=https://menu.example.com` (webhooks/DLR callbacks use this)
+   - `CORS_ORIGINS=https://menu.example.com`
+   - `NODE_ENV=production`, strong `JWT_SECRET`, Atlas `MONGODB_URI` with an
+     explicit database name (e.g. `.../luxury_cafe`), and the provider secrets.
+3. Create the Compose settings:
+   ```bash
+   cp deploy/env.example deploy/.env
+   # edit APP_DOMAIN and NEXT_PUBLIC_API_URL (same https:// origin, no trailing slash)
+   ```
+4. Build and start (from repo root):
+   ```bash
+   docker compose --env-file deploy/.env -f docker-compose.prod.yml up -d --build
+   docker compose --env-file deploy/.env -f docker-compose.prod.yml ps
+   ```
+   `NEXT_PUBLIC_API_URL` is baked into the web bundle at build time — rebuild
+   (`up -d --build`) after changing the domain.
+5. Run indexes once against the production database:
+   ```bash
+   docker compose --env-file deploy/.env -f docker-compose.prod.yml \
+     exec api npm run db:indexes:prod
+   ```
+   For a fresh demo/lab database only, seed with unique production passwords
+   (`SEED_OWNER_PASSWORD`, `SEED_BOLE_ADMIN_PASSWORD`,
+   `SEED_KAZANCHIS_ADMIN_PASSWORD` in `backend/.env`; the production seed
+   refuses the built-in demo passwords and deletes existing collections):
+   ```bash
+   docker compose --env-file deploy/.env -f docker-compose.prod.yml \
+     exec api npm run seed:prod
+   ```
+6. Verify `https://<domain>/api/health` reports `db=connected`, then run the
+   smoke checks below (`SMOKE_API_URL` and `SMOKE_WEB_URL` are the same origin).
+7. Confirm webhook delivery with provider test pings (Verify.ET "Send test",
+   Telegram test message, SMS test in Admin → Notifications). Register webhooks
+   at `https://<domain>/api/webhooks/verify-et`,
+   `https://<domain>/api/webhooks/telegram` and
+   `https://<domain>/api/webhooks/afromessage`.
+8. Verify branch QR, admin login, one real small payment/order per branch
+   (or a controlled test order per bank) before announcing the launch.
+
+### Option B — systemd / manual processes
 
 1. Confirm preflight (§1) and take an Atlas snapshot.
 2. Deploy backend: `cd backend && npm ci && npm run build`, then start with

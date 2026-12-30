@@ -156,9 +156,52 @@ const BRANCH_SEEDS = [
   },
 ];
 
+const DEFAULT_OWNER_PASSWORD = 'Owner123!';
+const DEFAULT_ADMIN_PASSWORD = 'Admin123!';
+
+const seedOwnerPassword =
+  process.env.SEED_OWNER_PASSWORD?.trim() || DEFAULT_OWNER_PASSWORD;
+const seedBoleAdminPassword =
+  process.env.SEED_BOLE_ADMIN_PASSWORD?.trim() || DEFAULT_ADMIN_PASSWORD;
+const seedKazanchisAdminPassword =
+  process.env.SEED_KAZANCHIS_ADMIN_PASSWORD?.trim() || DEFAULT_ADMIN_PASSWORD;
+
+/**
+ * Production seeding must never leave the public demo passwords active.
+ * Refuse before touching the database. Set the SEED_*_PASSWORD variables to
+ * 12+ character values (or create the real accounts in Admin → Staff instead).
+ */
+const validateSeedPasswords = () => {
+  if (env.NODE_ENV !== 'production') return;
+  const entries: [string, string][] = [
+    ['SEED_OWNER_PASSWORD', seedOwnerPassword],
+    ['SEED_BOLE_ADMIN_PASSWORD', seedBoleAdminPassword],
+    ['SEED_KAZANCHIS_ADMIN_PASSWORD', seedKazanchisAdminPassword],
+  ];
+  const invalid = entries.filter(
+    ([, password]) =>
+      password.length < 12 ||
+      password === DEFAULT_OWNER_PASSWORD ||
+      password === DEFAULT_ADMIN_PASSWORD
+  );
+  if (invalid.length > 0) {
+    console.error(
+      'Refusing to seed production with default or short demo passwords.'
+    );
+    for (const [name] of invalid) {
+      console.error(`  ${name} must be set to a unique 12+ character password.`);
+    }
+    console.error(
+      'Alternatively create the real accounts in Admin → Staff and do not seed.'
+    );
+    process.exit(1);
+  }
+};
+
 const seed = async () => {
+  validateSeedPasswords();
   await mongoose.connect(env.MONGODB_URI);
-  console.log('Connected to MongoDB');
+  console.log(`Connected to MongoDB database "${mongoose.connection.name}"`);
 
   await Promise.all([
     Branch.deleteMany({}),
@@ -188,7 +231,7 @@ const seed = async () => {
   await User.create({
     name: 'Café Owner',
     email: 'owner@luxurycafe.et',
-    passwordHash: 'Owner123!',
+    passwordHash: seedOwnerPassword,
     role: UserRole.OWNER,
     branchIds: [],
   });
@@ -198,7 +241,8 @@ const seed = async () => {
       User.create({
         name: i === 0 ? 'Bole Admin' : 'Kazanchis Admin',
         email: i === 0 ? 'bole@luxurycafe.et' : 'kazanchis@luxurycafe.et',
-        passwordHash: 'Admin123!',
+        passwordHash:
+          i === 0 ? seedBoleAdminPassword : seedKazanchisAdminPassword,
         role: UserRole.ADMIN,
         branchIds: [branch._id],
       })
@@ -386,10 +430,17 @@ const seed = async () => {
   for (const branch of branches) {
     console.log(`  Branch QR URL (${branch.name}): ${publicBase}/b/${branch.slug}`);
   }
-  console.log('\nLogin credentials:');
-  console.log('  OWNER    owner@luxurycafe.et / Owner123!');
-  console.log('  ADMIN    bole@luxurycafe.et / Admin123!');
-  console.log('  ADMIN    kazanchis@luxurycafe.et / Admin123!\n');
+  console.log('\nLogin accounts:');
+  console.log('  OWNER    owner@luxurycafe.et');
+  console.log('  ADMIN    bole@luxurycafe.et');
+  console.log('  ADMIN    kazanchis@luxurycafe.et');
+  if (env.NODE_ENV === 'production') {
+    console.log('  Passwords were read from SEED_*_PASSWORD environment variables.\n');
+  } else {
+    console.log(`  Password (OWNER): ${seedOwnerPassword}`);
+    console.log(`  Password (Bole): ${seedBoleAdminPassword}`);
+    console.log(`  Password (Kazanchis): ${seedKazanchisAdminPassword}\n`);
+  }
 
   await mongoose.disconnect();
 };

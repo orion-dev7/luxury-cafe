@@ -1,0 +1,15 @@
+{$APP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# API and provider webhooks share the public web origin, so the admin
+	# session cookie is first-party and only one TLS certificate is needed.
+	handle /api/* {
+		reverse_proxy api:5001 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:4000
+	}
+}

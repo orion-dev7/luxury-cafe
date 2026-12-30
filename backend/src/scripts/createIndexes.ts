@@ -32,7 +32,9 @@ async function createIndexes(): Promise<void> {
   }
 
   await mongoose.connect(uri, { autoIndex: false });
-  console.log('Connected. Syncing indexes…');
+  console.log(
+    `Connected to database "${mongoose.connection.name}". Syncing indexes…`
+  );
 
   const modelNames = [
     'Branch',

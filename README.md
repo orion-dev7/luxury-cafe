@@ -135,6 +135,10 @@ cd frontend && npm run lint && npx tsc --noEmit && npm test && npm run build
 cd backend && npx tsc --noEmit && npm run build && npm test
 ```
 
+Production deployment: `docker-compose.prod.yml` + `deploy/` run the API, web
+app and Caddy HTTPS proxy on one VPS from a single origin. See
+`docs/runbook.md` §2 (Option A).
+
 The pure backend suites that run without MongoDB are listed in
 `docs/rebuild/phase-9-qa.md` §5. CI also runs the DB-backed suites — including
 the critical-path E2E smoke (`backend/src/tests/e2eSmoke.test.ts`) — against a

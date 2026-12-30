@@ -95,7 +95,10 @@ Everything the code cannot do for you. Details and context live in
       only work on a secure origin, or localhost during development). Add the
       same site origin to `CORS_ORIGINS` (and set `PUBLIC_BASE_URL` /
       `ADMIN_BASE_URL` to the public customer/admin URLs so QR codes and links
-      point at the deployed site).
+      point at the deployed site). The included `docker-compose.prod.yml` +
+      `deploy/` stack (see `docs/runbook.md` §2 Option A) runs API + web + Caddy
+      on one domain with HTTPS and routes `/api/*` on the same origin; set
+      `APP_DOMAIN` and `NEXT_PUBLIC_API_URL` in `deploy/.env`.
 - [ ] Install the PWA once on a phone from the browser ("Add to Home Screen" /
       Install app) to confirm the offline shell (`/offline`) and cached menu
       work. The service worker caches static assets, locale files and the
@@ -132,6 +135,11 @@ Per branch (2 branches at launch; owner can add more):
 
 - [ ] Run the seed on a fresh database (`cd backend && npm run seed`) — or
       create the real owner account and change the seeded demo passwords.
+      For a production-labelled seed set unique 12+ character
+      `SEED_OWNER_PASSWORD`, `SEED_BOLE_ADMIN_PASSWORD` and
+      `SEED_KAZANCHIS_ADMIN_PASSWORD` values in `backend/.env`; in production
+      `npm run seed` / `seed:prod` refuses the built-in demo passwords and stops
+      before touching the database.
 - [ ] Create/sync the database indexes after configuring `MONGODB_URI`
       (`cd backend && npm run db:indexes`). This is what enforces unique
       `publicToken`, `(branchId, orderNumber)`, `(branchId, bank, reference)`
