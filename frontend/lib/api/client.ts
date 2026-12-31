@@ -82,7 +82,13 @@ export async function fetcher<T>(
 
   const selectedBranchId =
     typeof window !== "undefined" ? localStorage.getItem("selectedBranchId") : null;
-  if (selectedBranchId) {
+  // Auth and branch-list requests must never be scoped by a stale branch id:
+  // a previously saved branch can disappear (or come from another database),
+  // and scoping the branch list itself would make the admin UI unable to
+  // recover and clear `selectedBranchId`.
+  const skipBranchHeader =
+    endpoint.startsWith("/api/auth/") || endpoint.startsWith("/api/admin/branches");
+  if (selectedBranchId && !skipBranchHeader) {
     headers.set("x-branch-id", selectedBranchId);
   }
 
