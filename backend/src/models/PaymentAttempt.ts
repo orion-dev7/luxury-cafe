@@ -117,10 +117,12 @@ const paymentAttemptSchema: Schema = new Schema(
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
 
-// One receipt (receipt reference) can pay exactly one order: references are
-// normalized and unique per branch + bank.
+// One receipt (transaction reference) can pay exactly one order — globally,
+// across every branch, day and bank. References are normalized before storage,
+// so formatting variants collide as well. The record is kept permanently (no
+// TTL): rejected/refunded attempts also keep their reference consumed.
 paymentAttemptSchema.index(
-  { branchId: 1, bank: 1, reference: 1 },
+  { reference: 1 },
   {
     unique: true,
     partialFilterExpression: { reference: { $type: 'string' } },

@@ -97,18 +97,22 @@ describe('payment reference helpers', () => {
     expect(pickSettlementAccount(undefined)).toBeUndefined();
   });
 
-  it('enforces a unique receipt reference per branch and bank', () => {
+  it('enforces a globally unique receipt reference across branches, days and banks', () => {
     const indexes = PaymentAttempt.schema.indexes() as Array<
       [Record<string, unknown>, Record<string, unknown>]
     >;
     const uniqueReference = indexes.find(
       ([fields, options]) =>
-        fields.branchId === 1 &&
-        fields.bank === 1 &&
         fields.reference === 1 &&
+        fields.branchId === undefined &&
+        fields.bank === undefined &&
         options?.unique === true
     );
     expect(uniqueReference).toBeDefined();
+    const branchScopedReceipt = indexes.find(
+      ([fields]) => fields.branchId === 1 && fields.reference === 1
+    );
+    expect(branchScopedReceipt).toBeUndefined();
   });
 });
 

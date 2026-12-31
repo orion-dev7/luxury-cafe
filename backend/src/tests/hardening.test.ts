@@ -350,16 +350,19 @@ describe('index declarations', () => {
     expect(hasIndex(Order, { createdAt: -1 })).toBe(true);
   });
 
-  it('declares duplicate-receipt and idempotency uniqueness on PaymentAttempt', () => {
+  it('declares global duplicate-receipt and idempotency uniqueness on PaymentAttempt', () => {
     expect(
       hasIndex(
         PaymentAttempt,
-        { branchId: 1, bank: 1, reference: 1 },
+        { reference: 1 },
         (o) =>
           o.unique === true &&
           o.partialFilterExpression?.reference?.$type === 'string'
       )
     ).toBe(true);
+    expect(
+      hasIndex(PaymentAttempt, { branchId: 1, bank: 1, reference: 1 })
+    ).toBe(false);
     expect(
       hasIndex(
         PaymentAttempt,
@@ -430,7 +433,7 @@ describe('error hardening', () => {
   it('maps duplicate key errors (including receipt references) to friendly 409s', () => {
     const dupRef: any = new Error('E11000');
     dupRef.code = 11000;
-    dupRef.keyValue = { branchId: BRANCH_ID, bank: 'cbe', reference: 'FT24ABC123' };
+    dupRef.keyValue = { reference: 'FT24ABC123' };
     const refRes = callErrorHandler(dupRef);
     expect(refRes.statusCode).toBe(409);
     expect(refRes.body.message).toBe(

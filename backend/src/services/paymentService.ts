@@ -370,11 +370,9 @@ export const submitReference = async (
     markOrderExpired(order, now);
   }
 
-  const duplicate = await PaymentAttempt.findOne({
-    branchId: order.branchId,
-    bank,
-    reference,
-  }).lean();
+  // A transaction reference is a receipt identifier, not a per-branch coupon:
+  // block reuse across all branches, days and banks (not just this branch).
+  const duplicate = await PaymentAttempt.findOne({ reference }).lean();
   if (duplicate) {
     throw new PaymentServiceError(
       'This transaction reference has already been submitted.',

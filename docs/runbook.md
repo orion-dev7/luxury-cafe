@@ -81,9 +81,9 @@ Production checklist:
 - [ ] **Back up/snapshot the Atlas cluster** before seeding or migrating.
 - [ ] Create indexes on the production database:
       `cd backend && npm run db:indexes`
-      (enforces unique `publicToken`, branch/order number, duplicate payment
-      reference and notification dedupe; Mongoose autoIndex is off in
-      production).
+      (enforces unique `publicToken`, branch/order number, globally unique
+      transaction references across all branches/days/banks and notification
+      dedupe; Mongoose autoIndex is off in production).
 - [ ] Seed only if provisioning a fresh demo/lab database; for real launch
       create the real owner account or immediately change the seeded demo
       credentials:
@@ -292,8 +292,14 @@ mode 429s above the per-IP limit are expected while any 5xx fails the run.
 
 ### Duplicate references, underpayment, wrong account
 
-- Reused bank + reference is rejected by the duplicate-reference guard; the
-  order stays unpaid/rejected for review.
+- Every transaction reference is unique globally across all branches, days
+  and banks. Reusing a receipt reference on another branch or a later day is
+  rejected by the duplicate-reference guard; the order stays unpaid/rejected
+  for review. Rejected, expired and refunded attempts keep their reference
+  consumed permanently — the customer must pay again and submit a new
+  reference. Do not delete payment attempts to "free" a reference.
+- Underpayment or wrong-account cases land in manual review or are rejected;
+  approve only after confirming the money reached the branch account.
 - Amount/account mismatch lands in review or is rejected by verification;
   approve only after confirming the money reached the branch account.
 - If a customer paid to the wrong account or overpaid, handle per branch policy

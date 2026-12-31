@@ -169,8 +169,9 @@ Per branch (2 branches at launch; owner can add more):
       passwords are stored in `backend/.env` and were not committed.)
 - [x] Create/sync the database indexes after configuring `MONGODB_URI`
       (`cd backend && npm run db:indexes`). This is what enforces unique
-      `publicToken`, `(branchId, orderNumber)`, `(branchId, bank, reference)`
-      duplicate-receipt protection, and notification dedupe keys in production
+      `publicToken`, `(branchId, orderNumber)`, global unique `reference`
+      duplicate-receipt protection (across all branches, days and banks), and
+      notification dedupe keys in production
       (Mongoose autoIndex is off there).
       (Done on 2026-12-30: `db:indexes:prod` synced all indexes on
       `luxury_cafe`.)

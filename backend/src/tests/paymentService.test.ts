@@ -58,10 +58,16 @@ describe('paymentService.submitReference', () => {
     jest.restoreAllMocks();
   });
 
-  it('blocks a reused transaction reference (normalized duplicate)', async () => {
+  it('blocks a reused transaction reference across branches, days and banks (normalized duplicate)', async () => {
     const order = makeOrder();
-    jest.spyOn(PaymentAttempt, 'findOne').mockReturnValue({
-      lean: jest.fn().mockResolvedValue({ _id: 'existing', reference: 'FT24ABC123' }),
+    const findOneSpy = jest.spyOn(PaymentAttempt, 'findOne').mockReturnValue({
+      // Would belong to another branch/day/bank — the lookup must still find it.
+      lean: jest.fn().mockResolvedValue({
+        _id: 'existing',
+        branchId: new mongoose.Types.ObjectId(),
+        bank: 'cbe',
+        reference: 'FT24ABC123',
+      }),
     } as any);
     const createSpy = jest.spyOn(PaymentAttempt, 'create').mockResolvedValue({} as any);
 
@@ -76,6 +82,7 @@ describe('paymentService.submitReference', () => {
       code: 'DUPLICATE_REFERENCE',
       status: 409,
     });
+    expect(findOneSpy).toHaveBeenCalledWith({ reference: 'FT24ABC123' });
     expect(order.save).not.toHaveBeenCalled();
     expect(createSpy).not.toHaveBeenCalled();
   });
@@ -88,11 +95,7 @@ describe('paymentService.submitReference', () => {
     mockBranch();
     const duplicateError: any = new Error('E11000 duplicate key error');
     duplicateError.code = 11000;
-    duplicateError.keyValue = {
-      branchId: order.branchId,
-      bank: 'telebirr',
-      reference: 'FT24ABC123',
-    };
+    duplicateError.keyValue = { reference: 'FT24ABC123' };
     jest.spyOn(PaymentAttempt, 'create').mockRejectedValue(duplicateError);
 
     await expect(
